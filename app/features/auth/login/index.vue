@@ -61,6 +61,7 @@
           color="neutral"
           variant="outline"
           label="Sign up with Google"
+          @click="handleSocialLogin('Google')"
           class="w-full flex justify-center py-2.5 gap-x-2 mt-3 text-[#414651]"
         >
           <template #leading>
@@ -88,6 +89,12 @@
 
 <script setup lang="ts">
 import { ArrowLeft } from "lucide-vue-next";
+const API_BASE_URL = "https://localhost:44329"; 
+
+function handleSocialLogin(provider: "Google" | "Facebook" | "Apple"): void {
+  const returnUrl = encodeURIComponent(`${window.location.origin}/dashboard`);
+  window.location.href = `${API_BASE_URL}/api/auth/external-login?provider=${provider}&returnUrl=${returnUrl}`;
+}
 </script>
 
 <style scoped></style>

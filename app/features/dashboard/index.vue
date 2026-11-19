@@ -3,11 +3,10 @@
     <div class="flex justify-between items-start">
       <div>
         <bread-crumb />
-
         <h1
           class="font-bold text-[#1F1A14] text-2xl 2xl:text-3xl leading-[1.15] tracking-[-0.025em]"
         >
-          Welcome back, Olivia
+          Welcome back, {{ summary?.user.firstName }}
         </h1>
         <p class="text-[#535862]/70 font-thin mt-1">
           Heres what's new across your family tree
@@ -26,10 +25,11 @@
       >
         <p class="text-[#6B5D43] text-sm font-semibold">In your tree</p>
 
-        <h1 class="text-[#1F1A14] my-2 text-3xl font-bold">12</h1>
+        <h1 class="text-[#1F1A14] my-2 text-3xl font-bold">{{ summary?.stats?.inYourTree ?? 0 }}</h1>
 
         <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
-          across 3 generations
+          {{ summary?.stats?.inYourTree ?? 0 }}
+          {{ summary?.tree?.generationsCount === 1 ? 'generation' : 'generations' }}
         </p>
       </div>
 
@@ -38,10 +38,10 @@
       >
         <p class="text-[#6B5D43] text-sm font-semibold">Memories</p>
 
-        <h1 class="text-[[#1F1A14] my-2 text-3xl font-bold">6</h1>
+        <h1 class="text-[[#1F1A14] my-2 text-3xl font-bold">{{ summary?.stats?.memoriesCount ?? 0 }}</h1>
 
         <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
-          oldest from 1976
+          {{ (summary?.stats?.memoriesCount ?? 0) > 0 ? 'captured across generations' : 'no memories yet' }}
         </p>
       </div>
 
@@ -50,10 +50,10 @@
       >
         <p class="text-[#6B5D43] text-sm font-semibold">Pending Invites</p>
 
-        <h1 class="text-[[#1F1A14] my-2 text-3xl font-bold">2</h1>
+        <h1 class="text-[[#1F1A14] my-2 text-3xl font-bold">{{ summary?.stats?.pendingInvites ?? 0 }}</h1>
 
         <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
-          awaiting reply
+          {{ (summary?.stats?.pendingInvites ?? 0) > 0 ? 'awaiting reply' : 'all caught up' }}
         </p>
       </div>
 
@@ -80,10 +80,13 @@
         <div class="flex p-4 justify-between items-center">
           <div>
             <h1 class="font-bold text-[#5A2308] text-lg tracking-[-0.01em]">
-              The Dlamini-Khumalo tree
+              {{ summary?.tree?.name ?? 'Your family tree' }}
             </h1>
             <p class="text-[#6B5D43] text-xs">
-              Start 12 Jan 2026 - 9 Members - 3 Generations
+              Started {{ formattedTreeDate }} - {{ summary?.tree?.memberCount ?? 0 }}
+              {{ summary?.tree?.memberCount === 1 ? 'Member' : 'Members' }} -
+              {{ summary?.tree?.generationsCount ?? 0 }}
+              {{ summary?.tree?.generationsCount === 1 ? 'Generation' : 'Generations' }}
             </p>
           </div>
 
@@ -280,13 +283,9 @@
         </p>
 
         <div class="flex justify-start items-center gap-x-2.5 mt-7">
-          <UButton
-            :icon="Plus"
-            class="bg-[#B8431A] text-sm flex justify-center p-2 px-4 rounded-3xl hover:bg-[#cf4209] text-white"
-          >
+    <UButton @click="isOpen = true" class="bg-[#B8431A] flex justify-between items-center gap-x-1.5 text-sm rounded-3xl text-white px-4" icon="i-lucide-plus">
             Add Person
-          </UButton>
-
+        </UButton>
           <UButton
             class="bg-white flex justify-center p-2 text-sm rounded-md hover:bg-white text-[#414651] font-semibold"
           >
@@ -296,6 +295,8 @@
       </div>
     </div>
   </div>
+  
+    <add-person-dialog v-model:open="isOpen" />
 </template>
 
 <script setup lang="ts">
@@ -305,7 +306,56 @@ import { Plus, ChevronsUpDown } from "lucide-vue-next";
 import type { TimelineItem } from "@nuxt/ui";
 import TreeComponent from "~/components/TreeComponent.vue";
 import BreadCrumb from "~/components/Dashboard/BreadCrumb.vue";
-import { ref } from "vue";
+import { ref, computed} from "vue";
+import { treeApiFactory } from "~/features/dashboard/tree/api";
+import AddPersonDialog from "~/components/Dialogs/AddPersonDialog.vue";
+
+
+const isOpen = ref<boolean>(false)
+const { data: summary, isPending, isError, error, fetchStatus } =
+  treeApiFactory.queries.useDashboardSummary();
+const { mutateAsync: addPerson, isPending: isAddingPerson } =
+  treeApiFactory.mutations.useAddPerson();
+
+const isAddPersonOpen = ref(false);
+const addError = ref("");
+const newPerson = ref({
+  firstName: "",
+  lastName: "",
+  relationType: "Parent" as const,
+  birthDate: "",
+});
+
+const handleAddPerson = async () => {
+  addError.value = "";
+  try {
+    await addPerson({
+      firstName: newPerson.value.firstName,
+      lastName: newPerson.value.lastName,
+      relationType: newPerson.value.relationType,
+      birthDate: newPerson.value.birthDate || null,
+    });
+    newPerson.value = {
+      firstName: "",
+      lastName: "",
+      relationType: "Parent",
+      birthDate: "",
+    };
+    isAddPersonOpen.value = false;
+  } catch (err: any) {
+    addError.value = err?.message || "Failed to add family member.";
+  }
+};
+
+const formattedTreeDate = computed(() => {
+  const raw = summary.value?.tree?.createdAt;
+  if (!raw) return "Recently";
+  return new Date(raw).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+});
 
 const items = ref<TimelineItem[]>([
   {

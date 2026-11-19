@@ -17,6 +17,20 @@ export default defineNuxtConfig({
   modules: ['@nuxt/ui'],
   ssr: false, // force SPA (CSR)
 
+    routeRules: {
+    '/api/**': {
+      proxy: 'https://familyidee-bchae7bfbed4b8fa.southafricanorth-01.azurewebsites.net/api/**'
+    }
+  },
+  colorMode: {
+    preference: 'light',
+    fallback: 'light',
+  },
+runtimeConfig: {
+  public: {
+    apiBase: 'https://localhost:44329', 
+  },
+},
   nitro: {
     preset: 'static'
   }

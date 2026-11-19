@@ -1,7 +1,7 @@
 <template>
   <UModal v-model:open="open" class="bg-[#FFFCF6] rounded">
     <template #content>
-      <div class="min-h-[30vh] 2xl:min-h-[20vh]">
+      <form class="min-h-[30vh] 2xl:min-h-[20vh]" @submit.prevent="handleSubmit">
         <!-- header -->
         <div class="flex justify-between items-start mb-2 px-5 pt-3 pb-2">
           <div>
@@ -16,6 +16,7 @@
             variant="ghost"
             icon="i-lucide-x"
             class="text-[#A4A7AE] hover:bg-transparent cursor-pointer -mt-1 -mr-1"
+            type="button"
             @click="open = false"
           />
         </div>
@@ -30,7 +31,9 @@
           <div>
             <p class="text-xs font-semibold text-[#1F1A14] mb-1">First name</p>
             <UInput
+              v-model="form.firstName"
               placeholder="e.g Buhle"
+              required
               class="w-full"
               :ui="{
                 base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
@@ -42,7 +45,9 @@
           <div>
             <p class="text-xs font-semibold text-[#1F1A14] mb-1">Surname</p>
             <UInput
+              v-model="form.lastName"
               placeholder="e.g Dlamini"
+              required
               class="w-full"
               :ui="{
                 base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
@@ -54,7 +59,9 @@
           <div>
             <p class="text-xs font-semibold text-[#1F1A14] mb-1">Birth year</p>
             <UInput
+              v-model="form.birthYear"
               placeholder="1941"
+              type="number"
               class="w-full"
               :ui="{
                 base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
@@ -66,6 +73,7 @@
           <div>
             <p class="text-xs font-semibold text-[#1F1A14] mb-1">Place</p>
             <UInput
+              v-model="form.place"
               placeholder="e.g Eshowe, KZN"
               class="w-full"
               :ui="{
@@ -80,6 +88,7 @@
         <div class="px-5 mb-5">
           <p class="text-xs font-semibold text-[#1F1A14] mb-1">Relationship</p>
           <UInput
+            v-model="form.relationType"
             placeholder="Parent"
             class="w-full"
             :ui="{
@@ -94,7 +103,19 @@
           <p class="text-xs font-semibold text-[#1F1A14] mb-1">
             Totem(optional)
           </p>
+          <UInput
+            v-model="form.totem"
+            placeholder="e.g. Ndlovu"
+            class="w-full"
+            :ui="{
+              base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
+              ring: 'ring-0',
+              focus: 'ring-1 ring-[#B8431A]',
+            }"
+          />
         </div>
+
+        <p v-if="errorMessage" class="text-xs text-red-600 px-5 mb-3">{{ errorMessage }}</p>
 
         <div
           class="flex justify-between items-center gap-x-5 w-full p-5 bg-[#F5EEDF]"
@@ -105,26 +126,70 @@
 
           <div class="flex justify-end items-center gap-x-3">
             <UButton
-              class="bg-transperent text-sm px-3 rounded-full hover:bg-white text-[#414651] cursor-pointer"
-              >Cancel</UButton
+              type="button"
+              class="bg-transparent text-sm px-3 rounded-full hover:bg-white text-[#414651] cursor-pointer"
+              @click="open = false"
             >
+              Cancel
+            </UButton>
 
             <UButton
+              type="submit"
+              :loading="isPending"
               class="bg-[#D92D20] text-sm hover:bg-[#D92D20]/90 rounded-full px-3 text-white cursor-pointer"
             >
               Add to tree
             </UButton>
           </div>
         </div>
-      </div>
+      </form>
     </template>
   </UModal>
 </template>
 
 <script setup lang="ts">
-import { USeparator } from "#components";
+import { ref } from 'vue'
+import { USeparator } from "#components"
+import { treeApiFactory } from '~/features/dashboard/tree/api'
+import type { CreatePersonPayload } from '~/features/dashboard/tree/api/types'
 
 const open = defineModel<boolean>("open", {
   default: false,
-});
+})
+
+const errorMessage = ref('')
+
+const form = ref({
+  firstName: '',
+  lastName: '',
+  birthYear: '',
+  place: '',
+  relationType: 'Parent',
+  totem: '',
+   gender: '' as 'Male' | 'Female' | 'Other' | '',
+})
+
+const { mutateAsync: addPerson, isPending } = treeApiFactory.mutations.useAddPerson()
+
+const handleSubmit = async () => {
+  errorMessage.value = ''
+  try {
+    // Convert birth year to a date string or send along with your payload fields as needed
+    const birthDate = form.value.birthYear ? `${form.value.birthYear}-01-01` : null
+
+    await addPerson({
+      firstName: form.value.firstName,
+      lastName: form.value.lastName,
+      relationType: form.value.relationType as any,
+      birthDate: birthDate,
+      gender: form.value.gender || undefined
+    })
+
+    // Reset form and close dialog on success
+    form.value = { firstName: '', lastName: '', birthYear: '', place: '', relationType: 'Parent', totem: '' ,gender:''}
+    open.value = false
+  } catch (err: any) {
+    errorMessage.value = err?.data?.message || err?.message || 'Failed to add family member.'
+  }
+}
 </script>

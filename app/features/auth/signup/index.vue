@@ -129,6 +129,7 @@
               color="neutral"
               variant="outline"
               label="Sign up with Google"
+              @click="handleSocialLogin('Google')"
               class="w-full flex justify-center text-[#414651] py-2.5 gap-x-2"
             >
               <template #leading>
@@ -174,6 +175,7 @@
             color="neutral"
             variant="outline"
             label="Sign up with Google"
+            @click="handleSocialLogin('Google')"
             class="w-full flex justify-center py-2.5 gap-x-2 text-[#414651]"
           >
             <template #leading>
@@ -185,6 +187,7 @@
             color="neutral"
             variant="outline"
             label="Sign up with Facebook"
+            @click="handleSocialLogin('Facebook')"
             class="w-full flex justify-center py-2.5 gap-x-2 text-[#414651]"
           >
             <template #leading>
@@ -196,6 +199,7 @@
             color="neutral"
             variant="outline"
             label="Sign up with Apple"
+            @click="handleSocialLogin('Apple')"
             class="w-full flex justify-center py-2.5 gap-x-2 text-[#414651]"
           >
             <template #leading>
@@ -248,8 +252,11 @@
 import { ArrowLeft } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { authApiFactory } from "../api";
+import { useRouter } from "vue-router";
+import { useToast } from "#imports";
 
 const showCreateAccountFields = ref<boolean>(false);
+const toast   = useToast();
 
 const formDetails = ref({
   email: "",
@@ -276,6 +283,13 @@ const disableGetStartedInitialButton = computed<boolean>((): boolean => {
 
   return false;
 });
+
+const API_BASE_URL = "https://localhost:44329"; 
+
+function handleSocialLogin(provider: "Google" | "Facebook" | "Apple"): void {
+  const returnUrl = encodeURIComponent(`${window.location.origin}/dashboard`);
+  window.location.href = `${API_BASE_URL}/api/auth/external-login?provider=${provider}&returnUrl=${returnUrl}`;
+}
 
 const disableButton = computed<boolean>((): boolean => {
   if (
@@ -314,14 +328,69 @@ function onRegisterUser(): void {
     lastName: formDetails.value.lastName,
     email: formDetails.value.email,
     password: formDetails.value.password,
+    phoneNumber: formDetails.value.phoneNumber,
   });
+}
+
+const router = useRouter(); // Nuxt auto-imports useRouter
+
+function extractErrorMessage(error: any): string {
+  const raw = error?.json ?? error?.text ?? error?.message;
+  
+  let data: any = null;
+  if (typeof raw === "string") {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return raw;
+    }
+  } else if (typeof raw === "object") {
+    data = raw;
+  }
+
+  if (!data) {
+    return error?.message || "Unable to reach the server. Please check your connection.";
+  }
+
+  if (data.errors && typeof data.errors === "object" && !Array.isArray(data.errors)) {
+    const messages = Object.values(data.errors).flat() as string[];
+    if (messages.length > 0) {
+      return messages.join(" ");
+    }
+  }
+
+  if (Array.isArray(data)) {
+    const descriptions = data.map((e: any) => e.description || e.message).filter(Boolean);
+    if (descriptions.length > 0) {
+      return descriptions.join(" ");
+    }
+  }
+
+  return data.detail || data.message || data.title || "Registration failed. Please check your inputs.";
 }
 
 const { mutate: register, isPending: isRegistering } =
   authApiFactory.mutations.useRegister({
     options: {
-      onSuccess(): void {},
-      onError(): void {},
+onSuccess(response): void {
+  toast.add({
+    title: "Account created!",
+    description: `Welcome, ${response.data.firstName}! You can now sign in.`,
+    color: "success",
+  });
+  resetFormValues();
+  router.push("/auth/login");
+},
+      onError(error: any): void {
+        console.error("Registration error:", error);
+        const exactMessage = extractErrorMessage(error);
+
+        toast.add({
+          title: "Registration Failed",
+          description: exactMessage,
+          color: "error",
+        });
+      },
     },
   });
 </script>

@@ -65,8 +65,8 @@
                 </div>
 
                 <div>
-                    <p class="text-[#1F1A14] text-sm font-semibold">Olivia Rhye</p>
-                    <p class="font-thin text-[#6B5D43] text-xs">olivia@zinia.co.za</p>
+                    <p class="text-[#1F1A14] text-sm font-semibold">{{ summary?.user.firstName }}</p>
+                    <p class="font-thin text-[#6B5D43] text-xs">{{ summary?.user.email }}</p>
                 </div>
             </div>
         </div>
@@ -75,7 +75,9 @@
 
 <script setup lang="ts">
 import { House, Network, Image,ChartNoAxesColumn, Mail, Users2, Settings, Volleyball } from 'lucide-vue-next';
-
+import { treeApiFactory } from '~/features/dashboard/tree/api';
 const activeClass =
   "bg-[#E7DCBC] text-[#1F1A14]"
+  const { data: summary, isPending, isError, error, fetchStatus } =
+  treeApiFactory.queries.useDashboardSummary();
 </script>

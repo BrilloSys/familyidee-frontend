@@ -12,9 +12,10 @@ const useRegister = (payload?: {
 }) =>
   useMutation({
     mutationFn: async (payload: RegisterRequest): Promise<RegisterResponse> =>
-      await useWretch("base")
+      await useWretch("local")
         .url("/api/auth/register")
         .json(payload)
+        .options({ credentials: "include" })
         .post()
         .json<RegisterResponse>()
         .then((res) => res)
