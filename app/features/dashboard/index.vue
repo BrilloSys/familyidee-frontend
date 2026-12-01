@@ -44,7 +44,7 @@
           {{ (summary?.stats?.memoriesCount ?? 0) > 0 ? 'captured across generations' : 'no memories yet' }}
         </p>
       </div>
-
+<!-- 
       <div
         class="border border-[#E2D7BD] rounded h-auto w-1/4 bg-[#FFFCF6] p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
       >
@@ -55,14 +55,29 @@
         <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
           {{ (summary?.stats?.pendingInvites ?? 0) > 0 ? 'awaiting reply' : 'all caught up' }}
         </p>
-      </div>
+      </div> -->
+
+      <NuxtLink
+  to="/invites"
+  class="block border border-[#E2D7BD] rounded h-auto w-1/4 bg-[#FFFCF6] p-4 text-left hover:bg-white shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
+>
+  <p class="text-[#6B5D43] text-sm font-semibold">Pending Invites</p>
+
+  <h1 class="text-[#1F1A14] my-2 text-3xl font-bold">
+    {{ summary?.stats?.pendingInvites ?? 0 }}
+  </h1>
+
+  <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
+    {{ (summary?.stats?.pendingInvites ?? 0) > 0 ? "awaiting reply" : "all caught up" }}
+  </p>
+</NuxtLink>
 
       <div
         class="border border-[#E2D7BD] rounded h-auto w-1/4 bg-[#FFFCF6] p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
       >
         <p class="text-[#6B5D43] text-sm font-semibold">Tree storage</p>
 
-        <h1 class="text-[[#1F1A14] my-2 text-3xl font-bold">62%</h1>
+        <h1 class="text-[[#1F1A14] my-2 text-3xl font-bold">...</h1>
 
         <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
           3.1GB of 5GB
@@ -101,6 +116,48 @@
 
         <tree-component :show-dates="true" />
       </div>
+
+
+      <div
+  class="w-1/3 bg-[#FFFCF6] border border-[#E2D7BD] py-5 rounded shadow-xs h-full overflow-auto"
+>
+  <div class="px-4">
+    <h1 class="font-bold text-[#5A2308] text-lg tracking-[-0.01em]">
+      Coming up
+    </h1>
+    <p class="text-[#6b5d43] text-xs">
+      Birthdays & Anniversaries in the next 60 days
+    </p>
+  </div>
+
+  <USeparator class="my-4" color="neutral" />
+
+  <div class="mt-5">
+    <template v-if="upcomingMilestones.length">
+      <template v-for="(item, index) in upcomingMilestones" :key="item.id">
+        <UpcomingMilestoneItem
+          :avatar-url="item.avatarUrl"
+          :title="item.title"
+          :event-label="item.eventLabel"
+          :date-label="item.dateLabel"
+          :days-until="item.daysUntil"
+          class="cursor-pointer hover:bg-[#F5EEDF]/50 py-1 transition-colors"
+          @click="handleMilestoneClick(item)"
+        />
+
+        <USeparator
+          v-if="index < upcomingMilestones.length - 1"
+          class="my-4"
+          color="neutral"
+        />
+      </template>
+    </template>
+
+    <p v-else class="px-4 text-xs text-[#6b5d43]">
+      No birthdays or anniversaries in the next 60 days.
+    </p>
+  </div>
+</div>
 
       <div
         class="w-1/3 bg-[#FFFCF6] border border-[#E2D7BD] py-5 rounded shadow-xs h-full overflow-auto"
@@ -275,10 +332,10 @@
         <h1
           class="font-bold text-[#5A2308] leading-6 text-xl tracking-[-0.01em]"
         >
-          Add your great-grandparents on your mother’s side.
+          Add your great-grandparents on your mother's side.
         </h1>
         <p class="text-[#6B5D43] text-sm mt-3">
-          Vusi’s parents are missing. Zanele mentioned them on her profile last
+          Vusi's parents are missing. Zanele mentioned them on her profile last
           week — you can pull names from her note.
         </p>
 
@@ -309,6 +366,7 @@ import BreadCrumb from "~/components/Dashboard/BreadCrumb.vue";
 import { ref, computed} from "vue";
 import { treeApiFactory } from "~/features/dashboard/tree/api";
 import AddPersonDialog from "~/components/Dialogs/AddPersonDialog.vue";
+import type { ShareContext } from '~/utils/shareTemplates'
 
 
 const isOpen = ref<boolean>(false)
@@ -317,6 +375,7 @@ const { data: summary, isPending, isError, error, fetchStatus } =
 const { mutateAsync: addPerson, isPending: isAddingPerson } =
   treeApiFactory.mutations.useAddPerson();
 
+  const people = ref<any[]>([])
 const isAddPersonOpen = ref(false);
 const addError = ref("");
 const newPerson = ref({
@@ -444,4 +503,114 @@ const items = ref<TimelineItem[]>([
 //     },
 //   },
 // }
+
+export interface UpcomingMilestone {
+  id: string
+  personId: string
+  title: string
+  eventLabel: string
+  dateLabel: string
+  daysUntil: number
+  avatarUrl?: string | null
+}
+
+function getNextOccurrence(dateStr: string, fromDate = new Date()) {
+  const parsed = new Date(dateStr)
+  if (Number.isNaN(parsed.getTime())) return null
+
+  const start = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate())
+  const month = parsed.getUTCMonth()
+  const day = parsed.getUTCDate()
+
+  const makeOccurrence = (year: number) => {
+    const candidate = new Date(year, month, day)
+    if (candidate.getMonth() !== month) {
+      return new Date(year, month + 1, 0)
+    }
+    return candidate
+  }
+
+  let target = makeOccurrence(start.getFullYear())
+  if (target < start) {
+    target = makeOccurrence(start.getFullYear() + 1)
+  }
+
+  const msPerDay = 1000 * 60 * 60 * 24
+  const daysUntil = Math.round((target.getTime() - start.getTime()) / msPerDay)
+  const yearDiff = target.getFullYear() - parsed.getUTCFullYear()
+
+  return { nextDate: target, daysUntil, yearDiff }
+}
+
+function formatShortDayMonth(d: Date): string {
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
+const upcomingMilestones = computed<UpcomingMilestone[]>(() => {
+  const list = (people.value ?? []) as any[]
+  const results: UpcomingMilestone[] = []
+
+  for (const p of list) {
+    const fullName = `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim() || 'Family member'
+
+    if (p.birthDate) {
+      const occ = getNextOccurrence(p.birthDate)
+      if (occ && occ.daysUntil >= 0 && occ.daysUntil <= 60) {
+        results.push({
+          id: `${p.id}-bday`,
+          personId: p.id,
+          title: fullName,
+          eventLabel: 'Birthday',
+          dateLabel: formatShortDayMonth(occ.nextDate),
+          daysUntil: occ.daysUntil,
+          avatarUrl: p.avatarUrl ?? p.photoUrl ?? null,
+        })
+      }
+    }
+
+    const annivDate = p.anniversaryDate ?? p.marriageDate
+    if (annivDate) {
+      const occ = getNextOccurrence(annivDate)
+      if (occ && occ.daysUntil >= 0 && occ.daysUntil <= 60) {
+        results.push({
+          id: `${p.id}-anniv`,
+          personId: p.id,
+          title: p.coupleName ?? fullName,
+          eventLabel: occ.yearDiff > 0 ? `${occ.yearDiff}th anniversary` : 'Anniversary',
+          dateLabel: formatShortDayMonth(occ.nextDate),
+          daysUntil: occ.daysUntil,
+          avatarUrl: p.avatarUrl ?? p.photoUrl ?? null,
+        })
+      }
+    }
+  }
+
+  return results.sort((a, b) => a.daysUntil - b.daysUntil)
+})
+
+// Optional: open ShareFamilyModal pre-filled with the milestone reminder
+const shareOpen = ref(false)
+const shareContext = ref<ShareContext>({})
+
+function openShareForMilestone(item: UpcomingMilestone) {
+  shareContext.value = {
+    personName: item.title,
+    eventLabel: item.eventLabel,
+    dateLabel: item.dateLabel,
+    daysUntil: item.daysUntil,
+  }
+  shareOpen.value = true
+}
+const selectedPersonId = ref<string | null>(null)
+const drawerOpen = ref(false)
+
+function openPersonDrawer(personId: string) {
+  selectedPersonId.value = personId
+  drawerOpen.value = true
+}
+
+function handleMilestoneClick(item: UpcomingMilestone) {
+  openPersonDrawer(item.personId)
+}
 </script>
+ 

@@ -66,5 +66,4 @@ const mutations = {
   useRegister, 
   useLogin 
 };
-
 export const authApiFactory = { mutations };

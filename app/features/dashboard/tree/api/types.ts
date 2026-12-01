@@ -19,6 +19,8 @@ export type PersonNodeType = {
     yearOfDeath: string | null
     isSelf?: boolean
     gender?: string | null
+    relationLabel?: string | null
+    lineageSide?: string | null
 }
 
 export type TreenNodeType = {

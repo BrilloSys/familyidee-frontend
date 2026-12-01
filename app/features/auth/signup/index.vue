@@ -272,6 +272,37 @@ function isValidEmail(email: string) {
   return regex.test(email);
 }
 
+const { mutate: register, isPending: isRegistering } =
+  authApiFactory.mutations.useRegister({
+    options: {
+      onSuccess(response: any): void {
+        const firstName =
+          response?.firstName ??
+          response?.data?.firstName ??
+          "there";
+
+        toast.add({
+          title: "Account created!",
+          description: `Welcome, ${firstName}! Let's set up your totems.`,
+          color: "success",
+        });
+        resetFormValues();
+        router.push("/onboarding");
+      },
+      onError(error: any): void {
+        console.error("Registration error:", error);
+        const exactMessage = extractErrorMessage(error);
+
+        toast.add({
+          title: "Registration Failed",
+          description: exactMessage,
+          color: "error",
+        });
+      },
+    },
+  });
+
+
 const disableGetStartedInitialButton = computed<boolean>((): boolean => {
   if (formDetails.value.email.trim().length === 0) {
     return true;
@@ -369,28 +400,28 @@ function extractErrorMessage(error: any): string {
   return data.detail || data.message || data.title || "Registration failed. Please check your inputs.";
 }
 
-const { mutate: register, isPending: isRegistering } =
-  authApiFactory.mutations.useRegister({
-    options: {
-onSuccess(response): void {
-  toast.add({
-    title: "Account created!",
-    description: `Welcome, ${response.data.firstName}! You can now sign in.`,
-    color: "success",
-  });
-  resetFormValues();
-  router.push("/auth/login");
-},
-      onError(error: any): void {
-        console.error("Registration error:", error);
-        const exactMessage = extractErrorMessage(error);
+// const { mutate: register, isPending: isRegistering } =
+//   authApiFactory.mutations.useRegister({
+//     options: {
+// onSuccess(response): void {
+//   toast.add({
+//     title: "Account created!",
+//     description: `Welcome, ${response.data.firstName}! You can now sign in.`,
+//     color: "success",
+//   });
+//   resetFormValues();
+//   router.push("/auth/login");
+// },
+//       onError(error: any): void {
+//         console.error("Registration error:", error);
+//         const exactMessage = extractErrorMessage(error);
 
-        toast.add({
-          title: "Registration Failed",
-          description: exactMessage,
-          color: "error",
-        });
-      },
-    },
-  });
+//         toast.add({
+//           title: "Registration Failed",
+//           description: exactMessage,
+//           color: "error",
+//         });
+//       },
+//     },
+//   });
 </script>
