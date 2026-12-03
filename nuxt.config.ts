@@ -95,6 +95,11 @@ export default defineNuxtConfig({
           changeOrigin: true,
           secure: false,
         },
+        '/uploads': {
+      target: 'https://localhost:44329',
+      changeOrigin: true,
+      secure: false,
+    },
       },
     },
   },

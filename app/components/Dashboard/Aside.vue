@@ -42,10 +42,14 @@
                     <p>People</p>
                 </NuxtLink>
 
-                <!-- <NuxtLink :active-class="activeClass" class="flex p-2 rounded-md hover:bg-[#EAE0C6] cursor-pointer w-full justify-start items-center gap-2">
-                    <Image :size="18" />
-                    <p>Memories</p>
-                </NuxtLink> -->
+               <NuxtLink
+        to="/clan"
+        :active-class="activeClass"
+        class="flex p-2 rounded-md hover:bg-[#EAE0C6] cursor-pointer w-full justify-start items-center gap-2"
+    >
+        <Shield :size="18" />
+        <p>Clan</p>
+    </NuxtLink>
 
                 <NuxtLink
                  to="/memories"
@@ -147,18 +151,18 @@ const { mutateAsync: signOut, isPending: isLoggingOut } = authApiFactory.mutatio
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { House, Network, Image, ChartNoAxesColumn, Mail, Users2, Settings, Volleyball } from 'lucide-vue-next'
-import { useToast, navigateTo } from '#imports'
+import { House, Network, Image, ChartNoAxesColumn, Mail, Users2, Settings, Volleyball, Users2Icon, Shield } from 'lucide-vue-next'
+import { useToast, navigateTo, useTreeSearch } from '#imports'
 import { authApiFactory } from '~/features/auth/api'
 import { treeApiFactory } from '~/features/dashboard/tree/api';
 import { filterByWildcard } from '~/utils/wildcardSearch'
 import { ref} from 'vue'
 
 const activeClass = "bg-[#E7DCBC] text-[#1F1A14]"
-const searchQuery = ref('')
 const toast = useToast()
 const { data: me } = authApiFactory.queries.useMe()
 const { mutateAsync: signOut, isPending: isLoggingOut } = authApiFactory.mutations.useLogout()
+const { searchQuery } = useTreeSearch()
 
 const displayName = computed(() =>
     me.value ? `${me.value.firstName} ${me.value.lastName}`.trim() : ''
@@ -170,7 +174,6 @@ async function logout(): Promise<void> {
     try {
         await signOut()
     } catch (err: any) {
-        // a 401 just means the session was already gone, so carry on to the login page
         if (err?.status !== 401) {
             toast.add({ title: "Couldn't log out", description: 'Please try again.', color: 'error' })
             return
