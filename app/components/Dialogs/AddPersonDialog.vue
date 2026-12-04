@@ -1,8 +1,9 @@
+
 <template>
   <UModal v-model:open="open" class="bg-[#FFFCF6] rounded">
     <template #content>
       <form class="min-h-[30vh] 2xl:min-h-[20vh]" @submit.prevent="handleSubmit">
-        <!-- header -->
+        <!-- Header -->
         <div class="flex justify-between items-start mb-2 px-5 pt-3 pb-2">
           <div>
             <h1 class="font-bold text-lg font-display text-[#181D27]">
@@ -42,6 +43,7 @@
               }"
             />
           </div>
+
           <div>
             <p class="text-xs font-semibold text-[#1F1A14] mb-1">Surname</p>
             <UInput
@@ -56,6 +58,7 @@
               }"
             />
           </div>
+
           <div>
             <p class="text-xs font-semibold text-[#1F1A14] mb-1">Birth year</p>
             <UInput
@@ -70,6 +73,7 @@
               }"
             />
           </div>
+
           <div>
             <p class="text-xs font-semibold text-[#1F1A14] mb-1">Place</p>
             <UInput
@@ -83,6 +87,28 @@
               }"
             />
           </div>
+        </div>
+
+        <!-- Email -->
+        <div class="px-5 mb-5">
+          <p class="text-xs font-semibold text-[#1F1A14] mb-1">
+            Email address (optional)
+          </p>
+          <UInput
+            v-model="form.email"
+            type="email"
+            placeholder="e.g. buhle@example.com"
+            class="w-full"
+            :ui="{
+              base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
+              ring: 'ring-0',
+              focus: 'ring-1 ring-[#B8431A]',
+            }"
+          />
+          <p class="text-[11px] text-[#6B5D43] mt-1">
+            If this person has an account, their verified email can help link
+            them to this family tree.
+          </p>
         </div>
 
         <div class="px-5 mb-5">
@@ -101,7 +127,7 @@
 
         <div class="mb-5 px-5">
           <p class="text-xs font-semibold text-[#1F1A14] mb-1">
-            Totem(optional)
+            Totem (optional)
           </p>
           <UInput
             v-model="form.totem"
@@ -115,13 +141,15 @@
           />
         </div>
 
-        <p v-if="errorMessage" class="text-xs text-red-600 px-5 mb-3">{{ errorMessage }}</p>
+        <p v-if="errorMessage" class="text-xs text-red-600 px-5 mb-3">
+          {{ errorMessage }}
+        </p>
 
-        <div
-          class="flex justify-between items-center gap-x-5 w-full p-5 bg-[#F5EEDF]"
-        >
+        <div class="flex justify-between items-center gap-x-5 w-full p-5 bg-[#F5EEDF]">
           <div class="text-xs">
-            <p class="text-[#6B5D43] text-xs">You can edit any detail later.</p>
+            <p class="text-[#6B5D43] text-xs">
+              You can edit any detail later.
+            </p>
           </div>
 
           <div class="flex justify-end items-center gap-x-3">
@@ -149,11 +177,10 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { USeparator } from "#components"
+import { USeparator } from '#components'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
-import type { CreatePersonPayload } from '~/features/dashboard/tree/api/types'
 
-const open = defineModel<boolean>("open", {
+const open = defineModel<boolean>('open', {
   default: false,
 })
 
@@ -164,32 +191,49 @@ const form = ref({
   lastName: '',
   birthYear: '',
   place: '',
+  email: '',
   relationType: 'Parent',
   totem: '',
-   gender: '' as 'Male' | 'Female' | 'Other' | '',
+  gender: '' as 'Male' | 'Female' | 'Other' | '',
 })
 
-const { mutateAsync: addPerson, isPending } = treeApiFactory.mutations.useAddPerson()
+const { mutateAsync: addPerson, isPending } =
+  treeApiFactory.mutations.useAddPerson()
 
 const handleSubmit = async () => {
   errorMessage.value = ''
+
   try {
-    // Convert birth year to a date string or send along with your payload fields as needed
-    const birthDate = form.value.birthYear ? `${form.value.birthYear}-01-01` : null
+    const birthDate = form.value.birthYear
+      ? `${form.value.birthYear}-01-01`
+      : null
 
     await addPerson({
-      firstName: form.value.firstName,
-      lastName: form.value.lastName,
+      firstName: form.value.firstName.trim(),
+      lastName: form.value.lastName.trim(),
       relationType: form.value.relationType as any,
-      birthDate: birthDate,
-      gender: form.value.gender || undefined
+      birthDate,
+      gender: form.value.gender || undefined,
+      email: form.value.email.trim().toLowerCase() || undefined,
     })
 
-    // Reset form and close dialog on success
-    form.value = { firstName: '', lastName: '', birthYear: '', place: '', relationType: 'Parent', totem: '' ,gender:''}
+    form.value = {
+      firstName: '',
+      lastName: '',
+      birthYear: '',
+      place: '',
+      email: '',
+      relationType: 'Parent',
+      totem: '',
+      gender: '',
+    }
+
     open.value = false
   } catch (err: any) {
-    errorMessage.value = err?.data?.message || err?.message || 'Failed to add family member.'
+    errorMessage.value =
+      err?.data?.message ||
+      err?.message ||
+      'Failed to add family member.'
   }
 }
 </script>

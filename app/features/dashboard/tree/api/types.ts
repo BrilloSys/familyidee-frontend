@@ -58,6 +58,8 @@ export interface CreatePersonPayload {
   birthDate?: string | null
   relationType?: 'Parent' | 'Child' | 'Spouse' | 'Sibling'
   relatedPersonId?: string | null
+  email?: string 
+  phoneNumber?: string | null
 }
 export interface AddPersonResponse {
   id: string
