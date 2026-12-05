@@ -17,66 +17,138 @@
       <top-header-buttons />
     </div>
 
-    <div
+    <!-- Invite Form Card -->
+    <form
+      @submit.prevent="handleSendInvite"
       class="mt-10 border border-[#E2D7BD] rounded bg-[#FFFCF6] p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
     >
-      <div class="flex justify-between items-center gap-x-3">
-        <div class="w-4/6">
-          <label class="text-xs font-semibold text-[#1F1A14]"
-            >Invite by email</label
-          >
+      <div class="flex flex-wrap lg:flex-nowrap justify-between items-end gap-3">
+        <div class="w-full lg:w-3/12">
+          <label class="text-xs font-semibold text-[#1F1A14]">
+            Relative's name
+          </label>
           <UInput
+            v-model="inviteName"
+            type="text"
+            placeholder="e.g. Gogo Thandi"
+            class="w-full mt-1"
+            :ui="{ base: 'bg-[#FBF6EE] border-[#C8B98F]' }"
+          />
+        </div>
+
+        <div class="w-full lg:w-3/12">
+          <label class="text-xs font-semibold text-[#1F1A14]">
+            Email (optional for WhatsApp)
+          </label>
+          <UInput
+            v-model="inviteEmail"
+            type="email"
             placeholder="name@familyid.co.za"
             class="w-full mt-1"
             :ui="{ base: 'bg-[#FBF6EE] border-[#C8B98F]' }"
           />
         </div>
+        
+        <div class="w-full lg:w-3/12">
+  <label class="text-xs font-semibold text-[#1F1A14]">
+    WhatsApp number
+  </label>
+  <UInput
+    v-model="invitePhoneNumber"
+    type="tel"
+    placeholder="e.g. 27821234567"
+    class="w-full mt-1"
+    :ui="{ base: 'bg-[#FBF6EE] border-[#C8B98F]' }"
+  />
+</div>
 
-        <div class="w-3/6">
+        <div class="w-full lg:w-2/12">
           <label class="text-xs font-semibold text-[#1F1A14]">Role</label>
           <USelect
-            v-model="value"
+            v-model="selectedRole"
             :items="roleItems"
+            value-key="value"
+            label-key="label"
             class="w-full mt-1"
             :ui="{ base: 'bg-[#FBF6EE] border-[#C8B98F]' }"
           />
         </div>
-        <div class="w-1/6">
-          <label class="invisible">s</label>
+
+        <div class="w-full lg:w-4/12 flex items-center gap-2">
           <UButton
-            class="bg-[#B8431A] w-full mt-1 flex justify-center items-center gap-x-2 text-xs rounded-3xl text-white"
+            type="submit"
+            :loading="isSending"
+            class="bg-[#B8431A] hover:bg-[#9E3714] flex-1 flex justify-center items-center gap-x-2 text-xs rounded-3xl text-white cursor-pointer"
             icon="i-lucide-plus"
-            >Send invite</UButton
           >
+            Send email
+          </UButton>
+
+          <UButton
+            type="button"
+            variant="outline"
+            color="neutral"
+            :loading="isSendingWhatsApp"
+            class="flex-1 flex justify-center items-center gap-x-1.5 text-xs rounded-3xl border-[#C8B98F] text-[#1F1A14] hover:bg-[#F5EEDF] cursor-pointer"
+            icon="i-lucide-message-circle"
+            @click="handleSendWhatsAppInvite"
+          >
+            WhatsApp invite
+          </UButton>
         </div>
       </div>
 
-      <div class="text-[#6B5D43] text-sm bg-[#F5EEDF] px-3 py-3.5 mt-5">
-        <b class="text-[#1F1A14]">Storyteller</b> - can add memories &amp; tag
-        people, but can’t edit the tree structure. Best for grandparents.
-      </div>
-    </div>
+      <p v-if="feedbackMessage" class="text-xs mt-2 text-[#5A2308] font-medium">
+        {{ feedbackMessage }}
+        <a
+          v-if="devLinkHref"
+          :href="devLinkHref"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline ml-1 text-[#B8431A] hover:text-[#9E3714]"
+        >
+          Open invite link
+        </a>
+        <button
+          v-if="whatsappLinkHref"
+          type="button"
+          class="underline ml-2 text-[#B8431A] hover:text-[#9E3714] cursor-pointer"
+          @click="openWhatsApp(whatsappLinkHref)"
+        >
+          Open WhatsApp
+        </button>
+      </p>
 
+      <div class="text-[#6B5D43] text-sm bg-[#F5EEDF] px-3 py-3.5 mt-5">
+        <b class="text-[#1F1A14] capitalize">{{ selectedRole }}</b> -
+        {{ roleDescriptions[selectedRole] }}
+      </div>
+    </form>
+
+    <!-- Family Members Table Card -->
     <div
       class="mt-10 border border-[#E2D7BD] rounded bg-[#FFFCF6] text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
     >
-      <div class="p-4 flex justify-start items-start gap-x-3">
+      <div class="p-4 flex justify-start items-center gap-x-3">
         <h1 class="font-bold text-[#5A2308] text-lg tracking-[-0.01em]">
           Family members
         </h1>
 
         <UBadge
           :ui="{ base: 'text-[10px] rounded-xl bg-[#F5DCC9] text-[#B8431A]' }"
-          >{{ tableData.length }} members</UBadge
         >
+          {{ tableData.length }} members
+        </UBadge>
       </div>
+
       <UTable
         :data="tableData"
         :columns="columns"
+        :loading="isLoadingMembers"
         class="w-full"
         :ui="{
           thead: 'bg-[#F5EEDF]',
-          th: 'text-[#6B5D43] font-semibold text-xs uppercase ',
+          th: 'text-[#6B5D43] font-semibold text-xs uppercase',
           td: 'py-3',
           tr: 'border-b border-[#E2D7BD]',
           tbody: 'divide-y-[1px] divide-[#E2D7BD]',
@@ -90,23 +162,23 @@
               <p class="font-medium text-[#1F1A14]">
                 {{ row.original.person.name }}
               </p>
-              <small class="text-[#6B5D43]">{{
-                row.original.person.email
-              }}</small>
+              <small class="text-[#6B5D43]">
+                {{ row.original.person.email || "Via WhatsApp invite" }}
+              </small>
             </div>
           </div>
         </template>
 
         <!-- ROLE column -->
         <template #role-cell="{ row }">
-          <p class="text-[#1F1A14]">
+          <p class="text-[#1F1A14] capitalize">
             {{ row.original.role }}
           </p>
         </template>
 
         <!-- TOTEM column -->
         <template #totem-cell="{ row }">
-          <div class="flex justify-start item-center gap-x-1">
+          <div class="flex justify-start items-center gap-x-1">
             <Bird :size="16" class="text-[#6B5D43]" />
             <p class="text-[#6B5D43] text-sm font-thin italic">
               {{ row.original.totem }}
@@ -117,7 +189,7 @@
         <!-- STATUS column -->
         <template #status-cell="{ row }">
           <UBadge
-            :color="statusColor[row.original.status as Status]"
+            :color="statusColor[row.original.status?.toLowerCase() as Status] ?? 'neutral'"
             variant="soft"
             class="capitalize"
             :ui="{ base: 'rounded-xl border-none' }"
@@ -126,21 +198,57 @@
           </UBadge>
         </template>
 
-        <!-- AMOUNT column -->
+        <!-- ACTIVITY column -->
         <template #activity-cell="{ row }">
           <span class="text-[#6B5D43] text-sm">
-            {{ row.original.amount.toLocaleString() }}
+            {{ row.original.activity }}
           </span>
         </template>
 
         <!-- ACTIONS column -->
         <template #actions-cell="{ row }">
-          <div class="flex items-center gap-2">
+          <div v-if="!row.original.isOwner" class="flex items-center gap-2">
+            <UButton
+              v-if="row.original.status?.toLowerCase() === 'pending'"
+              icon="i-lucide-message-circle"
+              size="xs"
+              color="neutral"
+              variant="outline"
+              title="Share invite via WhatsApp"
+              @click="handleWhatsAppResend(row.original)"
+              :ui="{ base: 'p-2' }"
+            />
+
+            <UButton
+              v-if="row.original.status?.toLowerCase() === 'pending' && row.original.person.email"
+              icon="i-lucide-send"
+              size="xs"
+              color="neutral"
+              variant="outline"
+              title="Resend email invite"
+              @click="handleResend(row.original)"
+              :ui="{ base: 'p-2' }"
+            />
+
+            <UButton
+              v-if="row.original.status?.toLowerCase() === 'awaiting_approval'"
+              icon="i-lucide-check"
+              size="xs"
+              color="primary"
+              variant="soft"
+              title="Approve member"
+              aria-label="Approve member"
+              :loading="approvingId === row.original.id"
+              @click="handleApproveMember(row.original)"
+              :ui="{ base: 'p-2' }"
+            />
+
             <UButton
               icon="i-lucide-pencil"
               size="xs"
               color="neutral"
               variant="outline"
+              title="Cycle role"
               @click="handleEdit(row.original)"
               :ui="{ base: 'p-2' }"
             />
@@ -150,6 +258,7 @@
               size="xs"
               color="neutral"
               variant="outline"
+              title="Remove member"
               @click="handleDelete(row.original)"
               :ui="{ base: 'p-2' }"
             />
@@ -161,92 +270,381 @@
 </template>
 
 <script setup lang="ts">
-import TopHeaderButtons from "~/components/Dashboard/TopHeaderButtons.vue";
+import { computed, onMounted, ref } from "vue";
 import { Bird } from "lucide-vue-next";
+import TopHeaderButtons from "~/components/Dashboard/TopHeaderButtons.vue";
 import BreadCrumb from "~/components/Dashboard/BreadCrumb.vue";
-import { ref } from "vue";
+import { useRuntimeConfig } from "#app";
 
-const roleItems = ref(["Backlog", "Todo", "In Progress", "Done"]);
-const value = ref("Backlog");
+type RoleValue = "editor" | "contributor" | "storyteller";
+type Status =
+  | "active"
+  | "pending"
+  | "awaiting_approval"
+  | "approved_pending_registration"
+  | "inactive";
 
-const columns = [
-  {
-    accessorKey: "person",
-    header: "Person",
-  },
-  {
-    accessorKey: "role",
-    header: "Role",
-  },
-  {
-    accessorKey: "totem",
-    header: "Totem",
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
-  },
-  {
-    accessorKey: "activity",
-    header: "Activity",
-  },
-  {
-    accessorKey: "actions",
-    header: "",
-  },
+interface ApiMember {
+  id: string;
+  name: string;
+  email?: string | null;
+  role: string;
+  status: string;
+  isOwner: boolean;
+  invitedAt: string;
+  joinedAt?: string | null;
+  inviteExpiresAt?: string | null;
+}
+
+interface MemberRow {
+  id: string;
+  isOwner: boolean;
+  person: {
+    name: string;
+    avatar: string;
+    email: string;
+  };
+  role: string;
+  totem: string;
+  status: string;
+  activity: string;
+}
+
+interface InviteActionResponse {
+  id?: string;
+  message?: string;
+  whatsappUrl?: string | null;
+  devAcceptUrl?: string | null;
+  registerUrl?: string | null;
+  status?: string;
+}
+
+
+const config = useRuntimeConfig();
+const apiBase = (config.public?.apiBase as string | undefined)?.replace(/\/$/, "") ?? "";
+
+const inviteName = ref("");
+const inviteEmail = ref("");
+const selectedRole = ref<RoleValue>("storyteller");
+const isSending = ref(false);
+const isSendingWhatsApp = ref(false);
+const isLoadingMembers = ref(false);
+const feedbackMessage = ref("");
+const devAcceptUrl = ref("");
+const whatsappUrl = ref("");
+const approvingId = ref<string | null>(null);
+
+const devLinkHref = computed(() => {
+  const url = devAcceptUrl.value.trim();
+  return /^https?:\/\//i.test(url) ? url : "";
+});
+
+const whatsappLinkHref = computed(() => {
+  const url = whatsappUrl.value.trim();
+  return /^https:\/\/wa\.me\//i.test(url) ? url : "";
+});
+
+const roleItems = [
+  { label: "Editor", value: "editor" },
+  { label: "Contributor", value: "contributor" },
+  { label: "Storyteller", value: "storyteller" },
 ];
 
-type Status = "active" | "pending" | "inactive";
+const roleDescriptions: Record<RoleValue, string> = {
+  storyteller:
+    "can add memories & tag people, but can’t edit the tree structure. Best for grandparents.",
+  contributor:
+    "can add relatives and memories to help grow branches across the tree.",
+  editor:
+    "can edit family details, update relationships, and manage tree entries.",
+};
 
-const statusColor: Record<Status, string> = {
+const columns = [
+  { accessorKey: "person", header: "Person" },
+  { accessorKey: "role", header: "Role" },
+  { accessorKey: "totem", header: "Totem" },
+  { accessorKey: "status", header: "Status" },
+  { accessorKey: "activity", header: "Activity" },
+  { accessorKey: "actions", header: "" },
+];
+
+
+const statusColor: Record<
+  Status,
+  "success" | "warning" | "info" | "error"
+> = {
   active: "success",
   pending: "warning",
+  awaiting_approval: "info",
+  approved_pending_registration: "success",
   inactive: "error",
 };
 
-function handleEdit(row: any): void {
-  console.log("Edit", row);
-}
-function handleDelete(row: any): void {
-  console.log("Delete", row);
+const tableData = ref<MemberRow[]>([]);
+
+function openWhatsApp(url?: string | null): void {
+  const target = (url ?? "").trim();
+  if (!/^https:\/\/wa\.me\//i.test(target)) return;
+  window.open(target, "_blank", "noopener,noreferrer");
 }
 
-const tableData = ref([
-  {
+function formatActivity(member: ApiMember): string {
+  const normalizedStatus = member.status?.toLowerCase();
+  const dateStr = normalizedStatus === "active" && member.joinedAt
+    ? member.joinedAt
+    : member.invitedAt;
+  if (!dateStr) return "—";
+
+  const date = new Date(dateStr);
+  const label = normalizedStatus === "active" ? "Joined" : "Invited";
+  return `${label} ${date.toLocaleDateString("en-ZA", {
+    day: "numeric",
+    month: "short",
+  })}`;
+}
+
+function mapMemberToRow(member: ApiMember, index: number): MemberRow {
+  const cleanEmail = (member.email ?? "").trim();
+  return {
+    id: member.id,
+    isOwner: member.isOwner,
     person: {
-      name: "Sarah Chen",
-      avatar: "https://i.pravatar.cc/40?img=1",
-      email: "fami@email.com",
+      name: member.name || cleanEmail || "Family Member",
+      avatar: `https://i.pravatar.cc/40?u=${encodeURIComponent(cleanEmail || member.name || String(index))}`,
+      email: cleanEmail,
     },
-    role: "Editor",
-    status: "active",
-    totem: "iMpala",
-    amount: "Joined yesterday",
-    id: 1,
-  },
-  {
-    person: {
-      name: "James Okafor",
-      avatar: "https://i.pravatar.cc/40?img=2",
-      email: "fami@email.com",
-    },
-    role: "Contributor",
-    status: "pending",
-    totem: "iNgwe",
-    amount: "Joined yesterday",
-    id: 2,
-  },
-  {
-    person: {
-      name: "Mia Russo",
-      avatar: "https://i.pravatar.cc/40?img=3",
-      email: "fami@email.com",
-    },
-    role: "StoryTeller",
-    status: "inactive",
-    totem: "Inyathi",
-    amount: "Joined yesterday",
-    id: 3,
-  },
-]);
+    role: member.role,
+    totem: member.isOwner ? "Founder" : "—",
+    status: member.status,
+    activity: formatActivity(member),
+  };
+}
+
+async function fetchMembers() {
+  isLoadingMembers.value = true;
+  try {
+    const data = await $fetch<ApiMember[]>(`${apiBase}/api/invites/members`, {
+      credentials: "include",
+    });
+    tableData.value = (data ?? []).map(mapMemberToRow);
+  } catch (err: any) {
+    feedbackMessage.value =
+      err?.data?.message ?? "Could not load family members.";
+  } finally {
+    isLoadingMembers.value = false;
+  }
+}
+
+async function handleApproveMember(row: MemberRow) {
+  approvingId.value = row.id;
+  feedbackMessage.value = "";
+  devAcceptUrl.value = "";
+  whatsappUrl.value = "";
+
+  try {
+    const res = await $fetch<InviteActionResponse>(
+      `${apiBase}/api/invites/members/${row.id}/approve`,
+      {
+        method: "POST",
+        credentials: "include",
+      }
+    );
+
+    feedbackMessage.value =
+      res?.message ?? `Approved ${row.person.name}.`;
+
+    if (res?.whatsappUrl) {
+      whatsappUrl.value = res.whatsappUrl;
+      openWhatsApp(res.whatsappUrl);
+    } else if (res?.registerUrl) {
+      feedbackMessage.value +=
+        ` Registration link: ${res.registerUrl}`;
+    }
+
+    await fetchMembers();
+  } catch (err: any) {
+    feedbackMessage.value =
+      err?.data?.message ?? "Failed to approve member.";
+  } finally {
+    approvingId.value = null;
+  }
+}
+
+async function createInviteRequest(channel: "email" | "whatsapp") {
+  const cleanEmail = inviteEmail.value.trim().toLowerCase();
+  const cleanName = inviteName.value.trim();
+  const cleanPhone = invitePhoneNumber.value.trim();
+
+  if (!cleanEmail) {
+    feedbackMessage.value =
+      "Enter the recipient's email address. It is needed when they register.";
+    return;
+  }
+
+  if (channel === "whatsapp" && !cleanPhone) {
+    feedbackMessage.value =
+      "Enter the recipient's WhatsApp number.";
+    return;
+  }
+
+  const res = await $fetch<InviteActionResponse>(
+    `${apiBase}/api/invites`,
+    {
+      method: "POST",
+      credentials: "include",
+      body: {
+        name: cleanName || undefined,
+        email: cleanEmail,
+        phoneNumber: channel === "whatsapp" ? cleanPhone : undefined,
+        channel,
+        role: selectedRole.value,
+      },
+    }
+  );
+
+  inviteName.value = "";
+  inviteEmail.value = "";
+  invitePhoneNumber.value = "";
+
+  devAcceptUrl.value = res?.devAcceptUrl ?? "";
+  whatsappUrl.value = res?.whatsappUrl ?? "";
+
+  feedbackMessage.value =
+    res?.message ??
+    (channel === "whatsapp"
+      ? "WhatsApp invitation link ready."
+      : "Invitation sent.");
+
+  if (channel === "whatsapp" && res?.whatsappUrl) {
+    openWhatsApp(res.whatsappUrl);
+  }
+
+  await fetchMembers();
+}
+
+
+async function handleSendInvite() {
+  isSending.value = true;
+  feedbackMessage.value = "";
+  devAcceptUrl.value = "";
+  whatsappUrl.value = "";
+  try {
+    await createInviteRequest("email");
+  } catch (err: any) {
+    feedbackMessage.value =
+      err?.data?.message ?? "Failed to send invite.";
+  } finally {
+    isSending.value = false;
+  }
+}
+
+async function handleSendWhatsAppInvite() {
+  isSendingWhatsApp.value = true;
+  feedbackMessage.value = "";
+  devAcceptUrl.value = "";
+  whatsappUrl.value = "";
+  try {
+    await createInviteRequest("whatsapp");
+  } catch (err: any) {
+    feedbackMessage.value =
+      err?.data?.message ?? "Failed to create WhatsApp invite.";
+  } finally {
+    isSendingWhatsApp.value = false;
+  }
+}
+
+async function handleResend(row: MemberRow) {
+  if (!row.person.email) {
+    await handleWhatsAppResend(row);
+    return;
+  }
+
+  feedbackMessage.value = "";
+  devAcceptUrl.value = "";
+  whatsappUrl.value = "";
+  try {
+    const res = await $fetch<InviteActionResponse>(
+      `${apiBase}/api/invites/members/${row.id}/resend`,
+      {
+        method: "POST",
+        credentials: "include",
+      }
+    );
+    devAcceptUrl.value = res?.devAcceptUrl ?? "";
+    whatsappUrl.value = res?.whatsappUrl ?? "";
+    feedbackMessage.value = res?.message ?? `Resent invite to ${row.person.email}.`;
+    await fetchMembers();
+  } catch (err: any) {
+    feedbackMessage.value =
+      err?.data?.message ?? "Could not resend invite.";
+  }
+}
+
+async function handleWhatsAppResend(row: MemberRow) {
+  feedbackMessage.value = "";
+  devAcceptUrl.value = "";
+  whatsappUrl.value = "";
+  try {
+    const res = await $fetch<InviteActionResponse>(
+      `${apiBase}/api/invites/members/${row.id}/resend`,
+      {
+        method: "POST",
+        credentials: "include",
+      }
+    );
+    devAcceptUrl.value = res?.devAcceptUrl ?? "";
+    whatsappUrl.value = res?.whatsappUrl ?? "";
+    feedbackMessage.value =
+      res?.message ?? `Prepared WhatsApp invite for ${row.person.name}.`;
+    if (res?.whatsappUrl) {
+      openWhatsApp(res.whatsappUrl);
+    }
+    await fetchMembers();
+  } catch (err: any) {
+    feedbackMessage.value =
+      err?.data?.message ?? "Could not prepare WhatsApp invite.";
+  }
+}
+
+async function handleEdit(row: MemberRow) {
+  const nextRoleMap: Record<string, RoleValue> = {
+    storyteller: "contributor",
+    contributor: "editor",
+    editor: "storyteller",
+  };
+  const nextRole = nextRoleMap[row.role.toLowerCase()] ?? "storyteller";
+
+  feedbackMessage.value = "";
+  try {
+    await $fetch(`${apiBase}/api/invites/members/${row.id}`, {
+      method: "PUT",
+      credentials: "include",
+      body: { role: nextRole },
+    });
+    feedbackMessage.value = `Updated ${row.person.name}'s role to ${nextRole}.`;
+    await fetchMembers();
+  } catch (err: any) {
+    feedbackMessage.value =
+      err?.data?.message ?? "Could not update member role.";
+  }
+}
+
+async function handleDelete(row: MemberRow) {
+  feedbackMessage.value = "";
+  try {
+    await $fetch(`${apiBase}/api/invites/members/${row.id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    feedbackMessage.value = `Removed ${row.person.name}.`;
+    await fetchMembers();
+  } catch (err: any) {
+    feedbackMessage.value =
+      err?.data?.message ?? "Could not remove member.";
+  }
+}
+const invitePhoneNumber = ref("");
+onMounted(() => {
+  fetchMembers();
+});
 </script>

@@ -1,3 +1,4 @@
+
 <template>
   <div class="flex justify-between items-center h-screen p-5">
     <div
@@ -5,10 +6,11 @@
       class="h-full w-full md:w-3/5 relative flex items-center justify-center"
     >
       <div
-        @click="showCreateAccountFields = false"
+        @click="goBackFromForm"
         class="absolute cursor-pointer top-5 left-5 flex justify-start gap-x-2"
       >
-        <ArrowLeft color="#535862" /> <span class="text-[#535862]">Back</span>
+        <ArrowLeft color="#535862" />
+        <span class="text-[#535862]">Back</span>
       </div>
 
       <div
@@ -19,7 +21,22 @@
         <h1 class="text-3xl font-semibold mb-5 text-[#181D27]">
           Create an account
         </h1>
-        <p class="text-[#535862] mb-7.5">Start your 30-day free trial.</p>
+
+        <p class="text-[#535862] mb-7.5">
+          {{ isInvitedRegistration
+            ? "Complete your registration to join your family tree."
+            : "Start your 30-day free trial."
+          }}
+        </p>
+
+        <div
+          v-if="isInvitedRegistration"
+          class="w-full bg-orange-50 border border-orange-200 rounded-md p-3 mb-5 text-sm text-[#535862]"
+        >
+          Your invitation has been approved! Register using the email address
+          provided by your family tree administrator. You will join the
+          existing family tree without creating another one.
+        </div>
 
         <form @submit.prevent="onRegisterUser">
           <div
@@ -58,6 +75,7 @@
                 size="xl"
                 class="w-full mt-1.5"
                 v-model="formDetails.email"
+                :disabled="isInvitedRegistration"
               />
             </div>
 
@@ -114,13 +132,14 @@
 
             <UButton
               type="submit"
+              :loading="isRegistering"
               :class="[
                 'rounded-md p-3 md:p-5 md:py-2.5 px-5 w-full flex justify-center items-center transition-colors duration-200',
                 disableButton
                   ? 'bg-gray-300! cursor-not-allowed text-white'
                   : 'bg-[#E74B0C] hover:bg-[#cf4209] text-white',
               ]"
-              :disabled="disableButton"
+              :disabled="disableButton || isRegistering"
             >
               Get Started
             </UButton>
@@ -129,6 +148,7 @@
               color="neutral"
               variant="outline"
               label="Sign up with Google"
+              @click="handleSocialLogin('Google')"
               class="w-full flex justify-center text-[#414651] py-2.5 gap-x-2"
             >
               <template #leading>
@@ -140,9 +160,9 @@
 
         <p class="my-5 text-[#535862]">
           Already have an account?
-          <NuxtLink to="/auth/login" class="text-[#E74B0C] hover:underline"
-            >Sign in</NuxtLink
-          >
+          <NuxtLink to="/auth/login" class="text-[#E74B0C] hover:underline">
+            Sign in
+          </NuxtLink>
         </p>
       </div>
     </div>
@@ -156,7 +176,8 @@
         to="/"
         class="absolute top-5 left-5 flex justify-start gap-x-2"
       >
-        <ArrowLeft color="#535862" /> <span class="text-[#535862]">Back</span>
+        <ArrowLeft color="#535862" />
+        <span class="text-[#535862]">Back</span>
       </NuxtLink>
 
       <div
@@ -167,13 +188,17 @@
         <h1 class="text-3xl font-semibold text-[#181D27] mb-5">
           Create an account
         </h1>
-        <p class="text-[#535862] mb-7.5">Start your 30-day free trial.</p>
+
+        <p class="text-[#535862] mb-7.5">
+          Start your 30-day free trial.
+        </p>
 
         <div class="space-y-2.5 w-full">
           <UButton
             color="neutral"
             variant="outline"
             label="Sign up with Google"
+            @click="handleSocialLogin('Google')"
             class="w-full flex justify-center py-2.5 gap-x-2 text-[#414651]"
           >
             <template #leading>
@@ -185,6 +210,7 @@
             color="neutral"
             variant="outline"
             label="Sign up with Facebook"
+            @click="handleSocialLogin('Facebook')"
             class="w-full flex justify-center py-2.5 gap-x-2 text-[#414651]"
           >
             <template #leading>
@@ -196,6 +222,7 @@
             color="neutral"
             variant="outline"
             label="Sign up with Apple"
+            @click="handleSocialLogin('Apple')"
             class="w-full flex justify-center py-2.5 gap-x-2 text-[#414651]"
           >
             <template #leading>
@@ -213,6 +240,7 @@
             size="xl"
             class="w-full"
           />
+
           <UButton
             :disabled="disableGetStartedInitialButton"
             @click="showCreateAccountFields = true"
@@ -222,15 +250,16 @@
                 ? 'bg-gray-300! cursor-not-allowed text-white'
                 : 'bg-[#E74B0C] hover:bg-[#cf4209] text-white',
             ]"
-            >Get Started</UButton
           >
+            Get Started
+          </UButton>
         </div>
 
         <p class="my-5 text-[#535862]">
           Already have an account?
-          <NuxtLink to="/auth/login" class="text-[#E74B0C] hover:underline"
-            >Log in</NuxtLink
-          >
+          <NuxtLink to="/auth/login" class="text-[#E74B0C] hover:underline">
+            Log in
+          </NuxtLink>
         </p>
       </div>
     </div>
@@ -246,10 +275,22 @@
 
 <script setup lang="ts">
 import { ArrowLeft } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, ref, onMounted } from "vue";
 import { authApiFactory } from "../api";
+import { useRouter, useRoute } from "vue-router";
+import { useToast } from "#imports";
+
+const router = useRouter();
+const route = useRoute();
+const toast = useToast();
+
+const API_BASE_URL = "https://localhost:44329";
 
 const showCreateAccountFields = ref<boolean>(false);
+
+const isInvitedRegistration = computed(
+  () => route.query.invited === "true"
+);
 
 const formDetails = ref({
   email: "",
@@ -260,68 +301,182 @@ const formDetails = ref({
   phoneNumber: "",
 });
 
-function isValidEmail(email: string) {
-  const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return regex.test(email);
-}
+onMounted(() => {
+  const invitedEmail = route.query.email;
 
-const disableGetStartedInitialButton = computed<boolean>((): boolean => {
-  if (formDetails.value.email.trim().length === 0) {
-    return true;
+  if (
+    isInvitedRegistration.value &&
+    typeof invitedEmail === "string"
+  ) {
+    formDetails.value.email = invitedEmail;
+    showCreateAccountFields.value = true;
   }
-
-  if (!isValidEmail(formDetails.value.email)) {
-    return true;
-  }
-
-  return false;
 });
 
-const disableButton = computed<boolean>((): boolean => {
-  if (
-    formDetails.value.firstName.trim().length === 0 ||
-    formDetails.value.lastName.trim().length === 0 ||
-    formDetails.value.confirPassword.trim().length === 0 ||
-    formDetails.value.phoneNumber.trim().length === 0 ||
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+const disableGetStartedInitialButton = computed<boolean>(() => {
+  return (
     formDetails.value.email.trim().length === 0 ||
-    formDetails.value.password.trim().length === 0
-  ) {
-    return true;
-  }
-
-  if (
-    formDetails.value.password.trim() !==
-    formDetails.value.confirPassword.trim()
-  ) {
-    return true;
-  }
-
-  return false;
+    !isValidEmail(formDetails.value.email)
+  );
 });
 
-function resetFormValues(): void {
-  formDetails.value.firstName = "";
-  formDetails.value.lastName = "";
-  formDetails.value.email = "";
-  formDetails.value.password = "";
-  formDetails.value.phoneNumber = "";
-  formDetails.value.confirPassword = "";
-}
+const disableButton = computed<boolean>(() => {
+  const form = formDetails.value;
 
-function onRegisterUser(): void {
-  register({
-    firstName: formDetails.value.firstName,
-    lastName: formDetails.value.lastName,
-    email: formDetails.value.email,
-    password: formDetails.value.password,
-  });
-}
+  return (
+    form.firstName.trim().length === 0 ||
+    form.lastName.trim().length === 0 ||
+    form.confirPassword.trim().length === 0 ||
+    form.phoneNumber.trim().length === 0 ||
+    form.email.trim().length === 0 ||
+    form.password.trim().length === 0 ||
+    form.password.trim() !== form.confirPassword.trim()
+  );
+});
 
 const { mutate: register, isPending: isRegistering } =
   authApiFactory.mutations.useRegister({
     options: {
-      onSuccess(): void {},
-      onError(): void {},
+      onSuccess(response: any): void {
+        const firstName =
+          response?.firstName ??
+          response?.data?.firstName ??
+          formDetails.value.firstName ??
+          "there";
+
+        const registeredEmail =
+          response?.email ??
+          response?.data?.email ??
+          formDetails.value.email;
+
+        toast.add({
+          title: "Account created!",
+          description: `Welcome, ${firstName}! Please verify your email to continue.`,
+          color: "success",
+        });
+
+        // Keep the form values until navigation completes.
+        // OTP verification needs the email address.
+        router.push({
+          path: "/auth/verify-registration",
+          query: {
+            email: registeredEmail,
+            invited: isInvitedRegistration.value ? "true" : "false",
+          },
+        });
+      },
+
+      onError(error: any): void {
+        console.error("Registration error:", error);
+
+        const exactMessage = extractErrorMessage(error);
+
+        toast.add({
+          title: "Registration Failed",
+          description: exactMessage,
+          color: "error",
+        });
+      },
     },
   });
+
+function handleSocialLogin(
+  provider: "Google" | "Facebook" | "Apple"
+): void {
+  const returnUrl = encodeURIComponent(
+    `${window.location.origin}/dashboard`
+  );
+
+  window.location.href =
+    `${API_BASE_URL}/api/auth/external-login?provider=${provider}&returnUrl=${returnUrl}`;
+}
+
+function resetFormValues(): void {
+  if (isInvitedRegistration.value) return;
+
+  formDetails.value = {
+    email: "",
+    password: "",
+    confirPassword: "",
+    firstName: "",
+    lastName: "",
+    phoneNumber: "",
+  };
+}
+
+function goBackFromForm(): void {
+  if (isInvitedRegistration.value) {
+    return;
+  }
+
+  showCreateAccountFields.value = false;
+}
+
+function onRegisterUser(): void {
+  if (disableButton.value || isRegistering.value) return;
+
+  register({
+    firstName: formDetails.value.firstName,
+    lastName: formDetails.value.lastName,
+    email: formDetails.value.email.trim(),
+    password: formDetails.value.password,
+    phoneNumber: formDetails.value.phoneNumber,
+  });
+}
+
+function extractErrorMessage(error: any): string {
+  const raw = error?.json ?? error?.text ?? error?.message;
+
+  let data: any = null;
+
+  if (typeof raw === "string") {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return raw;
+    }
+  } else if (typeof raw === "object") {
+    data = raw;
+  }
+
+  if (!data) {
+    return (
+      error?.message ||
+      "Unable to reach the server. Please check your connection."
+    );
+  }
+
+  if (
+    data.errors &&
+    typeof data.errors === "object" &&
+    !Array.isArray(data.errors)
+  ) {
+    const messages = Object.values(data.errors).flat() as string[];
+
+    if (messages.length > 0) {
+      return messages.join(" ");
+    }
+  }
+
+  if (Array.isArray(data)) {
+    const descriptions = data
+      .map((e: any) => e.description || e.message)
+      .filter(Boolean);
+
+    if (descriptions.length > 0) {
+      return descriptions.join(" ");
+    }
+  }
+
+  return (
+    data.detail ||
+    data.message ||
+    data.title ||
+    "Registration failed. Please check your inputs."
+  );
+}
 </script>
