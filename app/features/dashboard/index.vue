@@ -1,34 +1,36 @@
 <template>
-  <div class="h-full w-full">
-    <div class="flex justify-between items-start">
-      <div>
+  <div class="h-full w-full overflow-x-hidden">
+    <div class="flex flex-col gap-4 lg:flex-row lg:justify-between lg:items-start">
+      <div class="min-w-0">
         <bread-crumb />
         <h1
-          class="font-bold text-[#1F1A14] text-2xl 2xl:text-3xl leading-[1.15] tracking-[-0.025em]"
+          class="font-bold text-[#1F1A14] text-2xl 2xl:text-3xl leading-[1.15] tracking-[-0.025em] mt-1"
         >
           Welcome back, {{ summary?.user?.firstName }}
         </h1>
-        <p class="text-[#535862]/70 font-thin mt-1">
+        <p class="text-[#535862]/70 font-thin mt-1 text-sm sm:text-base">
           Heres what's new across your family tree
         </p>
       </div>
 
-      <top-header-buttons
-        :tree-id="activeTreeId"
-        :tree-name="summary?.tree?.name ?? 'Family Tree'"
-      />
+      <div class="w-full lg:w-auto flex flex-wrap items-center gap-2">
+        <top-header-buttons
+          :tree-id="activeTreeId"
+          :tree-name="summary?.tree?.name ?? 'Family Tree'"
+        />
+      </div>
     </div>
 
     <!-- dashboard cards -->
     <div
-      class="mt-7.5 w-full flex gap-5 justify-between flex-nowrap items-center"
+      class="mt-6 w-full grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 items-stretch"
     >
       <div
-        class="border border-[#E2D7BD] rounded h-auto w-1/4 bg-[#FFFCF6] p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
+        class="border border-[#E2D7BD] rounded h-auto bg-[#FFFCF6] p-3.5 sm:p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)] flex flex-col justify-between"
       >
-        <p class="text-[#6B5D43] text-sm font-semibold">In your tree</p>
+        <p class="text-[#6B5D43] text-xs sm:text-sm font-semibold">In your tree</p>
 
-        <h1 class="text-[#1F1A14] my-2 text-3xl font-bold">
+        <h1 class="text-[#1F1A14] my-2 text-2xl sm:text-3xl font-bold">
           {{ summary?.stats?.inYourTree ?? 0 }}
         </h1>
 
@@ -39,11 +41,11 @@
       </div>
 
       <div
-        class="border border-[#E2D7BD] rounded h-auto w-1/4 bg-[#FFFCF6] p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
+        class="border border-[#E2D7BD] rounded h-auto bg-[#FFFCF6] p-3.5 sm:p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)] flex flex-col justify-between"
       >
-        <p class="text-[#6B5D43] text-sm font-semibold">Memories</p>
+        <p class="text-[#6B5D43] text-xs sm:text-sm font-semibold">Memories</p>
 
-        <h1 class="text-[#1F1A14] my-2 text-3xl font-bold">
+        <h1 class="text-[#1F1A14] my-2 text-2xl sm:text-3xl font-bold">
           {{ summary?.stats?.memoriesCount ?? 0 }}
         </h1>
 
@@ -54,11 +56,11 @@
 
       <NuxtLink
         to="/invites"
-        class="block border border-[#E2D7BD] rounded h-auto w-1/4 bg-[#FFFCF6] p-4 text-left hover:bg-white shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
+        class="border border-[#E2D7BD] rounded h-auto bg-[#FFFCF6] p-3.5 sm:p-4 text-left hover:bg-white shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)] flex flex-col justify-between"
       >
-        <p class="text-[#6B5D43] text-sm font-semibold">Pending Invites</p>
+        <p class="text-[#6B5D43] text-xs sm:text-sm font-semibold">Pending Invites</p>
 
-        <h1 class="text-[#1F1A14] my-2 text-3xl font-bold">
+        <h1 class="text-[#1F1A14] my-2 text-2xl sm:text-3xl font-bold">
           {{ summary?.stats?.pendingInvites ?? 0 }}
         </h1>
 
@@ -68,11 +70,11 @@
       </NuxtLink>
 
       <div
-        class="border border-[#E2D7BD] rounded h-auto w-1/4 bg-[#FFFCF6] p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
+        class="border border-[#E2D7BD] rounded h-auto bg-[#FFFCF6] p-3.5 sm:p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)] flex flex-col justify-between"
       >
-        <p class="text-[#6B5D43] text-sm font-semibold">Tree storage</p>
+        <p class="text-[#6B5D43] text-xs sm:text-sm font-semibold">Tree storage</p>
 
-        <h1 class="text-[#1F1A14] my-2 text-3xl font-bold">...</h1>
+        <h1 class="text-[#1F1A14] my-2 text-2xl sm:text-3xl font-bold">...</h1>
 
         <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
           3.1GB of 5GB
@@ -82,17 +84,17 @@
 
     <!-- Tree + Coming up row -->
     <div
-      class="w-full flex justify-between items-stretch gap-x-5 my-5 min-h-[340px]"
+      class="w-full flex flex-col lg:flex-row justify-between items-stretch gap-5 my-5"
     >
       <div
-        class="w-2/3 bg-[#FFFCF6] border border-[#E2D7BD] rounded shadow-xs flex flex-col overflow-hidden"
+        class="w-full lg:w-2/3 bg-[#FFFCF6] border border-[#E2D7BD] rounded shadow-xs flex flex-col overflow-hidden min-h-[320px] sm:min-h-[360px]"
       >
-        <div class="flex p-4 justify-between items-center">
-          <div>
+        <div class="flex flex-wrap p-4 justify-between items-center gap-3">
+          <div class="min-w-0">
             <h1 class="font-bold text-[#5A2308] text-lg tracking-[-0.01em]">
               {{ summary?.tree?.name ?? "Your family tree" }}
             </h1>
-            <p class="text-[#6B5D43] text-xs">
+            <p class="text-[#6B5D43] text-xs mt-0.5">
               Started {{ formattedTreeDate }} - {{ summary?.tree?.memberCount ?? 0 }}
               {{ summary?.tree?.memberCount === 1 ? "Member" : "Members" }} -
               {{ summary?.tree?.generationsCount ?? 0 }}
@@ -102,20 +104,20 @@
 
           <UButton
             to="/tree"
-            class="bg-[#FBF6EE] text-sm flex justify-between items-center gap-x-1.5 rounded-3xl px-4 border hover:bg-white border-[#C8B98F] text-[#1F1A14]"
+            class="bg-[#FBF6EE] text-sm flex justify-between items-center gap-x-1.5 rounded-3xl px-4 border hover:bg-white border-[#C8B98F] text-[#1F1A14] shrink-0"
             :icon="ChevronsUpDown"
           >
             Open tree
           </UButton>
         </div>
 
-        <div class="flex-1 min-h-0 overflow-hidden">
+        <div class="flex-1 min-h-[240px] overflow-hidden">
           <tree-component :show-dates="true" />
         </div>
       </div>
 
       <div
-        class="w-1/3 bg-[#FFFCF6] border border-[#E2D7BD] py-5 rounded shadow-xs overflow-auto"
+        class="w-full lg:w-1/3 bg-[#FFFCF6] border border-[#E2D7BD] py-5 rounded shadow-xs overflow-auto"
       >
         <div class="px-4">
           <h1 class="font-bold text-[#5A2308] text-lg tracking-[-0.01em]">
@@ -128,7 +130,7 @@
 
         <USeparator class="my-4" color="neutral" />
 
-        <div class="mt-5">
+        <div class="mt-4">
           <p v-if="upcomingLoading" class="px-4 text-xs text-[#6b5d43]">
             Loading upcoming events...
           </p>
@@ -162,12 +164,12 @@
 
     <!-- Activity + Suggested next row -->
     <div
-      class="w-full flex justify-between items-stretch gap-x-5 min-h-[240px]"
+      class="w-full flex flex-col lg:flex-row justify-between items-stretch gap-5 pb-6"
     >
       <div
-        class="w-2/3 bg-[#FFFCF6] border border-[#E2D7BD] rounded shadow-xs overflow-auto"
+        class="w-full lg:w-2/3 bg-[#FFFCF6] border border-[#E2D7BD] rounded shadow-xs overflow-auto"
       >
-        <div class="flex px-5 py-3 justify-between items-center">
+        <div class="flex px-4 sm:px-5 py-3 justify-between items-center">
           <h1 class="font-bold text-[#5A2308] text-lg tracking-[-0.01em]">
             Activity
           </h1>
@@ -181,13 +183,13 @@
 
         <USeparator class="mb-4" color="neutral" />
 
-        <div v-if="activityPending" class="px-5 text-sm text-[#9B8B6A]">
+        <div v-if="activityPending" class="px-4 sm:px-5 pb-5 text-sm text-[#9B8B6A]">
           Loading activity...
         </div>
 
         <div
           v-else-if="!dashboardActivities.length"
-          class="px-5 text-sm text-[#9B8B6A]"
+          class="px-4 sm:px-5 pb-5 text-sm text-[#9B8B6A]"
         >
           No activity recorded yet for this tree.
         </div>
@@ -195,18 +197,18 @@
         <div v-else class="pb-4">
           <div
             v-if="dashboardActivities[0]"
-            class="flex px-5 justify-start items-start gap-x-2"
+            class="flex px-4 sm:px-5 justify-start items-start gap-x-3"
           >
             <UAvatar
-              class="w-10 h-10"
+              class="w-10 h-10 shrink-0"
               :src="dashboardActivities[0]?.avatarUrl || 'https://github.com/noook.png'"
               :alt="dashboardActivities[0]?.actorName || 'Family member'"
             />
-            <div class="text-sm">
-              <p class="text-[#181D27] font-medium">
+            <div class="text-sm min-w-0">
+              <p class="text-[#181D27] font-medium break-words">
                 {{ dashboardActivities[0]?.message }}
               </p>
-              <p class="text-[#9B8B6A] text-xs font-thin">
+              <p class="text-[#9B8B6A] text-xs font-thin mt-0.5">
                 {{ formatDateTime(dashboardActivities[0]?.createdAt) }}
               </p>
             </div>
@@ -220,18 +222,18 @@
 
           <div
             v-if="dashboardActivities[1]"
-            class="flex px-5 justify-start items-start gap-x-2"
+            class="flex px-4 sm:px-5 justify-start items-start gap-x-3"
           >
             <UAvatar
-              class="w-10 h-10"
+              class="w-10 h-10 shrink-0"
               :src="dashboardActivities[1]?.avatarUrl || 'https://github.com/noook.png'"
               :alt="dashboardActivities[1]?.actorName || 'Family member'"
             />
-            <div class="text-sm">
-              <p class="text-[#181D27] font-medium">
+            <div class="text-sm min-w-0">
+              <p class="text-[#181D27] font-medium break-words">
                 {{ dashboardActivities[1]?.message }}
               </p>
-              <p class="text-[#9B8B6A] text-xs font-thin">
+              <p class="text-[#9B8B6A] text-xs font-thin mt-0.5">
                 {{ formatDateTime(dashboardActivities[1]?.createdAt) }}
               </p>
             </div>
@@ -245,18 +247,18 @@
 
           <div
             v-if="dashboardActivities[2]"
-            class="flex px-5 justify-start items-start gap-x-2"
+            class="flex px-4 sm:px-5 justify-start items-start gap-x-3"
           >
             <UAvatar
-              class="w-10 h-10"
+              class="w-10 h-10 shrink-0"
               :src="dashboardActivities[2]?.avatarUrl || 'https://github.com/noook.png'"
               :alt="dashboardActivities[2]?.actorName || 'Family member'"
             />
-            <div class="text-sm">
-              <p class="text-[#181D27] font-medium">
+            <div class="text-sm min-w-0">
+              <p class="text-[#181D27] font-medium break-words">
                 {{ dashboardActivities[2]?.message }}
               </p>
-              <p class="text-[#9B8B6A] text-xs font-thin">
+              <p class="text-[#9B8B6A] text-xs font-thin mt-0.5">
                 {{ formatDateTime(dashboardActivities[2]?.createdAt) }}
               </p>
             </div>
@@ -265,7 +267,7 @@
       </div>
 
       <div
-        class="w-1/3 bg-[#FFFCF6] p-5 border border-[#E2D7BD] rounded shadow-xs flex flex-col justify-between"
+        class="w-full lg:w-1/3 bg-[#FFFCF6] p-4 sm:p-5 border border-[#E2D7BD] rounded shadow-xs flex flex-col justify-between"
       >
         <div>
           <p
@@ -274,7 +276,7 @@
             SUGGESTED NEXT
           </p>
           <h1
-            class="font-bold text-[#5A2308] leading-6 text-xl tracking-[-0.01em]"
+            class="font-bold text-[#5A2308] leading-6 text-lg sm:text-xl tracking-[-0.01em]"
           >
             Add your great-grandparents on your mother's side.
           </h1>
@@ -284,7 +286,7 @@
           </p>
         </div>
 
-        <div class="flex justify-start items-center gap-x-2.5 mt-7">
+        <div class="flex flex-wrap justify-start items-center gap-2.5 mt-6">
           <UButton
             @click="isOpen = true"
             class="bg-[#B8431A] flex justify-between items-center gap-x-1.5 text-sm rounded-3xl text-white px-4"
@@ -402,18 +404,18 @@ async function fetchUpcomingMilestones() {
       credentials: "include",
     });
 
-     if (!res.ok) {
-  const error = await res.text();
+    if (!res.ok) {
+      const error = await res.text();
 
-  console.error("Upcoming events API failed:", {
-    status: res.status,
-    error
-  });
+      console.error("Upcoming events API failed:", {
+        status: res.status,
+        error
+      });
 
-  upcomingMilestones.value = [];
-  return;
-}
- 
+      upcomingMilestones.value = [];
+      return;
+    }
+
     const raw = await res.json();
     console.log("UPCOMING EVENTS RAW RESPONSE:", raw);
     const list: ApiUpcomingEvent[] = Array.isArray(raw) ? raw : (raw?.items ?? raw?.events ?? []);

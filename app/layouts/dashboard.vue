@@ -1,15 +1,19 @@
 <template>
-  <div class="flex justify-start items-start">
-    <div class="w-1/5 fixed top-0 left-0 2xl:w-1/6 h-screen overflow-y-auto">
-      <Aside />
-    </div>
+    <div class="min-h-screen w-full max-w-full overflow-x-hidden bg-[#FBF6EE] lg:flex">
+        <!-- Sidebar -->
+        <Aside />
 
-    <main class="bg-[#FBF6EE] ml-[20%] 2xl:ml-[16.666%] w-4/5 2xl:w-5/6 min-h-screen p-7">
-      <slot />
-    </main>
-  </div>
+        <!-- Main content -->
+        <main
+            class="min-h-screen min-w-0 w-full flex-1 overflow-x-hidden bg-[#FBF6EE] px-4 pb-8 pt-20 sm:px-6 lg:px-8 lg:pt-7"
+        >
+            <div class="mx-auto w-full max-w-[1440px] min-w-0">
+                <slot />
+            </div>
+        </main>
+    </div>
 </template>
 
 <script setup lang="ts">
-import Aside from '~/components/Dashboard/Aside.vue';
+import Aside from '~/components/Dashboard/Aside.vue'
 </script>

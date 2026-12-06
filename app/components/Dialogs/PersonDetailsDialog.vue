@@ -1,3 +1,4 @@
+
 <template>
     <UDrawer v-model:open="open" direction="right" :handle="false">
         <template #content>
@@ -12,7 +13,7 @@
                         <UButton icon="i-lucide-share-2" size="xs" color="neutral" variant="outline" :ui="{ base: 'p-2' }" />
 
                         <UButton
-                            v-if="person && canEdit && !editing"
+                            v-if="person && canMakeChanges && !editing"
                             icon="i-lucide-pencil"
                             size="xs"
                             color="neutral"
@@ -30,7 +31,6 @@
 
                 <div class="flex items-center justify-between gap-2 px-5 py-2.5 bg-[#F5EEDF]/50 border-b border-[#E2D7BD]">
                     <span class="text-[11px] font-medium text-[#6B5D43]">Kinship language</span>
-
                     <USelect
                         :model-value="selectedLanguageCode"
                         :items="languageSelectItems"
@@ -68,19 +68,13 @@
                         </div>
                     </div>
 
-                    <div
-                        v-if="resolvedKinship"
-                        class="bg-[#F5EEDF]/70 border border-[#E2D7BD] mt-4 px-4 py-2.5 rounded space-y-0.5"
-                    >
+                    <div v-if="resolvedKinship" class="bg-[#F5EEDF]/70 border border-[#E2D7BD] mt-4 px-4 py-2.5 rounded space-y-0.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-[#8A2E0F]">
-                                {{ resolvedKinship.vernacularName }}
-                            </span>
+                            <span class="text-xs font-bold text-[#8A2E0F]">{{ resolvedKinship.vernacularName }}</span>
                             <span class="text-[10px] uppercase text-[#6B5D43]">
                                 {{ resolvedKinship.languageName }} · {{ resolvedKinship.side }}
                             </span>
                         </div>
-
                         <p class="text-xs text-[#1F1A14]">{{ resolvedKinship.englishGloss }}</p>
                         <p v-if="resolvedKinship.culturalMeaning" class="text-xs text-[#6B5D43]">
                             {{ resolvedKinship.culturalMeaning }}
@@ -90,12 +84,10 @@
                     <div class="bg-[#F5EEDF] mt-5 mb-3 px-4 py-3 flex justify-between items-center gap-x-3">
                         <div class="flex items-center gap-x-4">
                             <Bird :size="28" class="text-[#6B5D43] shrink-0" />
-
                             <div v-if="currentTotemDisplay">
                                 <p class="font-bold text-[#1F1A14]">{{ currentTotemDisplay.title }}</p>
                                 <p class="text-sm -mt-0.5 font-thin text-[#6B5D43]">{{ currentTotemDisplay.subtitle }}</p>
                             </div>
-
                             <div v-else>
                                 <p class="font-bold text-[#1F1A14]">Totem not set yet</p>
                                 <p class="text-sm -mt-0.5 font-thin text-[#6B5D43]">Add a totem in edit mode</p>
@@ -103,7 +95,7 @@
                         </div>
 
                         <UButton
-                            v-if="!currentTotemDisplay && canEdit"
+                            v-if="!currentTotemDisplay && canMakeChanges"
                             size="xs"
                             variant="outline"
                             color="neutral"
@@ -117,7 +109,6 @@
                     <div class="bg-[#F5EEDF] mb-5 px-4 py-3 flex justify-between items-center gap-x-3">
                         <div class="flex items-start gap-x-4">
                             <MapPin :size="26" class="text-[#6B5D43] shrink-0 mt-0.5" />
-
                             <div v-if="currentLocation || historicalLocation" class="space-y-1.5">
                                 <div v-if="currentLocation" class="flex items-center gap-x-2">
                                     <span class="w-2 h-2 rounded-full bg-[#2E7D6B] shrink-0" />
@@ -126,7 +117,6 @@
                                         {{ currentLocation.city }}, {{ currentLocation.country }}
                                     </p>
                                 </div>
-
                                 <div v-if="historicalLocation" class="flex items-center gap-x-2">
                                     <span class="w-2 h-2 rounded-full bg-[#C88A2E] shrink-0" />
                                     <p class="text-xs text-[#1F1A14]">
@@ -135,7 +125,6 @@
                                     </p>
                                 </div>
                             </div>
-
                             <div v-else>
                                 <p class="font-bold text-[#1F1A14]">Locations not set yet</p>
                                 <p class="text-sm -mt-0.5 font-thin text-[#6B5D43]">Add places in edit mode</p>
@@ -143,7 +132,7 @@
                         </div>
 
                         <UButton
-                            v-if="!currentLocation && !historicalLocation && canEdit"
+                            v-if="!currentLocation && !historicalLocation && canMakeChanges"
                             size="xs"
                             variant="outline"
                             color="neutral"
@@ -163,7 +152,7 @@
                             </div>
 
                             <UButton
-                                v-if="canEdit && !showRelationshipForm"
+                                v-if="canMakeChanges && !showRelationshipForm"
                                 size="xs"
                                 variant="outline"
                                 color="neutral"
@@ -189,22 +178,18 @@
                                         {{ relationship.partner.firstName }}
                                         {{ relationship.partner.lastName }}
                                     </p>
-
                                     <p class="text-xs text-[#8A2E0F]">
                                         {{ relationship.relationshipLabel || relationship.relationshipType }}
                                     </p>
-
                                     <p
                                         v-if="relationship.lineageSide && relationship.lineageSide.toLowerCase() !== 'neutral'"
                                         class="text-[10px] text-[#6B5D43] mt-0.5"
                                     >
                                         {{ relationship.lineageSide }} side
                                     </p>
-
                                     <p v-if="relationship.customTerm" class="text-xs text-[#6B5D43] mt-0.5">
                                         {{ relationship.customTerm }}
                                     </p>
-
                                     <p v-if="relationship.anniversaryDate" class="text-xs text-[#6B5D43] mt-1">
                                         Anniversary: {{ formatAnniversaryDate(relationship.anniversaryDate) }}
                                     </p>
@@ -236,7 +221,6 @@
                                 <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">
                                     Relationship type (optional)
                                 </label>
-
                                 <USelect
                                     v-model="relationshipForm.relationshipType"
                                     :items="relationshipTypeItems"
@@ -248,10 +232,7 @@
                             </div>
 
                             <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">
-                                    Family side *
-                                </label>
-
+                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Family side *</label>
                                 <USelect
                                     v-model="relationshipForm.lineageSide"
                                     :items="lineageSideItems"
@@ -259,17 +240,13 @@
                                     label-key="label"
                                     class="w-full"
                                 />
-
                                 <p class="text-[10px] text-[#9B8B6A] mt-1">
                                     Choose whether this relative belongs to the maternal, paternal or neutral family line.
                                 </p>
                             </div>
 
                             <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">
-                                    Select family member *
-                                </label>
-
+                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Select family member *</label>
                                 <USelect
                                     v-model="relationshipForm.person2Id"
                                     :items="availableRelationshipItems"
@@ -284,25 +261,19 @@
                                 <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">
                                     Indigenous relationship name
                                 </label>
-
                                 <UInput
                                     v-model="relationshipForm.customTerm"
                                     placeholder="Enter a family term in your language"
                                     class="w-full"
                                 />
-
                                 <p class="text-[10px] text-[#9B8B6A] mt-1">
                                     Optional. You can enter a term that is not yet in the language list.
                                 </p>
                             </div>
 
                             <div v-if="isAnniversaryRelationship">
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">
-                                    Anniversary date
-                                </label>
-
+                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Anniversary date</label>
                                 <UInput v-model="relationshipForm.anniversaryDate" type="date" class="w-full" />
-
                                 <p class="text-[10px] text-[#9B8B6A] mt-1">
                                     Optional. This date can be used for upcoming anniversary reminders.
                                 </p>
@@ -323,7 +294,6 @@
                                 >
                                     Cancel
                                 </UButton>
-
                                 <UButton
                                     type="submit"
                                     size="xs"
@@ -331,7 +301,7 @@
                                     :disabled="!relationshipForm.person2Id || savingRelationship"
                                     class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-full px-4"
                                 >
-                                    Save relationship
+                                    {{ canEdit ? 'Save relationship' : 'Submit relationship' }}
                                 </UButton>
                             </div>
                         </form>
@@ -342,19 +312,16 @@
                             <p class="text-[10.5px] text-[#6B5D43] uppercase">Generation</p>
                             <p class="text-xs text-[#1F1A14]">{{ generationLabel }}</p>
                         </div>
-
                         <div>
                             <p class="text-[10.5px] text-[#6B5D43] uppercase">Status</p>
                             <p class="text-xs text-[#1F1A14]">{{ person.isLiving ? 'Living' : 'Deceased' }}</p>
                         </div>
-
                         <div>
                             <p class="text-[10.5px] text-[#6B5D43] uppercase">Memories</p>
                             <p class="text-xs text-[#1F1A14]">
                                 {{ personMemories.length ? `${personMemories.length} tagged` : 'None yet' }}
                             </p>
                         </div>
-
                         <div>
                             <p class="text-[10.5px] text-[#6B5D43] uppercase">Added</p>
                             <p class="text-xs text-[#1F1A14]">{{ addedLabel }}</p>
@@ -378,7 +345,6 @@
 
                     <div class="flex justify-between items-center my-2">
                         <p class="text-sm font-bold text-[#1F1A14]">Memories</p>
-
                         <div class="flex items-center gap-x-1.5">
                             <UButton
                                 type="button"
@@ -388,7 +354,6 @@
                             >
                                 {{ showAddMemory ? 'Close' : '+ Add memory' }}
                             </UButton>
-
                             <UButton
                                 :to="person ? `/memories?personId=${person.id}` : '/memories'"
                                 class="bg-transparent p-2 text-sm rounded-3xl px-2 hover:bg-white text-[#B8431A] flex justify-end items-center gap-x-2 cursor-pointer"
@@ -410,7 +375,6 @@
                             <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Title *</label>
                             <UInput v-model="memoryForm.title" placeholder="e.g. Naming ceremony in Soweto" required class="w-full" />
                         </div>
-
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Year</label>
@@ -421,14 +385,11 @@
                                 <UInput v-model="memoryForm.location" placeholder="Soweto" class="w-full" />
                             </div>
                         </div>
-
                         <div>
                             <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Story</label>
                             <UTextarea v-model="memoryForm.story" :rows="3" placeholder="Write down the memory or detail..." class="w-full" />
                         </div>
-
                         <p v-if="memoryError" class="text-xs text-red-600">{{ memoryError }}</p>
-
                         <div class="flex justify-end gap-2">
                             <UButton type="button" size="xs" variant="ghost" class="text-[#6B5D43] cursor-pointer" @click="showAddMemory = false">
                                 Cancel
@@ -444,7 +405,6 @@
                             <div class="border rounded border-[#E2D7BD] flex justify-center items-center w-20 h-10 shrink-0 text-xs text-[#6B5D43] bg-[#F5EEDF]">
                                 {{ item.year ?? '—' }}
                             </div>
-
                             <div class="min-w-0 flex-1">
                                 <p class="text-[#1F1A14] text-sm font-medium">{{ item.title }}</p>
                                 <p v-if="item.location" class="text-[11px] text-[#8A2E0F]">{{ item.location }}</p>
@@ -452,7 +412,6 @@
                             </div>
                         </div>
                     </div>
-
                     <p v-else class="text-sm text-[#9B8B6A]">No memories tagged yet.</p>
                 </div>
 
@@ -467,7 +426,6 @@
                                 fallback: 'text-[#8A2E0F] text-2xl font-semibold'
                             }"
                         />
-
                         <div>
                             <h3 class="text-2xl text-[#D38362] font-bold">Edit details</h3>
                             <span class="text-[#6B5D43] font-thin text-sm">{{ fullName }}</span>
@@ -502,6 +460,7 @@
                         <div class="flex items-center justify-between">
                             <label class="block text-[10.5px] text-[#6B5D43] uppercase">Totem</label>
                             <button
+                                v-if="canEdit"
                                 type="button"
                                 class="text-[11px] font-semibold text-[#B8431A] hover:underline cursor-pointer"
                                 @click="showNewTotemInput = !showNewTotemInput"
@@ -521,7 +480,7 @@
                             />
                         </div>
 
-                        <div v-else class="space-y-2">
+                        <div v-else-if="canEdit" class="space-y-2">
                             <UInput v-model="customTotemForm.vernac" placeholder="Clan / Vernacular name (e.g. Mokoena / Ndlovu)" class="w-full" />
                             <div class="grid grid-cols-2 gap-2">
                                 <UInput v-model="customTotemForm.englishName" placeholder="English name (optional)" class="w-full" />
@@ -543,7 +502,6 @@
                                 <span class="w-2 h-2 rounded-full bg-[#2E7D6B]" />
                                 <span class="text-xs font-medium text-[#1F1A14]">Current residence</span>
                             </div>
-
                             <div class="grid grid-cols-2 gap-2">
                                 <UInput v-model="form.currentCity" placeholder="City (e.g. Polokwane)" class="w-full" />
                                 <UInput v-model="form.currentCountry" placeholder="Country (e.g. South Africa)" class="w-full" />
@@ -555,7 +513,6 @@
                                 <span class="w-2 h-2 rounded-full bg-[#C88A2E]" />
                                 <span class="text-xs font-medium text-[#1F1A14]">Historical / Birthplace</span>
                             </div>
-
                             <div class="grid grid-cols-2 gap-2">
                                 <UInput v-model="form.historicalCity" placeholder="City (e.g. London)" class="w-full" />
                                 <UInput v-model="form.historicalCountry" placeholder="Country (e.g. United Kingdom)" class="w-full" />
@@ -577,12 +534,16 @@
 
                     <p v-if="saveError" class="text-xs text-red-600">{{ saveError }}</p>
 
+                    <p v-if="canSubmitChanges && !canEdit" class="text-xs text-[#8A2E0F] bg-[#F5EEDF] rounded p-3">
+                        Your changes will be submitted to the family tree owner for approval. They will not change the official family record until approved.
+                    </p>
+
                     <div class="flex justify-end gap-2 pt-2">
                         <UButton type="button" variant="ghost" class="text-[#6B5D43] cursor-pointer" :disabled="isSaving" @click="editing = false">
                             Cancel
                         </UButton>
                         <UButton type="submit" :loading="isSaving" class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-5 cursor-pointer">
-                            Save changes
+                            {{ canEdit ? 'Save changes' : 'Submit for approval' }}
                         </UButton>
                     </div>
                 </form>
@@ -613,7 +574,6 @@ const {
 
 function inferRelationKeyAndSide(p: any): { relationKey: string | null; side: LineageSideKey } {
     const raw = `${p?.relationKey ?? ''} ${p?.relationLabel ?? ''}`.toLowerCase()
-
     let side: LineageSideKey = 'Neutral'
 
     if (
@@ -725,8 +685,20 @@ interface PersonLocationItem {
 const open = defineModel<boolean>('open', { default: false })
 
 const props = withDefaults(
-    defineProps<{ personId: string | null; canEdit?: boolean }>(),
-    { canEdit: true }
+    defineProps<{
+        personId: string | null
+        treeId: string | null
+        canEdit?: boolean
+        canSubmitChanges?: boolean
+    }>(),
+    {
+        canEdit: false,
+        canSubmitChanges: false,
+    }
+)
+
+const canMakeChanges = computed(() =>
+    props.canEdit || props.canSubmitChanges
 )
 
 const toast = useToast()
@@ -805,7 +777,6 @@ const savingRelationship = ref(false)
 const showRelationshipForm = ref(false)
 const relationshipError = ref('')
 
-// Empty string represents no English relationship type selected.
 type RelationshipType = 'Parent' | 'Child' | 'Spouse' | 'Sibling' | ''
 
 const relationshipForm = ref({
@@ -920,6 +891,30 @@ function closeRelationshipForm(): void {
     relationshipError.value = ''
 }
 
+async function submitChangeRequest(
+    operation: string,
+    proposedChanges: Record<string, unknown>,
+    targetId: string | null = null
+): Promise<void> {
+    if (!props.treeId) {
+        throw new Error('Could not identify the family tree. Please refresh and try again.')
+    }
+
+    await $fetch('/api/changerequests', {
+        method: 'POST',
+        credentials: 'include',
+        body: {
+            targetType: 0,
+            targetId,
+            treeId: props.treeId,
+            proposedChanges: {
+                operation,
+                ...proposedChanges,
+            },
+        },
+    })
+}
+
 async function saveRelationship(): Promise<void> {
     if (!props.personId) {
         relationshipError.value = 'Could not identify the current family member.'
@@ -931,7 +926,7 @@ async function saveRelationship(): Promise<void> {
         return
     }
 
-    if (!props.canEdit) return
+    if (!canMakeChanges.value) return
 
     savingRelationship.value = true
     relationshipError.value = ''
@@ -939,9 +934,6 @@ async function saveRelationship(): Promise<void> {
     const selectedPersonId = relationshipForm.value.person2Id
     const relationshipType = relationshipForm.value.relationshipType || null
 
-    // If an English relationship type is selected, preserve its direction.
-    // If it is blank, create a direct link and let the Indigenous term
-    // describe the relationship instead.
     const person1Id = relationshipType === 'Parent'
         ? selectedPersonId
         : props.personId
@@ -950,31 +942,46 @@ async function saveRelationship(): Promise<void> {
         ? props.personId
         : selectedPersonId
 
+    const relationship = {
+        person1Id,
+        person2Id,
+        relationshipType,
+        lineageSide: relationshipForm.value.lineageSide,
+        languageCode: selectedLanguageCode.value,
+        customTerm: relationshipForm.value.customTerm.trim() || null,
+        anniversaryDate: relationshipType === 'Spouse'
+            ? relationshipForm.value.anniversaryDate || null
+            : null,
+    }
+
     try {
-        await $fetch('/api/tree/relationships', {
-            method: 'POST',
-            credentials: 'include',
-            body: {
-                person1Id,
-                person2Id,
-                relationshipType,
-                lineageSide: relationshipForm.value.lineageSide,
-                languageCode: selectedLanguageCode.value,
-                customTerm: relationshipForm.value.customTerm.trim() || null,
-                anniversaryDate: relationshipType === 'Spouse'
-                    ? relationshipForm.value.anniversaryDate || null
-                    : null,
-            },
-        })
+        if (props.canEdit) {
+            await $fetch('/api/tree/relationships', {
+                method: 'POST',
+                credentials: 'include',
+                body: relationship,
+            })
 
-        await loadRelationships(props.personId)
+            await loadRelationships(props.personId)
+            toast.add({
+                title: 'Relationship linked',
+                description: 'The family relationship has been added successfully.',
+                color: 'success',
+            })
+        } else {
+            await submitChangeRequest(
+                'CreateRelationship',
+                { relationship }
+            )
+
+            toast.add({
+                title: 'Relationship submitted',
+                description: 'Your relationship proposal is awaiting the tree owner’s approval.',
+                color: 'success',
+            })
+        }
+
         closeRelationshipForm()
-
-        toast.add({
-            title: 'Relationship linked',
-            description: 'The family relationship has been added successfully.',
-            color: 'success',
-        })
     } catch (err: any) {
         relationshipError.value =
             err?.data?.message ??
@@ -1048,6 +1055,8 @@ async function loadTotems(): Promise<void> {
 }
 
 async function createCustomTotem(): Promise<void> {
+    if (!props.canEdit) return
+
     const vernac = customTotemForm.value.vernac.trim()
     if (!vernac) return
 
@@ -1153,7 +1162,7 @@ async function loadPersonMemories(targetPersonId: string | null): Promise<void> 
 // Edit person
 
 function startEdit(): void {
-    if (!props.canEdit) return
+    if (!canMakeChanges.value) return
 
     const p = person.value as any
     if (!p) return
@@ -1179,39 +1188,67 @@ function startEdit(): void {
 }
 
 function errorMessage(err: any): string {
-    const errors = err?.json?.errors
+    const errors = err?.data?.errors ?? err?.json?.errors
 
     if (errors) {
-        return [...new Set(Object.values(errors).flat())].join(' ')
+        return [...new Set(Object.values(errors).flat() as string[])].join(' ')
     }
 
-    return err?.json?.message ?? err?.message ?? 'Could not save your changes. Please try again.'
+    return err?.data?.message ??
+        err?.json?.message ??
+        err?.message ??
+        'Could not save your changes. Please try again.'
 }
 
 async function save(): Promise<void> {
-    if (!person.value) return
+    if (!person.value || !canMakeChanges.value) return
 
     saveError.value = ''
 
+    const personChanges = {
+        firstName: form.value.firstName.trim(),
+        lastName: form.value.lastName.trim(),
+        gender: form.value.gender ?? null,
+        birthDate: form.value.birthDate || null,
+        deathDate: form.value.isLiving ? null : form.value.deathDate || null,
+        isLiving: form.value.isLiving,
+        biography: form.value.biography.trim() || null,
+        totemKey: form.value.totemKey
+            ? form.value.totemKey.trim()
+            : null,
+        currentCity: form.value.currentCity.trim() || null,
+        currentCountry: form.value.currentCountry.trim() || null,
+        historicalCity: form.value.historicalCity.trim() || null,
+        historicalCountry: form.value.historicalCountry.trim() || null,
+    }
+
     try {
-        await updatePerson({
-            id: person.value.id,
-            firstName: form.value.firstName.trim(),
-            lastName: form.value.lastName.trim(),
-            gender: form.value.gender ?? null,
-            birthDate: form.value.birthDate || null,
-            deathDate: form.value.isLiving ? null : form.value.deathDate || null,
-            isLiving: form.value.isLiving,
-            biography: form.value.biography.trim() || null,
-            totemKey: form.value.totemKey ? form.value.totemKey.trim() : null,
-            currentCity: form.value.currentCity.trim() || null,
-            currentCountry: form.value.currentCountry.trim() || null,
-            historicalCity: form.value.historicalCity.trim() || null,
-            historicalCountry: form.value.historicalCountry.trim() || null,
-        } as any)
+        if (props.canEdit) {
+            await updatePerson({
+                id: person.value.id,
+                ...personChanges,
+            } as any)
+
+            toast.add({
+                title: 'Changes saved',
+                description: 'The family member’s details have been updated.',
+                color: 'success',
+            })
+        } else {
+            await submitChangeRequest(
+                'UpdatePerson',
+                { person: personChanges },
+                person.value.id
+            )
+
+            toast.add({
+                title: 'Changes submitted',
+                description: 'Your proposed changes are awaiting the tree owner’s approval.',
+                color: 'success',
+            })
+        }
 
         editing.value = false
-        toast.add({ title: 'Changes saved', color: 'success' })
     } catch (err: any) {
         saveError.value = errorMessage(err)
     }
