@@ -101,7 +101,7 @@
 import { ArrowLeft } from "lucide-vue-next";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
-import { useToast } from "#imports";
+import { useState, useToast } from "#imports";
 
 const router = useRouter();
 const toast = useToast();
@@ -113,6 +113,11 @@ const password = ref("");
 const rememberMe = ref(true);
 const isLoading = ref(false);
 const errorMessage = ref("");
+
+// Shared authentication state
+const authUser = useState<any>("auth-user", () => null);
+const authRoles = useState<string[]>("auth-roles", () => []);
+const isSuperAdmin = useState<boolean>("is-super-admin", () => false);
 
 async function signIn() {
   if (isLoading.value) return;
@@ -145,16 +150,33 @@ async function signIn() {
       );
     }
 
+    // Save the authenticated user and role information.
+    authUser.value = data?.user ?? data?.data?.user ?? null;
+
+    authRoles.value =
+      data?.roles ?? data?.data?.roles ?? [];
+
+    isSuperAdmin.value =
+      data?.isSuperAdmin === true ||
+      data?.data?.isSuperAdmin === true;
+
+    // Super Admins use the office administration area.
+    // Other users retain their existing destination.
+    const destination = isSuperAdmin.value
+      ? "/office-admin"
+      : (
+          data?.destination ||
+          data?.data?.destination ||
+          "/dashboard"
+        );
+
     toast.add({
       title: "Welcome back!",
-      description: "You have signed in successfully.",
+      description: isSuperAdmin.value
+        ? "You have signed in as a Super Admin."
+        : "You have signed in successfully.",
       color: "success"
     });
-
-    const destination =
-      data?.destination ||
-      data?.data?.destination ||
-      "/dashboard";
 
     await router.replace(destination);
 

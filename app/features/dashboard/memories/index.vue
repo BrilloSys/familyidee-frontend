@@ -527,7 +527,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, useRuntimeConfig, useToast } from '#imports'
-import { treeApiFactory } from '../dashboard/tree/api'
+import { treeApiFactory } from '../tree/api'
 
 interface TaggedPerson {
     id: string

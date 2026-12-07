@@ -51,16 +51,24 @@ export interface DashboardSummary {
   } | null
   stats: { inYourTree: number; memoriesCount: number; pendingInvites: number }
 }
+
 export interface CreatePersonPayload {
+  treeId?: string
   firstName: string
   lastName: string
-  gender?: 'Male' | 'Female' | 'Other'
+  email?: string
+  relationType?: string
+  targetPersonId?: string | null
+  parentId?: string | null
   birthDate?: string | null
-  relationType?: 'Parent' | 'Child' | 'Spouse' | 'Sibling'
-  relatedPersonId?: string | null
-  email?: string 
-  phoneNumber?: string | null
+  gender?: 'Male' | 'Female' | 'Other'
+  totem?: string
+  totemKey?: string
+  lineageSide?: string
+  relationKey?: string
+  languageCode?: string
 }
+
 export interface AddPersonResponse {
   id: string
   firstName: string

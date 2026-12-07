@@ -1355,4 +1355,6 @@ onMounted(async () => {
         fetchTerms(selectedLanguageCode.value),
     ])
 })
+
+
 </script>
