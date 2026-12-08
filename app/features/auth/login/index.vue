@@ -106,8 +106,6 @@ import { useState, useToast } from "#imports";
 const router = useRouter();
 const toast = useToast();
 
-const API_BASE_URL = "https://localhost:44329";
-
 const email = ref("");
 const password = ref("");
 const rememberMe = ref(true);
@@ -126,7 +124,7 @@ async function signIn() {
   errorMessage.value = "";
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+    const response = await fetch("/api/auth/login", {
       method: "POST",
       credentials: "include",
       headers: {
@@ -197,6 +195,6 @@ function handleSocialLogin(provider: "Google" | "Facebook" | "Apple") {
   );
 
   window.location.href =
-    `${API_BASE_URL}/api/auth/external-login?provider=${provider}&returnUrl=${returnUrl}`;
+    `/api/auth/external-login?provider=${provider}&returnUrl=${returnUrl}`;
 }
 </script>

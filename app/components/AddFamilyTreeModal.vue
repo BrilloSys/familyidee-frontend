@@ -170,8 +170,6 @@ const emit = defineEmits<{
   created: []
 }>()
 
-const apiBase = 'https://localhost:44329'
-
 const isOpen = ref(false)
 const saving = ref(false)
 const error = ref('')
@@ -217,7 +215,7 @@ async function createTree() {
 
   try {
     const response = await fetch(
-      `${apiBase}/api/office-admin/suppliers/tree`,
+      '/api/office-admin/suppliers/tree',
       {
         method: 'POST',
         credentials: 'include',

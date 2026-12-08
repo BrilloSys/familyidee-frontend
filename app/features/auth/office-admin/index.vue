@@ -787,8 +787,6 @@ interface DocumentsResponse {
 // CONFIGURATION
 // =====================================================
 
-const apiBase = "https://localhost:44329";
-
 const router = useRouter();
 const authUser = useState<any>("auth-user", () => null);
 
@@ -1032,7 +1030,6 @@ async function loadOverview() {
     overview.value = await $fetch<OverviewData>(
       "/api/office-admin/overview",
       {
-        baseURL: apiBase,
         credentials: "include"
       }
     );
@@ -1055,7 +1052,6 @@ async function loadTrees() {
     const response = await $fetch<TreesResponse>(
       "/api/office-admin/trees",
       {
-        baseURL: apiBase,
         credentials: "include",
         query: treeSearch.value.trim()
           ? { search: treeSearch.value.trim() }
@@ -1094,7 +1090,6 @@ async function loadDocuments() {
     const response = await $fetch<DocumentsResponse>(
       "/api/office-admin/documents",
       {
-        baseURL: apiBase,
         credentials: "include",
         query
       }
@@ -1213,7 +1208,6 @@ async function uploadDocument() {
     await $fetch(
       "/api/office-admin/documents",
       {
-        baseURL: apiBase,
         method: "POST",
         credentials: "include",
         body: formData
@@ -1275,7 +1269,7 @@ async function previewOfficeDocument(
 
   try {
     const response = await fetch(
-      `${apiBase}/api/office-admin/documents/${document.id}/preview`,
+      `/api/office-admin/documents/${document.id}/preview`,
       {
         method: "GET",
         credentials: "include"
@@ -1329,7 +1323,7 @@ async function downloadOfficeDocument(
 
   try {
     const response = await fetch(
-      `${apiBase}/api/office-admin/documents/${document.id}/download`,
+      `/api/office-admin/documents/${document.id}/download`,
       {
         method: "GET",
         credentials: "include"
@@ -1383,7 +1377,6 @@ async function linkDocumentToTree(
     await $fetch(
       `/api/office-admin/documents/${documentId}/link-tree`,
       {
-        baseURL: apiBase,
         method: "PUT",
         credentials: "include",
         body: { treeId }
@@ -1414,7 +1407,6 @@ async function updateDocumentStatus(
     await $fetch(
       `/api/office-admin/documents/${documentId}/status`,
       {
-        baseURL: apiBase,
         method: "PUT",
         credentials: "include",
         body: { status }
@@ -1448,7 +1440,6 @@ async function deleteOfficeDocument(
     await $fetch(
       `/api/office-admin/documents/${document.id}`,
       {
-        baseURL: apiBase,
         method: "DELETE",
         credentials: "include"
       }
