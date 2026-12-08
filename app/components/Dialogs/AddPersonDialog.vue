@@ -110,7 +110,23 @@
             them to this family tree.
           </p>
         </div>
+        
+        <div class="px-5 mb-5">
+  <p class="text-xs font-semibold text-[#1F1A14] mb-1">
+    Relationship
+  </p>
 
+  <UInput
+    v-model="form.relationType"
+    placeholder="e.g. Mother, Umama, Baba, Aunt, Malume..."
+    class="w-full"
+    :ui="inputUi"
+  />
+
+  <p class="text-[11px] text-[#6B5D43] mt-1">
+    Enter the relationship in English or your preferred Indigenous language.
+  </p>
+</div>
         <div class="px-5 mb-5">
           <p class="text-xs font-semibold text-[#1F1A14] mb-1">Relationship</p>
           <UInput
@@ -184,7 +200,15 @@ const open = defineModel<boolean>('open', {
   default: false,
 })
 
+const props = defineProps<{
+  treeId?: string
+}>()
 const errorMessage = ref('')
+const inputUi = {
+  base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
+  ring: 'ring-0',
+  focus: 'ring-1 ring-[#B8431A]',
+}
 
 const form = ref({
   firstName: '',
@@ -207,15 +231,15 @@ const handleSubmit = async () => {
     const birthDate = form.value.birthYear
       ? `${form.value.birthYear}-01-01`
       : null
-
     await addPerson({
-      firstName: form.value.firstName.trim(),
-      lastName: form.value.lastName.trim(),
-      relationType: form.value.relationType as any,
-      birthDate,
-      gender: form.value.gender || undefined,
-      email: form.value.email.trim().toLowerCase() || undefined,
-    })
+  treeId: props.treeId,
+  firstName: form.value.firstName.trim(),
+  lastName: form.value.lastName.trim(),
+  relationType: form.value.relationType.trim(),
+  birthDate,
+  gender: form.value.gender || undefined,
+  email: form.value.email.trim().toLowerCase() || undefined,
+})
 
     form.value = {
       firstName: '',
@@ -236,4 +260,5 @@ const handleSubmit = async () => {
       'Failed to add family member.'
   }
 }
+
 </script>

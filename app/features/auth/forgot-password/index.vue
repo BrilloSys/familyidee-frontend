@@ -120,20 +120,23 @@
                         <UPinInput
                             v-model="otpValue"
                             type="number"
-                            :length="4"
+                            :length="6"
                             otp
                             :ui="{
                                 base: 'w-[64px] h-[64px] sm:w-[76px] sm:h-[76px] text-xl text-center',
                             }"
                             class="my-8 justify-center"
                         />
+                        <p class="text-xs text-gray-500">
+    OTP: {{ otpCode }} | Length: {{ otpCode.length }}
+</p>
 
                         <p v-if="errorMessage" class="text-sm text-red-600 mb-3">{{ errorMessage }}</p>
 
                         <UButton
                             type="submit"
                             :loading="isLoading"
-                            :disabled="otpCode.length !== 4"
+                            :disabled="otpCode.length !== 6"
                             class="bg-[#E74B0C] rounded-md hover:bg-[#cf4209] text-white p-3 md:p-5 md:py-2.5 px-5 w-full flex justify-center items-center cursor-pointer"
                         >
                             Verify email
@@ -260,20 +263,33 @@ async function requestResetCode(isResend = false): Promise<void> {
     }
 }
 
+
 async function submitOtp(): Promise<void> {
-    if (otpCode.value.length !== 4) return
+    if (otpCode.value.length !== 6 || isLoading.value) return
+
     isLoading.value = true
     errorMessage.value = ''
 
     try {
-        await $fetch('/api/auth/verify-reset-otp', {
-            method: 'POST',
-            body: {
-                email: email.value.trim(),
-                code: otpCode.value,
-            },
-        })
-        setNewPassword.value = true
+        const response = await $fetch<{ valid: boolean; message: string }>(
+            '/api/auth/verify-reset-otp',
+            {
+                method: 'POST',
+                body: {
+                    email: email.value.trim(),
+                    code: otpCode.value,
+                },
+            }
+        )
+
+        if (response.valid) {
+            setNewPassword.value = true
+            errorMessage.value = ''
+            newPassword.value = ''
+            confirmPassword.value = ''
+        } else {
+            errorMessage.value = response.message || 'Invalid or expired code.'
+        }
     } catch (err: any) {
         errorMessage.value =
             err?.data?.message ?? err?.message ?? 'Invalid or expired code.'
@@ -281,6 +297,7 @@ async function submitOtp(): Promise<void> {
         isLoading.value = false
     }
 }
+
 
 async function submitNewPassword(): Promise<void> {
     if (!canSubmitNewPassword.value) return

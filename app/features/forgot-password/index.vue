@@ -1,3 +1,4 @@
+
 <template>
     <div class="w-full p-5">
         <div v-if="setNewPassword" class="w-full md:w-1/3 mt-10 mx-auto relative">
@@ -28,7 +29,7 @@
                 </div>
 
                 <h1 class="text-3xl text-center text-[#181D27] font-semibold mb-2.5">Set new password</h1>
-                <p class="text-[#535862] mb-10 text-center">Your new password must be different to previously used passwords.</p>
+                <p class="text-[#535862] mb-10 text-center">Choose a strong password that you haven't used before.</p>
 
                 <div class="space-y-5">
                     <div>
@@ -63,12 +64,35 @@
                     >
                         <CircleCheck :size="18" /> <span>Must be at least 8 characters</span>
                     </div>
+
                     <div
                         class="flex justify-start items-center gap-x-2"
                         :class="hasSpecialChar ? 'text-emerald-600' : 'text-[#535862]'"
                     >
                         <CircleCheck :size="18" /> <span>Must contain one special character</span>
                     </div>
+
+                    <div
+                        class="flex justify-start items-center gap-x-2"
+                        :class="hasUppercase ? 'text-emerald-600' : 'text-[#535862]'"
+                    >
+                        <CircleCheck :size="18" /> <span>Must contain an uppercase letter</span>
+                    </div>
+
+                    <div
+                        class="flex justify-start items-center gap-x-2"
+                        :class="hasLowercase ? 'text-emerald-600' : 'text-[#535862]'"
+                    >
+                        <CircleCheck :size="18" /> <span>Must contain a lowercase letter</span>
+                    </div>
+
+                    <div
+                        class="flex justify-start items-center gap-x-2"
+                        :class="hasDigit ? 'text-emerald-600' : 'text-[#535862]'"
+                    >
+                        <CircleCheck :size="18" /> <span>Must contain a number</span>
+                    </div>
+
                     <div
                         v-if="confirmPassword.length > 0"
                         class="flex justify-start items-center gap-x-2"
@@ -105,25 +129,29 @@
                     </div>
 
                     <h1 class="text-3xl text-[#181D27] font-semibold mb-3">Check your email</h1>
+
                     <p class="text-[#475467] text-sm">
-                        A one-time password (OTP) has been sent to <span class="font-medium text-[#181D27]">{{ email }}</span>. Please enter it below to continue resetting your password.
+                        If an account exists for
+                        <span class="font-medium text-[#181D27]">{{ email }}</span>,
+                        a reset code will be sent to that address. Enter it below to continue.
                     </p>
 
                     <p
                         v-if="devOtpHint"
                         class="mt-3 text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-md px-3 py-2"
                     >
-                        Demo mode (SMTP off) — your code is: <strong class="tracking-widest">{{ devOtpHint }}</strong>
+                        Development mode — your code is:
+                        <strong class="tracking-widest">{{ devOtpHint }}</strong>
                     </p>
 
                     <form class="w-fit mx-auto" @submit.prevent="submitOtp">
                         <UPinInput
                             v-model="otpValue"
                             type="number"
-                            :length="4"
+                            :length="6"
                             otp
                             :ui="{
-                                base: 'w-[64px] h-[64px] sm:w-[76px] sm:h-[76px] text-xl text-center',
+                                base: 'w-[44px] h-[52px] sm:w-[54px] sm:h-[60px] text-xl text-center',
                             }"
                             class="my-8 justify-center"
                         />
@@ -133,7 +161,7 @@
                         <UButton
                             type="submit"
                             :loading="isLoading"
-                            :disabled="otpCode.length !== 4"
+                            :disabled="otpCode.length !== 6"
                             class="bg-[#E74B0C] rounded-md hover:bg-[#cf4209] text-white p-3 md:p-5 md:py-2.5 px-5 w-full flex justify-center items-center cursor-pointer"
                         >
                             Verify email
@@ -144,11 +172,11 @@
                         Didn't receive the email?
                         <button
                             type="button"
-                            :disabled="isLoading"
-                            class="text-[#E74B0C] hover:underline font-medium cursor-pointer"
+                            :disabled="isLoading || resendCountdown > 0"
+                            class="text-[#E74B0C] hover:underline font-medium disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                             @click="requestResetCode(true)"
                         >
-                            Click to resend
+                            {{ resendCountdown > 0 ? `Resend in ${resendCountdown}s` : 'Click to resend' }}
                         </button>
                     </p>
 
@@ -167,7 +195,7 @@
                     </div>
 
                     <h1 class="text-3xl text-center text-[#181D27] font-semibold mb-2.5">Forgot password?</h1>
-                    <p class="text-[#535862] mb-10 text-center">No worries, we’ll send you reset instructions.</p>
+                    <p class="text-[#535862] mb-10 text-center">No worries, we'll send you reset instructions.</p>
 
                     <div class="mb-4">
                         <p class="text-sm 2xl:text-base">Email <span class="text-red-400">*</span></p>
@@ -203,7 +231,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { ArrowLeft, KeyRound, Mail, CircleCheck } from 'lucide-vue-next'
 import { useToast } from '#imports'
 
@@ -220,19 +248,57 @@ const isPasswordReset = ref(false)
 const isLoading = ref(false)
 const errorMessage = ref('')
 const devOtpHint = ref<string | null>(null)
+const resendCountdown = ref(0)
 
-const otpCode = computed(() => otpValue.value.map((d) => String(d ?? '')).join(''))
+let resendTimer: ReturnType<typeof setInterval> | null = null
+
+const otpCode = computed(() =>
+    otpValue.value.map((d) => String(d ?? '')).join('')
+)
+
 const hasMinLength = computed(() => newPassword.value.length >= 8)
 const hasSpecialChar = computed(() => /[^A-Za-z0-9]/.test(newPassword.value))
+const hasUppercase = computed(() => /[A-Z]/.test(newPassword.value))
+const hasLowercase = computed(() => /[a-z]/.test(newPassword.value))
+const hasDigit = computed(() => /[0-9]/.test(newPassword.value))
+
 const passwordsMatch = computed(
-    () => newPassword.value.length > 0 && newPassword.value === confirmPassword.value
-)
-const canSubmitNewPassword = computed(
-    () => hasMinLength.value && hasSpecialChar.value && passwordsMatch.value
+    () => newPassword.value.length > 0 &&
+        newPassword.value === confirmPassword.value
 )
 
+const canSubmitNewPassword = computed(
+    () =>
+        hasMinLength.value &&
+        hasSpecialChar.value &&
+        hasUppercase.value &&
+        hasLowercase.value &&
+        hasDigit.value &&
+        passwordsMatch.value
+)
+
+function startResendCountdown(): void {
+    if (resendTimer) clearInterval(resendTimer)
+
+    resendCountdown.value = 60
+
+    resendTimer = setInterval(() => {
+        if (resendCountdown.value > 0) {
+            resendCountdown.value--
+        }
+
+        if (resendCountdown.value <= 0 && resendTimer) {
+            clearInterval(resendTimer)
+            resendTimer = null
+        }
+    }, 1000)
+}
+
 async function requestResetCode(isResend = false): Promise<void> {
-    if (!email.value.trim()) return
+    if (!email.value.trim() || isLoading.value) return
+
+    if (isResend && resendCountdown.value > 0) return
+
     isLoading.value = true
     errorMessage.value = ''
 
@@ -247,21 +313,33 @@ async function requestResetCode(isResend = false): Promise<void> {
 
         devOtpHint.value = res.devOtp ?? null
         forgotPasswordSuccess.value = true
+        otpValue.value = []
+
+        startResendCountdown()
 
         if (isResend) {
-            otpValue.value = []
-            toast.add({ title: 'Reset code resent', color: 'success' })
+            toast.add({
+                title: 'Reset code requested',
+                description: res.message,
+                color: 'success',
+            })
         }
     } catch (err: any) {
         errorMessage.value =
             err?.data?.message ?? err?.message ?? 'Could not send reset instructions.'
+
+        // The server may enforce the cooldown even if the request was rejected.
+        if (isResend && err?.statusCode === 429) {
+            startResendCountdown()
+        }
     } finally {
         isLoading.value = false
     }
 }
 
 async function submitOtp(): Promise<void> {
-    if (otpCode.value.length !== 4) return
+    if (otpCode.value.length !== 6 || isLoading.value) return
+
     isLoading.value = true
     errorMessage.value = ''
 
@@ -273,17 +351,20 @@ async function submitOtp(): Promise<void> {
                 code: otpCode.value,
             },
         })
+
         setNewPassword.value = true
     } catch (err: any) {
         errorMessage.value =
             err?.data?.message ?? err?.message ?? 'Invalid or expired code.'
+        otpValue.value = []
     } finally {
         isLoading.value = false
     }
 }
 
 async function submitNewPassword(): Promise<void> {
-    if (!canSubmitNewPassword.value) return
+    if (!canSubmitNewPassword.value || isLoading.value) return
+
     isLoading.value = true
     errorMessage.value = ''
 
@@ -296,7 +377,9 @@ async function submitNewPassword(): Promise<void> {
                 newPassword: newPassword.value,
             },
         })
+
         isPasswordReset.value = true
+        devOtpHint.value = null
     } catch (err: any) {
         errorMessage.value =
             err?.data?.message ?? err?.message ?? 'Could not reset password.'
@@ -304,4 +387,11 @@ async function submitNewPassword(): Promise<void> {
         isLoading.value = false
     }
 }
+
+onBeforeUnmount(() => {
+    if (resendTimer) {
+        clearInterval(resendTimer)
+        resendTimer = null
+    }
+})
 </script>

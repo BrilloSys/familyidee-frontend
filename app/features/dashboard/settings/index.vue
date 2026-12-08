@@ -222,76 +222,249 @@
                     </UModal>
                 </div>
             </template>
+                      <template #password="{ item }">
+    <div class="max-w-xl">
+        <h1 class="font-semibold text-[#181D27] text-xl">Password</h1>
+        <p class="text-[#535862] mt-1">
+            Update your password to keep your account secure.
+        </p>
 
-            <template #password="{ item }">
-                <h1 class="font-semibold text-[#181D27] text-xl">Password</h1>
-            </template>
+        <UForm
+            :state="passwordForm"
+            class="space-y-5 mt-6"
+            @submit="changePassword"
+        >
+            <UFormField label="Current Password" name="currentPassword">
+                <UInput
+                    v-model="passwordForm.currentPassword"
+                    type="password"
+                    placeholder="Enter current password"
+                    class="w-full"
+                />
+            </UFormField>
+
+            <UFormField label="New Password" name="newPassword">
+                <UInput
+                    v-model="passwordForm.newPassword"
+                    type="password"
+                    placeholder="Enter new password"
+                    class="w-full"
+                />
+            </UFormField>
+
+            <UFormField label="Confirm New Password" name="confirmPassword">
+                <UInput
+                    v-model="passwordForm.confirmPassword"
+                    type="password"
+                    placeholder="Confirm new password"
+                    class="w-full"
+                />
+            </UFormField>
+
+            <p v-if="passwordError" class="text-sm text-red-600">
+                {{ passwordError }}
+            </p>
+
+            <p v-if="passwordSuccess" class="text-sm text-green-600">
+                {{ passwordSuccess }}
+            </p>
+
+            <UButton
+                type="submit"
+                :loading="changingPassword"
+                :disabled="changingPassword"
+            >
+                Update Password
+            </UButton>
+        </UForm>
+    </div>
+</template>
         </UTabs>
     </div>
 </template>
 
+
 <script setup lang="ts">
+import { useRuntimeConfig } from '#app'
 import type { TabsItem } from '@nuxt/ui'
-import { Trash2, Save } from 'lucide-vue-next';
+import { ref, reactive } from 'vue'
+import { Trash2, Save } from 'lucide-vue-next'
 
 
-definePageMeta({
-  layout: 'dashboard'
-})
+// ---------------------------------------------------------
+// ACCOUNT SETTINGS
+// ---------------------------------------------------------
 
+const open = ref(false)
+const verifyAccountStep1 = ref(false)
+const verifyAccountStep2 = ref(false)
+const accountDeleted = ref(false)
 
+// ---------------------------------------------------------
+// ACCOUNT DELETION MODAL
+// ---------------------------------------------------------
 
-const open = ref<boolean>(false)
-const verifyAccountStep1 = ref<boolean>(false)
-const verifyAccountStep2 = ref<boolean>(false)
-const accountDeleted = ref<boolean>(false)
-
-function finalDeletionConfirmation(): void {
-    accountDeleted.value = true
-
+function closeDeletionModal(): void {
     open.value = false
-    verifyAccountStep2.value = false
     verifyAccountStep1.value = false
+    verifyAccountStep2.value = false
 }
 
+function startAccountDeletion(): void {
+    verifyAccountStep1.value = false
+    verifyAccountStep2.value = false
+    open.value = true
+}
+
+function cancelAccountDeletion(): void {
+    closeDeletionModal()
+}
+
+// Temporary UI handler only.
+// Actual account deletion must be connected to a backend endpoint
+// before this is used to schedule deletion.
+function finalDeletionConfirmation(): void {
+    accountDeleted.value = true
+    closeDeletionModal()
+}
+const state = reactive({
+    email: '',
+    phoneNumber: ''
+})
+// ---------------------------------------------------------
+// TABS
+// ---------------------------------------------------------
+
 const items = [
-  {
-    label: 'Account',
-    slot: 'account' as const
-  },
-  {
-    label: 'Notifications',
-    slot: 'notifications' as const
-  },
-  {
-    label: 'Password',
-    slot: 'password' as const
-  },
-  {
-    label: 'Team',
-    slot: 'team' as const
-  },
-  {
-    label: 'Plan',
-    slot: 'plan' as const
-  },
-  {
-    label: 'Billing',
-    slot: 'billing' as const
-  },
-  {
-    label: 'Email',
-    slot: 'email' as const
-  },
+    {
+        label: 'Account',
+        slot: 'account'
+    },
+    {
+        label: 'Notifications',
+        slot: 'notifications'
+    },
+    {
+        label: 'Password',
+        slot: 'password'
+    },
+    {
+        label: 'Team',
+        slot: 'team'
+    },
+    {
+        label: 'Plan',
+        slot: 'plan'
+    },
+    {
+        label: 'Billing',
+        slot: 'billing'
+    },
+    {
+        label: 'Email',
+        slot: 'email'
+    }
 ] satisfies TabsItem[]
 
-const state = reactive({
-  name: 'Benjamin Canac',
-  username: 'benjamincanac',
-  currentPassword: '',
-  newPassword: '',
-  confirmPassword: ''
+// ---------------------------------------------------------
+// API CONFIGURATION
+// ---------------------------------------------------------
+
+const config = useRuntimeConfig()
+
+// ---------------------------------------------------------
+// PASSWORD FORM
+// ---------------------------------------------------------
+
+const passwordForm = reactive({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
 })
 
+const changingPassword = ref(false)
+const passwordSuccess = ref('')
+const passwordError = ref('')
 
+const showCurrentPassword = ref(false)
+const showNewPassword = ref(false)
+const showConfirmPassword = ref(false)
+
+// ---------------------------------------------------------
+// CHANGE PASSWORD
+// ---------------------------------------------------------
+
+async function changePassword(): Promise<void> {
+    passwordSuccess.value = ''
+    passwordError.value = ''
+
+    if (
+        !passwordForm.currentPassword ||
+        !passwordForm.newPassword ||
+        !passwordForm.confirmPassword
+    ) {
+        passwordError.value = 'Please complete all password fields.'
+        return
+    }
+
+    if (passwordForm.newPassword.length < 8) {
+        passwordError.value =
+            'Your new password must contain at least 8 characters.'
+        return
+    }
+
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+        passwordError.value = 'Your new passwords do not match.'
+        return
+    }
+
+    if (passwordForm.currentPassword === passwordForm.newPassword) {
+        passwordError.value =
+            'Your new password must be different from your current password.'
+        return
+    }
+
+    changingPassword.value = true
+
+    try {
+        const response = await $fetch<{ message: string }>(
+            `${config.public.apiBase}/api/auth/change-password`,
+            {
+                method: 'POST',
+                credentials: 'include',
+                body: {
+                    currentPassword: passwordForm.currentPassword,
+                    newPassword: passwordForm.newPassword
+                }
+            }
+        )
+
+        passwordSuccess.value =
+            response.message || 'Your password has been changed successfully.'
+
+        passwordForm.currentPassword = ''
+        passwordForm.newPassword = ''
+        passwordForm.confirmPassword = ''
+
+        showCurrentPassword.value = false
+        showNewPassword.value = false
+        showConfirmPassword.value = false
+
+    } catch (error: unknown) {
+        const apiError = error as {
+            data?: {
+                message?: string
+                errors?: string[]
+            }
+        }
+
+        passwordError.value =
+            apiError.data?.errors?.join(' ') ||
+            apiError.data?.message ||
+            'Unable to change your password. Please try again.'
+
+    } finally {
+        changingPassword.value = false
+    }
+}
 </script>
