@@ -76,9 +76,9 @@ Check out the [deployment documentation](https://nuxt.com/docs/getting-started/d
 
 ## VPS deployment
 
-FamilyIdee runs the Nuxt container under `/opt/brillosys/familyidee-frontend`. The [Family-Idee API stack](https://github.com/BrilloSys/Family-Idee) owns Caddy and the shared `family-idee_edge` Docker network. Caddy serves both applications at `https://vm193kmwi-docker.hcloud.app` so authentication and uploads use the same origin as the frontend.
+FamilyIdee runs the Nuxt container under `/opt/brillosys/familyidee-frontend`. The [Family-Idee API stack](https://github.com/BrilloSys/Family-Idee) owns Caddy and the shared `family-idee_edge` Docker network. Caddy serves both applications from the same HTTPS origin for authentication and uploads. The temporary public URL is `https://102.68.97.226`.
 
-1. Point the public hostname at `102.68.97.226`. Allow inbound TCP 80 and 443 for Caddy and TCP 22 for deployment SSH. Nuxt listens on port 3000 on the Docker network.
+1. Allow inbound TCP 80 and 443 for Caddy and TCP 22 for deployment SSH. Nuxt listens on port 3000 on the Docker network. To use `vm193kmwi-docker.hcloud.app`, point its DNS A record at `102.68.97.226` and follow the hostname switch steps in the [API deployment runbook](https://github.com/BrilloSys/Family-Idee/blob/master/deploy/README.md).
 2. Bootstrap and deploy the API stack with the shared Caddy routes. Check that `/healthz` returns HTTP 200 over HTTPS.
 3. Create the frontend release directory over verified SSH and add a dedicated automation public key to the `brillosys` account's `authorized_keys` using the `restrict` option.
 
@@ -91,7 +91,7 @@ FamilyIdee runs the Nuxt container under `/opt/brillosys/familyidee-frontend`. T
    | Name | Where | Value |
    | --- | --- | --- |
    | `DEPLOY_USER` | Production variable | `brillosys` |
-   | `DEPLOY_HOSTNAME` | Production variable | `vm193kmwi-docker.hcloud.app` |
+   | `DEPLOY_HOSTNAME` | Production variable | Public HTTPS hostname or IP |
    | `DEPLOY_SSH_KNOWN_HOSTS` | Production variable | Verified OpenSSH known-hosts entry for the VPS IP |
    | `DEPLOY_SSH_KEY` | Production secret | Dedicated automation private key |
    | `DEPLOY_HOST` | Repository variable | `102.68.97.226` |
