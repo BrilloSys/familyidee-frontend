@@ -43,7 +43,7 @@ jobs:
           }
           trap cleanup EXIT
           site="http://$(docker port "$container" 3000/tcp)"
-          bash deploy/verify.sh "$site" --retry 10 --retry-connrefused --retry-delay 1
+          bash deploy/verify.sh "$site" --retry 10 --retry-all-errors --retry-delay 1
       - name: Publish the verified image
         id: publish
         if: github.repository == 'BrilloSys/familyidee-frontend' && github.ref == 'refs/heads/master'
