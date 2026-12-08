@@ -284,8 +284,6 @@ const router = useRouter();
 const route = useRoute();
 const toast = useToast();
 
-const API_BASE_URL = "https://localhost:44329";
-
 const showCreateAccountFields = ref<boolean>(false);
 
 const isInvitedRegistration = computed(
@@ -392,7 +390,7 @@ function handleSocialLogin(
   );
 
   window.location.href =
-    `${API_BASE_URL}/api/auth/external-login?provider=${provider}&returnUrl=${returnUrl}`;
+    `/api/auth/external-login?provider=${provider}&returnUrl=${returnUrl}`;
 }
 
 function resetFormValues(): void {

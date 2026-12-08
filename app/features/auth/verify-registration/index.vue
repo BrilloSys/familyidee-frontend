@@ -66,8 +66,6 @@
 import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-const API_BASE_URL = "https://localhost:44329";
-
 const route = useRoute();
 const router = useRouter();
 
@@ -98,7 +96,7 @@ async function verifyCode() {
 
   try {
     const response: any = await $fetch(
-      `${API_BASE_URL}/api/auth/verify-registration`,
+      "/api/auth/verify-registration",
       {
         method: "POST",
         credentials: "include",
