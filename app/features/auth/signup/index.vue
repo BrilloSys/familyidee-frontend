@@ -147,7 +147,7 @@
           </div>
         </form>
 
-        <SocialSignInButtons mode="signup" class="mt-3" />
+        <SocialSignInButtons mode="signup" :invited-email="invitedEmail" class="mt-3" />
 
         <p class="my-5 text-[#535862]">
           Already have an account?
@@ -184,7 +184,7 @@
           Start your 30-day free trial.
         </p>
 
-        <SocialSignInButtons mode="signup" separator />
+        <SocialSignInButtons mode="signup" :invited-email="invitedEmail" separator />
 
         <div class="flex flex-col justify-start items-center gap-3 w-full">
           <UInput
@@ -243,6 +243,11 @@ const showCreateAccountFields = ref<boolean>(false);
 const isInvitedRegistration = computed(
   () => route.query.invited === "true"
 );
+const invitedEmail = computed(() =>
+  isInvitedRegistration.value && typeof route.query.email === "string"
+    ? route.query.email
+    : undefined,
+);
 
 const formDetails = ref({
   email: "",
@@ -254,13 +259,8 @@ const formDetails = ref({
 });
 
 onMounted(() => {
-  const invitedEmail = route.query.email;
-
-  if (
-    isInvitedRegistration.value &&
-    typeof invitedEmail === "string"
-  ) {
-    formDetails.value.email = invitedEmail;
+  if (invitedEmail.value) {
+    formDetails.value.email = invitedEmail.value;
     showCreateAccountFields.value = true;
   }
 });
