@@ -76,9 +76,9 @@ Check out the [deployment documentation](https://nuxt.com/docs/getting-started/d
 
 ## VPS deployment
 
-FamilyIdee runs the Nuxt container under `/opt/brillosys/familyidee-frontend`. The [Family-Idee API stack](https://github.com/BrilloSys/Family-Idee) owns Caddy and the shared `family-idee_edge` Docker network. Caddy serves both applications from the same HTTPS origin for authentication and uploads. The temporary public URL is `https://102.68.97.226`.
+FamilyIdee runs the Nuxt container under `/opt/brillosys/familyidee-frontend`. The [Family-Idee API stack](https://github.com/BrilloSys/Family-Idee) owns Caddy and the shared `family-idee_edge` Docker network. Caddy serves both applications from the same HTTPS origin for authentication and uploads. The public URL is `https://brillosys.thedaystar.co.za`.
 
-1. Allow inbound TCP 80 and 443 for Caddy and TCP 22 for deployment SSH. Nuxt listens on port 3000 on the Docker network. To use `vm193kmwi-docker.hcloud.app`, point its DNS A record at `102.68.97.226` and follow the hostname switch steps in the [API deployment runbook](https://github.com/BrilloSys/Family-Idee/blob/master/deploy/README.md).
+1. Allow inbound TCP 80 and 443 for Caddy and TCP 22 for deployment SSH. Nuxt listens on port 3000 on the Docker network. Point the DNS A record for `brillosys.thedaystar.co.za` at `102.68.97.226`. See the [API deployment runbook](https://github.com/BrilloSys/Family-Idee/blob/master/deploy/README.md) for hostname changes.
 2. Bootstrap and deploy the API stack with the shared Caddy routes. Check that `/healthz` returns HTTP 200 over HTTPS.
 3. Create the frontend release directory over verified SSH and add a dedicated automation public key to the `brillosys` account's `authorized_keys` using the `restrict` option.
 
