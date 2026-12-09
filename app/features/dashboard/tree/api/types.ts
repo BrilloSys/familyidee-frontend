@@ -65,9 +65,11 @@ export interface TreePermissions {
 export interface ExplorerPlace {
   id: string
   name: string
+  city: string
   country: string
   countryCode: string
   coordinates: { lat: number; lon: number } | null
+  approximate?: boolean
 }
 
 export interface ExplorerPerson {

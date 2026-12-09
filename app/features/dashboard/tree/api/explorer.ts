@@ -1,4 +1,24 @@
+import countries from './residence-countries.json' with { type: 'json' }
 import type { ExplorerArchive, ExplorerPlace, ResidenceKind, TreeLocation, TreeResponse } from './types'
+
+const countryInfo: Record<string, { iso3: string; name: string }> = countries
+
+function placeNameKey(name: string) {
+  return name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[.'’]/g, '').replace(/[\s\p{Pd}]+/gu, ' ').trim()
+}
+
+const codeByCountryName = new Map(Object.entries({
+  'republic of south africa': 'ZA', rsa: 'ZA',
+  uk: 'GB', 'great britain': 'GB', britain: 'GB', england: 'GB', scotland: 'GB', wales: 'GB', 'northern ireland': 'GB',
+  'united states of america': 'US', swaziland: 'SZ', 'czech republic': 'CZ',
+}))
+const englishCountryNames = new Intl.DisplayNames('en', { type: 'region' })
+for (const [code, { iso3, name }] of Object.entries(countryInfo)) {
+  for (const label of [code, iso3, name, englishCountryNames.of(code)]) {
+    if (label) codeByCountryName.set(placeNameKey(label), code)
+  }
+}
 
 function addLink(links: Map<string, Set<string>>, personId: string, relativeId: string) {
   let relatives = links.get(personId)
@@ -24,17 +44,17 @@ export function partnerKey(first: string, second: string) {
   return first < second ? first + ':' + second : second + ':' + first
 }
 
-function countryNameKey(country: string) {
-  return country.trim().toLowerCase()
-}
-
 function recordPlace(location: TreeLocation, places: Map<string, ExplorerPlace>, countryCodes: Map<string, string>) {
-  const country = location.country?.trim() ?? ''
-  const countryCode = location.countryCode?.trim().toUpperCase() || countryCodes.get(countryNameKey(country)) || ''
-  const name = location.city?.trim() || country || countryCode
+  const recordedCountry = location.country?.trim() ?? ''
+  const recordedCode = location.countryCode?.trim() ?? ''
+  const countryCode = codeByCountryName.get(placeNameKey(recordedCode)) || codeByCountryName.get(placeNameKey(recordedCountry)) ||
+    recordedCode.toUpperCase() || countryCodes.get(placeNameKey(recordedCountry)) || ''
+  const country = recordedCountry || countryInfo[countryCode]?.name || ''
+  const city = location.city?.trim() ?? ''
+  const name = city || country || countryCode
   if (!name) return null
 
-  const id = JSON.stringify([name.toLowerCase(), (countryCode || country).toLowerCase()])
+  const id = JSON.stringify([placeNameKey(name), placeNameKey(countryCode || country)])
   const { latitude: lat, longitude: lon } = location
   const coordinates = typeof lat === 'number' && typeof lon === 'number' &&
     Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat !== 0 || lon !== 0)
@@ -42,8 +62,9 @@ function recordPlace(location: TreeLocation, places: Map<string, ExplorerPlace>,
 
   const existing = places.get(id)
   if (!existing) {
-    places.set(id, { id, name, country, countryCode, coordinates })
+    places.set(id, { id, name, city, country, countryCode, coordinates })
   } else {
+    existing.city ||= city
     existing.country ||= country
     existing.coordinates ??= coordinates
   }
@@ -75,7 +96,7 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
     for (const parent of data.parentIds ?? []) linkParent(parent, id)
     if (data.spouseId) linkPartners(id, data.spouseId)
     for (const location of data.locations ?? []) {
-      const name = countryNameKey(location.country ?? '')
+      const name = placeNameKey(location.country ?? '')
       const code = location.countryCode?.trim().toUpperCase()
       if (name && code) {
         const previous = countryCodes.get(name)
@@ -140,5 +161,56 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
       }
     }),
     places: [...places.values()],
+  }
+}
+
+type CityIndex = Record<string, [latitude: number, longitude: number]>
+const cityIndexes = new Map<string, Promise<CityIndex>>()
+
+function loadCityIndex(code: string): Promise<CityIndex> {
+  const cached = cityIndexes.get(code)
+  if (cached) return cached
+
+  const request = fetch(`/images/family-explorer/places/${code}.json.gz`)
+    .then(response => {
+      if (!response.ok || !response.body) throw new Error('City index unavailable')
+      // Nitro serves the gzip encoding directly. Vite serves the compressed file as-is.
+      const data = response.headers.get('Content-Encoding') === 'gzip' ? response :
+        new Response(response.body.pipeThrough(new DecompressionStream('gzip')))
+      return data.json() as Promise<CityIndex>
+    })
+    .catch(error => {
+      cityIndexes.delete(code)
+      throw error
+    })
+  cityIndexes.set(code, request)
+  return request
+}
+
+export async function withResidenceCoordinates(archive: ExplorerArchive, loadIndex = loadCityIndex): Promise<ExplorerArchive> {
+  const countriesToLookUp = new Set(archive.places.flatMap(place =>
+    !place.coordinates && place.city && Object.hasOwn(countryInfo, place.countryCode) ? [place.countryCode] : []))
+  if (!countriesToLookUp.size) return archive
+
+  const indexes = new Map<string, CityIndex>()
+  await Promise.all([...countriesToLookUp].map(async code => {
+    try {
+      indexes.set(code, await loadIndex(code))
+    } catch {
+      // The residence remains selectable if its country index is unavailable.
+    }
+  }))
+
+  return {
+    ...archive,
+    places: archive.places.map(place => {
+      if (place.coordinates || !place.city) return place
+      const index = indexes.get(place.countryCode)
+      const city = placeNameKey(place.city)
+      const coordinates = index && Object.hasOwn(index, city) ? index[city] : undefined
+      if (!coordinates) return place
+      const [lat, lon] = coordinates
+      return { ...place, coordinates: { lat, lon }, approximate: true }
+    }),
   }
 }

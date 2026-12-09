@@ -272,7 +272,7 @@
                 <select :value="mapPlaces.some(group => group.place.id === selectedPlaceId) ? selectedPlaceId : ''"
                   aria-label="Display a location" @change="changeLocation">
                   <option value="" disabled>Choose a location</option>
-                  <option v-for="group in mapPlaces" :key="group.place.id" :value="group.place.id">{{ group.place.name }}</option>
+                  <option v-for="group in mapPlaces" :key="group.place.id" :value="group.place.id">{{ placeLabel(group.place) }}</option>
                 </select><Icon name="down" :size="14" />
               </label>
             </div>
@@ -315,6 +315,10 @@
               <span><i class="past"></i>Historical residence</span>
               <small>Numbers show people per place</small>
             </div>
+            <div v-if="unmappedPlaceCount || hasApproximatePlaces" class="map-notes">
+              <span v-if="unmappedPlaceCount">{{ plural(unmappedPlaceCount, 'saved location') }} with unrecorded coordinates</span>
+              <a v-if="hasApproximatePlaces" href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">Place data by GeoNames</a>
+            </div>
             <div v-if="view === 'linked' && mode === 'linked'" class="place-card">
               <div class="place-icon"><Icon name="pin" :size="20" /></div>
               <template v-if="selectedPlace">
@@ -331,7 +335,7 @@
             </div>
           </section>
 
-          <aside v-if="view === 'atlas' || mode === 'earth'" :class="view === 'atlas' ? 'atlas-detail' : 'earth-detail panel'" aria-label="Selected location details">
+          <aside v-if="showLocationDetails" :class="view === 'atlas' ? 'atlas-detail' : 'earth-detail panel'" aria-label="Selected location details">
             <div class="eyebrow"><Icon name="pin" :size="14" /> Selected location</div>
             <template v-if="selectedPlace">
               <h2>{{ selectedPlace.name }}</h2>
@@ -533,6 +537,7 @@ const relativeOpen = ref(false)
 const relativeTarget = ref<{ id: string; name: string; hasParents: boolean }>()
 const content = ref<HTMLElement | null>(null)
 const dialog = ref<HTMLDialogElement | null>(null)
+const camera = reactive({ lat: 10, lon: 16, zoom: 1 })
 
 const { data: archive, isPending, isError, error, refetch } = treeApiFactory.queries.useExplorer(toRef(props, 'illustrative'))
 const errorStatus = computed(() => (error.value as { status?: number } | null)?.status)
@@ -562,6 +567,7 @@ const branches = computed(() => [...new Set(people.value.map(person => person.br
 const countries = computed(() => [...new Set(places.value.map(place => place.country).filter(Boolean))].sort())
 const showTree = computed(() => view.value === 'linked' && mode.value !== 'earth')
 const showGlobe = computed(() => view.value === 'atlas' || mode.value !== 'tree')
+const showLocationDetails = computed(() => view.value === 'atlas' || (view.value === 'linked' && mode.value === 'earth'))
 const editingTree = computed(() => canSwitchEditMode.value && showTree.value && interactionMode.value === 'edit')
 
 watch(() => archive.value?.treeId, () => { interactionMode.value = 'view' })
@@ -598,7 +604,7 @@ function lifeDates(person: ExplorerPerson) {
 function formatCoordinates(place: ExplorerPlace) {
   if (!place.coordinates) return 'Coordinates unrecorded'
   const { lat, lon } = place.coordinates
-  return Math.abs(lat).toFixed(2) + '° ' + (lat < 0 ? 'S' : 'N') +
+  return (place.approximate ? 'Approx. ' : '') + Math.abs(lat).toFixed(2) + '° ' + (lat < 0 ? 'S' : 'N') +
     ' · ' + Math.abs(lon).toFixed(2) + '° ' + (lon < 0 ? 'W' : 'E')
 }
 
@@ -751,17 +757,29 @@ watch(visibleResidents, () => { residentsPage.value = 1 })
 const mappedPlaces = computed(() => mapPlaces.value.flatMap(({ place, members }) =>
   place.coordinates ? [{ place, coordinates: place.coordinates, count: members.length,
     historical: members.every(resident => !resident.kinds.includes('current')) }] : []))
+const unmappedPlaceCount = computed(() => mapPlaces.value.length - mappedPlaces.value.length)
+const hasApproximatePlaces = computed(() => mappedPlaces.value.some(({ place }) => place.approximate))
 
-watch(archive, () => {
+watch(archive, (next, previous) => {
+  const previousPlace = previous?.places.find(place => place.id === selectedPlaceId.value)
   const person = selected.value ?? viewer.value ?? people.value[0]
   selectedId.value = person?.id ?? null
   if (!person?.residences.some(item => item.placeId === selectedPlaceId.value)) {
     selectedPlaceId.value = person ? primaryPlace(person)?.id ?? null : null
   }
   if (!generations.value.includes(registerGeneration.value)) registerGeneration.value = person?.generation ?? 1
+
+  const coordinates = selectedPlace.value?.coordinates
+  if (next && (next.treeId !== previous?.treeId || next.illustrative !== previous?.illustrative)) {
+    const firstVisible = coordinates ?? mappedPlaces.value[0]?.coordinates
+    if (firstVisible) Object.assign(camera, firstVisible)
+  } else if (coordinates && (previousPlace?.id !== selectedPlaceId.value ||
+    coordinates.lat !== previousPlace?.coordinates?.lat || coordinates.lon !== previousPlace?.coordinates?.lon)) {
+    Object.assign(camera, coordinates)
+  }
 }, { immediate: true })
 
-watch([matchingPeople, mapPlaces], ([matches, groups]) => {
+watch([matchingPeople, mapPlaces, showLocationDetails], ([matches, groups, locationDetails]) => {
   if (!matches.length) {
     selectedId.value = null
     selectedPlaceId.value = null
@@ -772,8 +790,9 @@ watch([matchingPeople, mapPlaces], ([matches, groups]) => {
     const person = matches.find(item => item.id === viewer.value?.id) ?? matches[0]
     if (person) selectPerson(person)
   }
-  if (view.value === 'atlas' && !groups.some(({ place }) => place.id === selectedPlaceId.value)) {
-    if (groups[0]) selectPlace(groups[0].place)
+  if (locationDetails && !groups.some(({ place }) => place.id === selectedPlaceId.value)) {
+    const first = groups.find(({ place }) => place.coordinates) ?? groups[0]
+    if (first) selectPlace(first.place)
     else selectedPlaceId.value = null
   }
 }, { flush: 'post' })
@@ -1368,7 +1387,6 @@ interface GlobePin extends Point {
   labelBelow: boolean
 }
 
-const camera = reactive({ lat: 10, lon: 16, zoom: 1 })
 const radians = Math.PI / 180
 const canvas = ref<HTMLCanvasElement | null>(null)
 const dragging = ref(false)
@@ -1381,7 +1399,8 @@ let texturePixels: ImageData | null = null
 let sphereSurface: HTMLCanvasElement | null = null
 
 function resetCamera() {
-  Object.assign(camera, { lat: 10, lon: 16, zoom: 1 })
+  const coordinates = selectedPlace.value?.coordinates ?? mappedPlaces.value[0]?.coordinates
+  Object.assign(camera, coordinates ?? { lat: 10, lon: 16 }, { zoom: 1 })
 }
 
 function zoomGlobe(delta: number) {
@@ -3935,6 +3954,8 @@ dialog .solid {
 .earth-key i { width: 10px; height: 10px; background: #E0E8CC; border: 1px solid #55755C; border-radius: 50%; }
 .earth-key .past { background: #264C42; border: 1px dashed #E1CCA1; box-shadow: 0 0 0 1px #6E795E; }
 .earth-key small { font-size: 10px; color: var(--quiet); }
+.map-notes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; padding: 0 15px 10px; color: var(--secondary); font-size: 11px; }
+.map-notes a { text-decoration: underline; margin-inline-start: auto; }
 .map-panel .place-card { border-top: 1px solid var(--border); }
 .linked-grid.earth-layout { grid-template-columns: minmax(0,1fr) minmax(245px,.31fr); }
 .earth-layout .map-panel .globe-stage { min-height: clamp(410px, 49vh, 640px); }

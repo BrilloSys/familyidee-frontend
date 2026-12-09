@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { partnerKey, toExplorerArchive } from '../app/features/dashboard/tree/api/explorer.ts'
+import { gunzipSync } from 'node:zlib'
+import { partnerKey, toExplorerArchive, withResidenceCoordinates } from '../app/features/dashboard/tree/api/explorer.ts'
 
 const node = (id, data = {}) => ({
   id, type: 'person', position: { x: 0, y: data.generation ?? 0 },
@@ -50,4 +52,59 @@ test('groups the same place across residence records while preserving their IDs 
   assert.equal(second.residences[0].id, 'b-now')
   assert.equal(third.birthYear, null)
   assert.equal(result.places.find(p => p.id === third.residences[0].placeId).coordinates, null)
+})
+
+const readCityIndex = async code => JSON.parse(gunzipSync(await readFile(new URL(
+  `../public/images/family-explorer/places/${code}.json.gz`, import.meta.url,
+))))
+
+test('maps existing residences saved with only city and country and keeps recorded coordinates', async () => {
+  const archive = toExplorerArchive({
+    edges: [],
+    nodes: [
+      node('A', { locations: [
+        { city: ' Giyani ', country: 'South Africa', latitude: 0, longitude: 0, type: 1 },
+        { city: 'Nelspruit', country: 'South Africa', type: 2 },
+      ] }),
+      node('B', { locations: [
+        { city: 'giyani', country: 'ZAF', type: 'Current' },
+        { city: 'London', country: 'U.K.', type: 'Historical' },
+        { city: 'Johannesburg', countryCode: 'ZA', latitude: -26.18, longitude: 28.02, type: 1 },
+      ] }),
+    ],
+  })
+  const requestedCountries = []
+  const mapped = await withResidenceCoordinates(archive, code => {
+    requestedCountries.push(code)
+    return readCityIndex(code)
+  })
+  assert.deepEqual(requestedCountries.sort(), ['GB', 'ZA'])
+  assert.equal(mapped.people[0].residences[0].placeId, mapped.people[1].residences[0].placeId)
+  const [giyani, nelspruit, london, johannesburg] = mapped.places
+  assert.equal(giyani.approximate, true)
+  assert.ok(Math.abs(giyani.coordinates.lat - (-23.30)) < 0.05)
+  assert.ok(Math.abs(nelspruit.coordinates.lon - 30.97) < 0.05)
+  assert.ok(Math.abs(london.coordinates.lat - 51.51) < 0.05)
+  assert.deepEqual(johannesburg.coordinates, { lat: -26.18, lon: 28.02 })
+  assert.equal(johannesburg.approximate, undefined)
+  assert.equal(archive.places[0].coordinates, null)
+})
+
+test('keeps ambiguous residences selectable and resolves other countries if an index fails', async () => {
+  const archive = toExplorerArchive({
+    edges: [],
+    nodes: [node('A', { locations: [
+      { city: 'New York', country: 'USA', type: 1 },
+      { city: 'Springfield', country: 'United States', type: 2 },
+      { city: 'London', country: 'United Kingdom', type: 2 },
+    ] })],
+  })
+  const mapped = await withResidenceCoordinates(archive, code => code === 'GB'
+    ? Promise.reject(new Error('Unavailable'))
+    : readCityIndex(code))
+  const [newYork, springfield, london] = mapped.places
+  assert.ok(Math.abs(newYork.coordinates.lat - 40.71) < 0.05)
+  assert.equal(springfield.coordinates, null)
+  assert.equal(london.coordinates, null)
+  assert.equal(mapped.people[0].residences.length, 3)
 })

@@ -1,7 +1,7 @@
 import { computed, type Ref } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import useWretch from '~/composables/use-wretch'
-import { toExplorerArchive } from './explorer'
+import { toExplorerArchive, withResidenceCoordinates } from './explorer'
 import type {
   TreeResponse,
   ExplorerArchive,
@@ -226,7 +226,7 @@ const useExplorer = (illustrative: Ref<boolean>) =>
     queryFn: async ({ queryKey: [, , useIllustration] }): Promise<ExplorerArchive> => {
       if (useIllustration) return getIllustrativeArchive()
       try {
-        return toExplorerArchive(await fetchTree())
+        return withResidenceCoordinates(toExplorerArchive(await fetchTree()))
       } catch (error) {
         const status = (error as { status?: number })?.status
         // The tree endpoint returns 404 for an account without an accessible tree.

@@ -1,0 +1,8 @@
+Place names and coordinates are derived from GeoNames (https://www.geonames.org/)
+under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+The source files were countryInfo.txt, cities500.zip and ZA.zip from
+https://download.geonames.org/export/dump/ (downloaded 2026-12-09).
+
+This index retains populated places, normalizes names and selects coordinates
+for unambiguous matches. See scripts/generate-residence-places.py for generation.
