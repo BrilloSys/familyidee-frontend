@@ -4,12 +4,9 @@
     <!-- Sidebar -->
     <aside class="w-64 bg-white border-r border-[#E9E6DF] min-h-screen flex flex-col shrink-0">
       <div class="px-6 py-6 border-b border-[#E9E6DF]">
-        <div class="flex items-center gap-3">
-          <img src="/images/Vector.svg" class="w-9" alt="Family iDee" />
-          <div>
-            <h1 class="font-bold text-lg">Family iDee</h1>
-            <p class="text-xs text-[#8A8378]">Office Administration</p>
-          </div>
+        <div class="flex flex-col items-start gap-2">
+          <AppLogo />
+          <p class="text-xs text-[#8A8378]">Office Administration</p>
         </div>
       </div>
 

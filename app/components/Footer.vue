@@ -61,10 +61,9 @@
             <USeparator class="mb-12" color="neutral" />
 
             <div class="flex flex-col md:flex-row justify-between gap-y-5 md:gap-y-0 items-start md:items-center">
-                <div class="flex flex-row justify-start gap-2 opacity-65 hover:opacity-100">
-                    <img src="/images/Vector.svg" class="w-10 "/>
-                    <h1 class="text-black font-semibold text-xl md:text-3xl flex justify-center items-center mr-3">Family ID</h1>
-                </div>
+                <NuxtLink to="/" aria-label="Family iDee home">
+                    <AppLogo decorative />
+                </NuxtLink>
 
                 <p class="text-sm  md:text-base">
                     © 2077 Familyid. All rights reserved.

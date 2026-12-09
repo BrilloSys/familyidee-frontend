@@ -3,9 +3,8 @@
     <UContainer class="mb-5 bg-white flex justify-between items-center ">
         
       <div class="flex flex-row justify-start gap-2">
-        <NuxtLink to="/" v-if="!openMobileMenu" class="flex flex-row justify-start gap-2">
-          <img src="/images/Vector.svg" class="w-10 "/>
-          <h1 class="text-black font-semibold text-2xl md:text-4xl flex justify-center items-center mr-3">Family ID</h1>
+        <NuxtLink v-if="!openMobileMenu" to="/" class="mr-3 flex items-center" aria-label="Family iDee home">
+          <AppLogo decorative />
         </NuxtLink>
 
         <UNavigationMenu 

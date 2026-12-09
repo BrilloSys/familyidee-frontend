@@ -1,7 +1,7 @@
 <template>
   <main class="min-h-screen flex items-center justify-center p-5">
     <div class="w-full max-w-sm space-y-5">
-      <img src="/images/Vector.svg" alt="" class="w-10" />
+      <AppLogo />
       <h1 class="text-3xl font-semibold text-[#181D27]">
         {{ pending?.requiresCode ? 'Verify your email' : 'Finish creating your account' }}
       </h1>

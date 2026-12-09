@@ -8,7 +8,7 @@
       </NuxtLink>
 
       <div class="w-full md:w-2/3 px-5 md:px-16 2xl:px-36 flex flex-col items-center justify-center">
-        <img src="/images/Vector.svg" class="w-10 mb-8" />
+        <AppLogo class="mb-8" />
 
         <h1 class="text-3xl font-semibold mb-5 text-center text-[#181D27]">
           Welcome back

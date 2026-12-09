@@ -9,6 +9,11 @@ const developmentBackend = {
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
+  app: {
+    head: {
+      link: [{ rel: 'icon', type: 'image/png', href: '/images/familyidee-badge.png' }],
+    },
+  },
   devtools: { enabled: true },
   css: [
     './app/assets/css/main.css',

@@ -2,7 +2,7 @@
 <template>
   <div class="min-h-screen flex items-center justify-center bg-[#FFFCF6] p-5">
     <div class="w-full max-w-md flex flex-col items-center">
-      <img src="/images/Vector.svg" class="w-10 mb-8" />
+      <AppLogo class="mb-8" />
 
       <h1 class="text-3xl font-semibold text-center text-[#181D27] mb-3">
         Verify your email
