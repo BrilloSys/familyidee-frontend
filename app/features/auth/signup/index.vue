@@ -144,19 +144,10 @@
               Get Started
             </UButton>
 
-            <UButton
-              color="neutral"
-              variant="outline"
-              label="Sign up with Google"
-              @click="handleSocialLogin('Google')"
-              class="w-full flex justify-center text-[#414651] py-2.5 gap-x-2"
-            >
-              <template #leading>
-                <img src="/images/google-icon.svg" class="w-5 h-5" />
-              </template>
-            </UButton>
           </div>
         </form>
+
+        <SocialSignInButtons mode="signup" class="mt-3" />
 
         <p class="my-5 text-[#535862]">
           Already have an account?
@@ -193,45 +184,7 @@
           Start your 30-day free trial.
         </p>
 
-        <div class="space-y-2.5 w-full">
-          <UButton
-            color="neutral"
-            variant="outline"
-            label="Sign up with Google"
-            @click="handleSocialLogin('Google')"
-            class="w-full flex justify-center py-2.5 gap-x-2 text-[#414651]"
-          >
-            <template #leading>
-              <img src="/images/google-icon.svg" class="w-5 h-5" />
-            </template>
-          </UButton>
-
-          <UButton
-            color="neutral"
-            variant="outline"
-            label="Sign up with Facebook"
-            @click="handleSocialLogin('Facebook')"
-            class="w-full flex justify-center py-2.5 gap-x-2 text-[#414651]"
-          >
-            <template #leading>
-              <img src="/images/facebook-icon.svg" class="w-5 h-5" />
-            </template>
-          </UButton>
-
-          <UButton
-            color="neutral"
-            variant="outline"
-            label="Sign up with Apple"
-            @click="handleSocialLogin('Apple')"
-            class="w-full flex justify-center py-2.5 gap-x-2 text-[#414651]"
-          >
-            <template #leading>
-              <img src="/images/apple-icon.svg" class="w-5 h-5" />
-            </template>
-          </UButton>
-        </div>
-
-        <USeparator label="OR" class="my-7.5 text-[#535862]" />
+        <SocialSignInButtons mode="signup" separator />
 
         <div class="flex flex-col justify-start items-center gap-3 w-full">
           <UInput
@@ -277,6 +230,7 @@
 import { ArrowLeft } from "lucide-vue-next";
 import { computed, ref, onMounted } from "vue";
 import { authApiFactory } from "../api";
+import SocialSignInButtons from "../SocialSignInButtons.vue";
 import { useRouter, useRoute } from "vue-router";
 import { useToast } from "#imports";
 
@@ -381,17 +335,6 @@ const { mutate: register, isPending: isRegistering } =
       },
     },
   });
-
-function handleSocialLogin(
-  provider: "Google" | "Facebook" | "Apple"
-): void {
-  const returnUrl = encodeURIComponent(
-    `${window.location.origin}/dashboard`
-  );
-
-  window.location.href =
-    `/api/auth/external-login?provider=${provider}&returnUrl=${returnUrl}`;
-}
 
 function resetFormValues(): void {
   if (isInvitedRegistration.value) return;

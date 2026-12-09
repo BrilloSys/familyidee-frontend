@@ -67,17 +67,7 @@
           </UButton>
         </form>
 
-        <UButton
-          color="neutral"
-          variant="outline"
-          label="Sign up with Google"
-          @click="handleSocialLogin('Google')"
-          class="w-full flex justify-center py-2.5 gap-x-2 mt-3 text-[#414651]"
-        >
-          <template #leading>
-            <img src="/images/google-icon.svg" class="w-5 h-5" />
-          </template>
-        </UButton>
+        <SocialSignInButtons mode="login" class="mt-3" />
 
         <p class="my-5 text-[#535862]">
           Don't have an account?
@@ -102,6 +92,7 @@ import { ArrowLeft } from "lucide-vue-next";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useState, useToast } from "#imports";
+import SocialSignInButtons from "../SocialSignInButtons.vue";
 
 const router = useRouter();
 const toast = useToast();
@@ -187,14 +178,5 @@ async function signIn() {
   } finally {
     isLoading.value = false;
   }
-}
-
-function handleSocialLogin(provider: "Google" | "Facebook" | "Apple") {
-  const returnUrl = encodeURIComponent(
-    `${window.location.origin}/dashboard`
-  );
-
-  window.location.href =
-    `/api/auth/external-login?provider=${provider}&returnUrl=${returnUrl}`;
 }
 </script>
