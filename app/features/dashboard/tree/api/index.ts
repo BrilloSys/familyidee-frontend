@@ -1,18 +1,17 @@
 import { computed, type Ref } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import useWretch from '~/composables/use-wretch'
+import { toExplorerArchive } from './explorer'
 import type {
   TreeResponse,
-  TreeLocation,
   ExplorerArchive,
-  ExplorerPlace,
-  ResidenceKind,
   DashboardSummary,
   CreatePersonPayload,
   AddPersonResponse,
   PersonListItem,
   PersonDetail,
   UpdatePersonPayload,
+  CreateRelationshipPayload,
 } from './types'
 
 const fetchTree = () =>
@@ -45,9 +44,9 @@ const usePeople = () =>
 
 const usePerson = (id: Ref<string | null>) =>
   useQuery({
-    queryKey: ['person', id],
-    queryFn: () =>
-      useWretch('base').url(`/api/tree/people/${id.value}`).get().json<PersonDetail>(),
+    queryKey: computed(() => ['person', id.value] as const),
+    queryFn: ({ queryKey: [, personId] }) =>
+      useWretch('base').url(`/api/tree/people/${personId}`).get().json<PersonDetail>(),
     enabled: computed(() => !!id.value && import.meta.client),
     retry: false,
   })
@@ -83,128 +82,13 @@ const useUpdatePerson = () => {
   })
 }
 
-function addLink(links: Map<string, Set<string>>, personId: string, relativeId: string) {
-  let relatives = links.get(personId)
-  if (!relatives) {
-    relatives = new Set()
-    links.set(personId, relatives)
-  }
-  relatives.add(relativeId)
-}
-
-function recordedYear(value: string | null) {
-  const year = Number(value)
-  return Number.isInteger(year) && year > 0 ? year : null
-}
-
-function residenceKind(type: TreeLocation['type']): ResidenceKind | null {
-  if (type === 1 || type === 'Current' || type === 'current') return 'current'
-  if (type === 2 || type === 'Historical' || type === 'historical') return 'historical'
-  return null
-}
-
-function recordPlace(location: TreeLocation, places: Map<string, ExplorerPlace>) {
-  const country = location.country?.trim() ?? ''
-  const countryCode = location.countryCode?.trim().toUpperCase() ?? ''
-  const name = location.city?.trim() || country || countryCode
-  if (!name) return null
-
-  // Location rows belong to individual people. Group the same city and country
-  // across those rows instead of grouping by the residence row's database ID.
-  const id = JSON.stringify([name, country || countryCode].map(part => part.toLowerCase()))
-  const { latitude: lat, longitude: lon } = location
-  // The API uses (0, 0) when no coordinates have been recorded.
-  const coordinates = typeof lat === 'number' && typeof lon === 'number' &&
-    Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat !== 0 || lon !== 0)
-    ? { lat, lon } : null
-
-  const existing = places.get(id)
-  if (!existing) {
-    places.set(id, { id, name, country, countryCode, coordinates })
-  } else if (!existing.coordinates && coordinates) {
-    existing.coordinates = coordinates
-  }
-  return id
-}
-
-function toExplorerArchive(tree: TreeResponse, illustrative = false): ExplorerArchive {
-  const nodes = tree.nodes ?? []
-  const peopleIds = new Set(nodes.map(node => node.id))
-  const parents = new Map<string, Set<string>>()
-  const partners = new Map<string, Set<string>>()
-  const places = new Map<string, ExplorerPlace>()
-
-  function linkParent(parentId: string, childId: string) {
-    if (parentId !== childId && peopleIds.has(parentId) && peopleIds.has(childId)) {
-      addLink(parents, childId, parentId)
-    }
-  }
-
-  function linkPartners(firstId: string, secondId: string) {
-    if (firstId !== secondId && peopleIds.has(firstId) && peopleIds.has(secondId)) {
-      addLink(partners, firstId, secondId)
-      addLink(partners, secondId, firstId)
-    }
-  }
-
-  for (const { id, data } of nodes) {
-    for (const parent of data.parentIds ?? []) linkParent(parent, id)
-    if (data.spouseId) linkPartners(id, data.spouseId)
-  }
-
-  for (const edge of tree.edges ?? []) {
-    const kind = edge.relationType?.toLowerCase()
-    if (kind === 'spouse' || kind === 'partner') {
-      linkPartners(edge.source, edge.target)
-    } else if (kind === 'parent' || (!kind && (!edge.sourceHandle || edge.sourceHandle === 'bottom'))) {
-      // Older tree responses had parent edges without a relationship label.
-      linkParent(edge.source, edge.target)
-    }
-  }
-
-  const useRecordedGenerations = nodes.every(node =>
-    typeof node.data.generation === 'number' && Number.isInteger(node.data.generation))
-  const generationRows = [...new Set(nodes.map(node => node.position.y))].sort((a, b) => a - b)
-  const generationForRow = new Map(generationRows.map((row, index) => [row, index + 1]))
-  const firstGeneration = nodes.length
-    ? nodes.reduce((oldest, node) => Math.min(oldest, node.data.generation ?? 0), Infinity)
-    : 0
-
-  return {
-    name: tree.treeName?.trim() || 'Your family tree',
-    viewerId: tree.viewerId && peopleIds.has(tree.viewerId)
-      ? tree.viewerId
-      : nodes.find(node => node.data.isSelf)?.id ?? null,
-    illustrative,
-    people: nodes.map(({ id, data, position }) => {
-      const residences = new Map<string, { placeId: string; kind: ResidenceKind }>()
-      for (const location of data.locations ?? []) {
-        const kind = residenceKind(location.type)
-        if (!kind) continue
-        const placeId = recordPlace(location, places)
-        if (placeId) residences.set(kind + placeId, { placeId, kind })
-      }
-
-      return {
-        id,
-        firstName: data.name?.trim() || 'Unnamed',
-        lastName: data.surname?.trim() || '',
-        birthYear: recordedYear(data.yearOfBirth),
-        deathYear: recordedYear(data.yearOfDeath),
-        generation: useRecordedGenerations
-          ? (data.generation ?? firstGeneration) - firstGeneration + 1
-          : generationForRow.get(position.y) ?? 1,
-        branch: data.lineageSide?.trim() || 'Unassigned',
-        parentIds: [...(parents.get(id) ?? [])],
-        partnerIds: [...(partners.get(id) ?? [])],
-        residences: [...residences.values()],
-        profileImageUrl: data.profileImageUrl,
-        totemKey: data.totemKey,
-        relationLabel: data.relationLabel,
-      }
-    }),
-    places: [...places.values()],
-  }
+const useCreateRelationship = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: CreateRelationshipPayload) =>
+      useWretch('base').url('/api/tree/relationships').json(payload).post().json<{ id: string }>(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tree'] }),
+  })
 }
 
 // The supplied Mohlare archive is an opt-in illustration. A real tree, even
@@ -321,6 +205,7 @@ function getIllustrativeArchive() {
             parentIds: index === 0 && parent ? ids.get(parent) : [],
             spouseId: partners.find(partner => partner !== id),
             locations: place ? [{
+              id: 'demo-' + id + '-' + place.id,
               city: place.name,
               country: place.country,
               countryCode: place.code,
@@ -346,7 +231,6 @@ const useExplorer = (illustrative: Ref<boolean>) =>
         const status = (error as { status?: number })?.status
         // The tree endpoint returns 404 for an account without an accessible tree.
         if (status === 404) return toExplorerArchive({ nodes: [], edges: [] })
-        if (status === 501) return getIllustrativeArchive()
         throw error
       }
     },
@@ -356,5 +240,5 @@ const useExplorer = (illustrative: Ref<boolean>) =>
 
 export const treeApiFactory = {
   queries: { useTree, useExplorer, useDashboardSummary, usePeople, usePerson },
-  mutations: { useAddPerson, useUpdatePerson },
+  mutations: { useAddPerson, useUpdatePerson, useCreateRelationship },
 }

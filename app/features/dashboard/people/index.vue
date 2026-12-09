@@ -61,6 +61,7 @@
     <person-details-dialog
       v-model:open="isOpen"
       :person-id="selectedPersonId"
+      :tree-id="tree?.treeId ?? null"
       :can-edit="canEdit"
     />
   </div>
@@ -76,8 +77,8 @@ import type { PersonListItem } from "~/features/dashboard/tree/api/types";
 
 const { data: people, isPending, isError } = treeApiFactory.queries.usePeople();
 
-// Wire this to your auth/tree creator check (e.g. from ~/features/auth/api)
-const canEdit = computed(() => true);
+const { data: tree } = treeApiFactory.queries.useTree();
+const canEdit = computed(() => !!tree.value?.permissions?.canEditOfficialRecords);
 
 const search = ref("");
 const isOpen = ref(false);

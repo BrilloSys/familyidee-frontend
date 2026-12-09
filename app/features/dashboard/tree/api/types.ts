@@ -4,6 +4,7 @@ export type ExplorerTheme = 'familyid' | 'heritage'
 export type ResidenceKind = 'current' | 'historical'
 
 export interface TreeLocation {
+  id?: string
   city?: string | null
   country?: string | null
   countryCode?: string | null
@@ -42,14 +43,22 @@ export type TreeEdgeType = {
     target: string
     sourceHandle?: string | null
     relationType?: string | null
+    relationshipId?: string | null
 }
 
 export type TreeResponse = {
     treeId?: string
     treeName?: string
-    viewerId?: string
+    viewerId?: string | null
+    permissions?: TreePermissions
     nodes: TreenNodeType[]
     edges: TreeEdgeType[]
+}
+
+export interface TreePermissions {
+  canViewProfiles: boolean
+  canEditOfficialRecords: boolean
+  canSubmitChanges: boolean
 }
 
 export interface ExplorerPlace {
@@ -70,13 +79,16 @@ export interface ExplorerPerson {
   branch: string
   parentIds: string[]
   partnerIds: string[]
-  residences: { placeId: string; kind: ResidenceKind }[]
+  residences: { id: string; placeId: string; kind: ResidenceKind }[]
   profileImageUrl?: string | null
   totemKey?: string | null
   relationLabel?: string | null
 }
 
 export interface ExplorerArchive {
+  treeId: string | null
+  permissions: TreePermissions | undefined
+  partnerRelationshipIds: Record<string, string>
   name: string
   viewerId: string | null
   people: ExplorerPerson[]
@@ -144,6 +156,17 @@ export interface PersonDetail {
   generation: number
   createdAt: string
   relationLabel: string | null
+  locations: TreeLocation[]
+}
+
+export interface CreateRelationshipPayload {
+  person1Id: string
+  person2Id: string
+  relationshipType: string | null
+  lineageSide: string
+  languageCode: string
+  customTerm: string | null
+  anniversaryDate: string | null
 }
 
 export interface UpdatePersonPayload {
@@ -154,4 +177,9 @@ export interface UpdatePersonPayload {
   deathDate?: string | null
   isLiving: boolean
   biography?: string | null
+  totemKey?: string | null
+  currentCity?: string | null
+  currentCountry?: string | null
+  historicalCity?: string | null
+  historicalCountry?: string | null
 }

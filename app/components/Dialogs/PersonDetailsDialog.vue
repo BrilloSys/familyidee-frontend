@@ -15,6 +15,7 @@
                         <UButton
                             v-if="person && canMakeChanges && !editing"
                             icon="i-lucide-pencil"
+                            aria-label="Edit person details"
                             size="xs"
                             color="neutral"
                             variant="outline"
@@ -23,7 +24,7 @@
                             @click="startEdit"
                         />
 
-                        <UButton color="neutral" variant="ghost" icon="i-heroicons-x-mark" @click="open = false" class="pl-4 cursor-pointer" />
+                        <UButton color="neutral" variant="ghost" icon="i-heroicons-x-mark" aria-label="Close person details" @click="open = false" class="pl-4 cursor-pointer" />
                     </div>
                 </div>
 
@@ -709,6 +710,8 @@ const { data: person, isPending, isError } =
 const { mutateAsync: updatePerson, isPending: isSaving } =
     treeApiFactory.mutations.useUpdatePerson()
 
+const { mutateAsync: createRelationship } = treeApiFactory.mutations.useCreateRelationship()
+
 const editing = ref(false)
 const saveError = ref('')
 const showNewTotemInput = ref(false)
@@ -956,11 +959,7 @@ async function saveRelationship(): Promise<void> {
 
     try {
         if (props.canEdit) {
-            await $fetch('/api/tree/relationships', {
-                method: 'POST',
-                credentials: 'include',
-                body: relationship,
-            })
+            await createRelationship(relationship)
 
             await loadRelationships(props.personId)
             toast.add({
@@ -1227,7 +1226,7 @@ async function save(): Promise<void> {
             await updatePerson({
                 id: person.value.id,
                 ...personChanges,
-            } as any)
+            })
 
             toast.add({
                 title: 'Changes saved',

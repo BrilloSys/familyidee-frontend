@@ -15,6 +15,7 @@
     <person-details-dialog
       v-model:open="isOpen"
       :person-id="selectedPersonId"
+      :tree-id="treeData?.treeId ?? null"
     />
   </div>
 </template>

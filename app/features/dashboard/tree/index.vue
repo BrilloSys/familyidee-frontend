@@ -148,7 +148,7 @@
                       :class="{ 'current-track': level === viewer?.generation }" :style="{ top: rowY(index) + 'px' }"></div>
                     <svg class="bond-layer" :viewBox="'0 0 ' + layout.width + ' ' + layout.height" aria-hidden="true">
                       <path v-for="edge in treeEdges" :key="edge.id" :d="edge.path" :class="[edge.kind, { traced: edge.active }]"
-                        :data-child="edge.childId" :data-parents="edge.parentIds?.join(' ')" />
+                        :data-child="edge.childId" :data-parents="edge.parentIds?.join(' ')" :data-relationship="edge.relationshipId" />
                     </svg>
                     <button v-for="node in treeNodes" :key="node.person.id" type="button" class="person-node"
                       :tabindex="node.person.id === focusablePersonId ? 0 : -1" :data-person="node.person.id"
@@ -324,7 +324,7 @@
               <div class="record-summary"><strong>{{ visibleResidents.length }}</strong><span>family {{ visibleResidents.length === 1 ? 'member' : 'members' }}</span></div>
               <div class="eyebrow list-title">People at this location</div>
               <div class="place-people">
-                <button v-for="resident in visibleResidents" :key="resident.person.id" type="button" class="person-row"
+                <button v-for="resident in pagedResidents" :key="resident.person.id" type="button" class="person-row"
                   @click="openRecord(resident.person, selectedPlaceId)">
                   <span class="mini-avatar" :class="tone(resident.person)"><AvatarFace :person="resident.person" /></span>
                   <span><strong>{{ fullName(resident.person) }}</strong>
@@ -333,6 +333,8 @@
                 </button>
                 <p v-if="!visibleResidents.length" class="muted-text">No members here match the active filters.</p>
               </div>
+              <UPagination v-if="visibleResidents.length > residentsPerPage" v-model:page="residentsPage"
+                :total="visibleResidents.length" :items-per-page="residentsPerPage" size="sm" aria-label="Location member pages" />
               <button v-if="selected" type="button" class="atlas-detail-btn" @click="openInLinked(selected)">
                 <Icon name="split" :size="15" />Open linked explorer
               </button>
@@ -417,29 +419,36 @@
         <p v-else-if="recordError" role="status">The full profile is unavailable.</p>
         <div class="dialog-fields">
           <div class="dialog-row"><span>Life dates</span><b>{{ lifeDates(recordPerson) }}</b></div>
-          <div v-for="residence in recordPerson.residences" :key="residence.kind + residence.placeId" class="dialog-row">
+          <div v-for="residence in recordPerson.residences" :key="residence.id" class="dialog-row">
             <span>{{ residence.kind === 'current' ? 'Current residence' : 'Historical residence' }}</span>
             <b>{{ placeLabel(placesById.get(residence.placeId)) }}</b>
           </div>
           <div v-if="recordPerson.relationLabel" class="dialog-row"><span>Relationship</span><b>{{ recordPerson.relationLabel }}</b></div>
           <div v-if="recordPerson.partnerIds.length" class="dialog-row"><span>Partner</span><b>{{ relatives(recordPerson.partnerIds).map(fullName).join(', ') }}</b></div>
-          <div class="dialog-row"><span>Lineage</span><b>{{ lineage(recordPerson).map(person => person.firstName).join(' › ') }}</b></div>
+          <div v-if="recordPerson.parentIds.length" class="dialog-row"><span>Parents</span><b>{{ relatives(recordPerson.parentIds).map(fullName).join(', ') }}</b></div>
         </div>
-        <button type="button" class="solid" @click="openInLinked(recordPerson)"><Icon name="split" />Trace in linked explorer</button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="solid" @click="openInLinked(recordPerson)"><Icon name="split" />Trace in linked explorer</button>
+          <button v-if="canEditRecords" type="button" class="solid" @click="editRecord(recordPerson)">Edit profile</button>
+        </div>
       </template>
       <template v-else-if="selectedPlace">
         <span class="eyebrow">Location records</span>
         <h2>{{ selectedPlace.name }}</h2>
         <p>{{ selectedPlace.country }} · {{ formatCoordinates(selectedPlace) }}</p>
         <div class="dialog-members">
-          <button v-for="resident in visibleResidents" :key="resident.person.id" type="button" @click="openRecord(resident.person, selectedPlaceId)">
+          <button v-for="resident in pagedResidents" :key="resident.person.id" type="button" @click="openRecord(resident.person, selectedPlaceId)">
             <span class="mini-avatar" :class="tone(resident.person)"><AvatarFace :person="resident.person" /></span>
             <span>{{ fullName(resident.person) }}<small class="member-residence">{{ residenceLabel(resident.kinds) }}</small></span>
             <Icon name="next" :size="14" />
           </button>
         </div>
+        <UPagination v-if="visibleResidents.length > residentsPerPage" v-model:page="residentsPage"
+          :total="visibleResidents.length" :items-per-page="residentsPerPage" size="sm" aria-label="Location member pages" />
       </template>
     </dialog>
+    <PersonDetailsDialog v-model:open="editorOpen" :person-id="editorPersonId"
+      :tree-id="archive?.treeId ?? null" :can-edit="canEditRecords" />
     <div class="sr" aria-live="polite">
       <template v-if="selected">Selected {{ fullName(selected) }}<template v-if="selectedPlace">, {{ selectedPlace.name }}</template>.</template>
     </div>
@@ -455,6 +464,8 @@ import {
 } from 'lucide-vue-next'
 import { geoInterpolate } from 'd3'
 import { treeApiFactory } from './api'
+import { partnerKey } from './api/explorer'
+import PersonDetailsDialog from '~/components/Dialogs/PersonDetailsDialog.vue'
 import type { ExplorerPerson, ExplorerPlace, ExplorerTheme, ExplorerView, ResidenceKind, TreeMode } from './api/types'
 import { explorerViews, treeModes } from './dashboard-tree.meta'
 import { useTreeSearch } from '~/composables/useTreeSearch'
@@ -493,6 +504,8 @@ const connections = ref(true)
 const selectedId = ref<string | null>(null)
 const selectedPlaceId = ref<string | null>(null)
 const recordId = ref<string | null>(null)
+const editorPersonId = ref<string | null>(null)
+const editorOpen = ref(false)
 const content = ref<HTMLElement | null>(null)
 const dialog = ref<HTMLDialogElement | null>(null)
 
@@ -513,6 +526,8 @@ const selectedPlace = computed(() => placesById.value.get(selectedPlaceId.value 
 const viewer = computed(() => peopleById.value.get(archive.value?.viewerId ?? ''))
 const recordPerson = computed(() => peopleById.value.get(recordId.value ?? ''))
 const liveRecordId = computed(() => archive.value?.illustrative ? null : recordId.value)
+const canEditRecords = computed(() => !archive.value?.illustrative &&
+  !!archive.value?.treeId && !!archive.value.permissions?.canEditOfficialRecords)
 const { data: recordDetails, isPending: recordPending, isError: recordError } = treeApiFactory.queries.usePerson(liveRecordId)
 const generations = computed(() => [...new Set(people.value.map(person => person.generation))].sort((a, b) => a - b))
 const branches = computed(() => [...new Set(people.value.map(person => person.branch))])
@@ -669,7 +684,7 @@ const residentsByPlace = computed(() => {
       const residents = byPlace.get(residence.placeId) ?? []
       const existing = residents.at(-1)
       if (existing?.person.id === person.id) {
-        existing.kinds.push(residence.kind)
+        if (!existing.kinds.includes(residence.kind)) existing.kinds.push(residence.kind)
       } else {
         residents.push({ person, kinds: [residence.kind] })
         byPlace.set(residence.placeId, residents)
@@ -678,7 +693,6 @@ const residentsByPlace = computed(() => {
   }
   return byPlace
 })
-const visibleResidents = computed(() => residentsByPlace.value.get(selectedPlaceId.value ?? '') ?? [])
 const mapPlaces = computed(() => places.value.flatMap(place => {
   const members = residentsByPlace.value.get(place.id)
   if (!members?.length) return []
@@ -688,6 +702,16 @@ const mapPlaces = computed(() => places.value.flatMap(place => {
   )) return []
   return [{ place, members }]
 }))
+const visibleResidents = computed(() =>
+  mapPlaces.value.find(({ place }) => place.id === selectedPlaceId.value)?.members ?? [])
+const residentsPerPage = 6
+const residentsPage = ref(1)
+const pagedResidents = computed(() => {
+  const start = (residentsPage.value - 1) * residentsPerPage
+  return visibleResidents.value.slice(start, start + residentsPerPage)
+})
+watch(visibleResidents, () => { residentsPage.value = 1 })
+
 const mappedPlaces = computed(() => mapPlaces.value.flatMap(({ place, members }) =>
   place.coordinates ? [{ place, coordinates: place.coordinates, count: members.length,
     historical: members.every(resident => !resident.kinds.includes('current')) }] : []))
@@ -700,6 +724,23 @@ watch(archive, () => {
   }
   if (!generations.value.includes(registerGeneration.value)) registerGeneration.value = person?.generation ?? 1
 }, { immediate: true })
+
+watch([matchingPeople, mapPlaces], ([matches, groups]) => {
+  if (!matches.length) {
+    selectedId.value = null
+    selectedPlaceId.value = null
+    dialog.value?.close()
+    return
+  }
+  if (!matchingIds.value.has(selectedId.value ?? '')) {
+    const person = matches.find(item => item.id === viewer.value?.id) ?? matches[0]
+    if (person) selectPerson(person)
+  }
+  if (view.value === 'atlas' && !groups.some(({ place }) => place.id === selectedPlaceId.value)) {
+    if (groups[0]) selectPlace(groups[0].place)
+    else selectedPlaceId.value = null
+  }
+}, { flush: 'post' })
 
 watch(view, next => {
   if (next === 'register' && selected.value) registerGeneration.value = selected.value.generation
@@ -746,6 +787,13 @@ async function openRecord(person: ExplorerPerson, atPlace: string | null = null)
   recordId.value = person.id
   await nextTick()
   if (dialog.value && !dialog.value.open) dialog.value.showModal()
+}
+
+function editRecord(person: ExplorerPerson) {
+  if (!canEditRecords.value) return
+  dialog.value?.close()
+  editorPersonId.value = person.id
+  editorOpen.value = true
 }
 
 async function openPlaceRecords() {
@@ -957,6 +1005,7 @@ interface TreeEdge {
   active: boolean
   childId?: string
   parentIds?: string[]
+  relationshipId?: string
 }
 
 function childCurve(from: Point, to: Point, union: boolean) {
@@ -978,8 +1027,10 @@ const treeEdges = computed(() => {
       if (!to || person.id > id) continue
       const path = ['M', from.x, from.y, 'L', to.x, to.y].join(' ')
       const active = ancestors.value.has(person.id) && ancestors.value.has(id)
-      edges.push({ id: 'partner:' + person.id + ':' + id, kind: 'partner', path, active })
-      edges.push({ id: 'stripe:' + person.id + ':' + id, kind: 'partner-stripe', path, active })
+      const key = partnerKey(person.id, id)
+      const relationshipId = archive.value?.partnerRelationshipIds[key]
+      edges.push({ id: 'partner:' + (relationshipId ?? key), kind: 'partner', path, active, relationshipId })
+      edges.push({ id: 'stripe:' + (relationshipId ?? key), kind: 'partner-stripe', path, active })
     }
   }
   for (const person of people.value) {
