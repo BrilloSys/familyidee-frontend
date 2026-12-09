@@ -4,8 +4,9 @@
       class="max-w-md w-full rounded-xl border border-[#E2D7BD] bg-white p-6 space-y-5 shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
     >
       <div>
+        <AppLogo class="mb-3" />
         <p class="text-xs font-semibold uppercase tracking-wider text-[#B8431A]">
-          Family iDee Invitation
+          Family invitation
         </p>
         <h1 class="mt-1 text-xl font-bold text-[#1F1A14]">
           {{ invite ? `Join ${invite.treeName}` : "Review your invite" }}

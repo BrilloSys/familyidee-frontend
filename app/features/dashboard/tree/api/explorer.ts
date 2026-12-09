@@ -107,6 +107,7 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
 
   return {
     treeId: tree.treeId ?? null,
+    role: tree.role,
     permissions: tree.permissions,
     partnerRelationshipIds,
     name: tree.treeName?.trim() || 'Your family tree',

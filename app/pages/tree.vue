@@ -1,5 +1,5 @@
 <template>
-  <FamilyExplorer :initial-mode="initialMode" :illustrative="illustrative" />
+  <FamilyExplorer :initial-mode="initialMode" :illustrative="illustrative" embedded-in-portal />
 </template>
 
 <script setup lang="ts">

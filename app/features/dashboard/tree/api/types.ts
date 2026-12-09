@@ -50,6 +50,7 @@ export type TreeResponse = {
     treeId?: string
     treeName?: string
     viewerId?: string | null
+    role?: string | null
     permissions?: TreePermissions
     nodes: TreenNodeType[]
     edges: TreeEdgeType[]
@@ -87,6 +88,7 @@ export interface ExplorerPerson {
 
 export interface ExplorerArchive {
   treeId: string | null
+  role?: string | null
   permissions: TreePermissions | undefined
   partnerRelationshipIds: Record<string, string>
   name: string

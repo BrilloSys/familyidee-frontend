@@ -32,7 +32,7 @@
                     </div>
 
                     <UButton
-                        to="/dashboard"
+                        to="/tree"
                         variant="outline"
                         color="neutral"
                         class="border-[#E2D7BD] text-[#1F1A14] hover:bg-[#EAE0C6] cursor-pointer"

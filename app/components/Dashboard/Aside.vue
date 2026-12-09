@@ -1,271 +1,296 @@
-
 <template>
-    <div class="w-0 shrink-0 lg:w-64">
-        <!-- Mobile menu button -->
-        <button
-            type="button"
-            class="fixed top-4 left-4 z-[60] flex h-11 w-11 items-center justify-center rounded-lg border border-[#E2D7BD] bg-[#FBF6EE] text-[#1F1A14] shadow-sm lg:hidden"
-            aria-label="Toggle navigation menu"
-            :aria-expanded="isMobileMenuOpen"
-            @click="isMobileMenuOpen = !isMobileMenuOpen"
-        >
-            <X v-if="isMobileMenuOpen" :size="22" />
-            <Menu v-else :size="22" />
-        </button>
+    <div class="portal-menu" :data-collapsed="collapsed" @keydown.esc="closeMobileMenu(true)">
+        <header class="mobile-menu-header">
+            <button ref="mobileToggle" type="button" class="menu-icon-button"
+                :aria-label="mobileOpen ? 'Close portal menu' : 'Open portal menu'"
+                :aria-expanded="mobileOpen" aria-controls="portal-menu-panel"
+                @click="toggleMobileMenu">
+                <X v-if="mobileOpen" :size="21" aria-hidden="true" />
+                <Menu v-else :size="21" aria-hidden="true" />
+            </button>
+            <NuxtLink to="/dashboard" aria-label="Family iDee dashboard" @click="closeMobileMenu()">
+                <AppLogo decorative class="mobile-wordmark" />
+            </NuxtLink>
+        </header>
 
-        <!-- Mobile backdrop -->
-        <div
-            v-if="isMobileMenuOpen"
-            class="fixed inset-0 z-40 bg-black/40 lg:hidden"
-            @click="isMobileMenuOpen = false"
-        />
-
-        <!-- Sidebar -->
-        <aside
-            :class="[
-                'fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(85vw,18rem)] flex-col border-r border-[#E2D7BD] bg-[#F4EBD5] transition-transform duration-300 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:translate-x-0',
-                isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-            ]"
-        >
-            <!-- Scrollable navigation -->
-            <div class="thin-scroll min-h-0 flex-1 overflow-y-auto px-5 pt-5 pb-6">
-
-                <NuxtLink
-                    to="/"
-                    class="flex h-14 w-full items-center justify-center"
-                    @click="closeMobileMenu"
-                >
-                    <img
-                        src="/images/fam-id-logo.png"
-                        alt="Family iDee"
-                        class="h-full w-3/4 object-contain"
-                    />
+        <aside id="portal-menu-panel" class="menu-panel" :data-mobile-open="mobileOpen">
+            <header class="desktop-menu-header">
+                <NuxtLink to="/dashboard" aria-label="Family iDee dashboard" class="desktop-brand">
+                    <AppLogo decorative class="menu-wordmark" />
+                    <AppLogo decorative variant="badge" class="menu-badge" />
                 </NuxtLink>
+                <button type="button" class="menu-icon-button collapse-toggle"
+                    :aria-label="collapsed ? 'Expand portal menu' : 'Collapse portal menu'"
+                    :title="collapsed ? 'Expand portal menu' : 'Collapse portal menu'"
+                    :aria-expanded="!collapsed" aria-controls="portal-menu-panel"
+                    @click="collapsed = !collapsed">
+                    <PanelLeftOpen v-if="collapsed" :size="19" aria-hidden="true" />
+                    <PanelLeftClose v-else :size="19" aria-hidden="true" />
+                </button>
+            </header>
 
-                <!-- Search -->
-                <UInput
-                    v-model="searchQuery"
-                    class="mt-7 mb-5 w-full"
-                    icon="i-lucide-search"
-                    size="md"
-                    variant="outline"
-                    placeholder="Search family..."
-                    :ui="{
-                        base: 'bg-[#FBF6EE] text-[#9B8B6A] border-[#E2D7BD] h-10 w-full'
-                    }"
-                />
+            <div class="menu-scroll thin-scroll">
+                <div ref="searchField" class="menu-search">
+                    <UInput
+                        v-model="searchQuery"
+                        icon="i-lucide-search"
+                        aria-label="Search family"
+                        size="md"
+                        placeholder="Search family…"
+                        class="w-full"
+                        :ui="{ base: 'bg-[var(--portal-page)] text-[var(--portal-ink)] ring-[var(--portal-border)]' }"
+                    />
+                </div>
+                <button type="button" class="menu-link collapsed-search" title="Search family"
+                    aria-label="Search family" @click="expandSearch">
+                    <Search :size="19" aria-hidden="true" />
+                </button>
 
-                <!-- Main navigation -->
-                <nav class="space-y-2 text-[15px] font-bold text-[#1F1A14]">
-
-                    <NuxtLink
-                        to="/dashboard"
-                        :active-class="activeClass"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <House :size="19" />
-                        <span>Home</span>
+                <nav aria-label="Portal navigation" class="menu-links">
+                    <NuxtLink v-for="item in links" :key="item.to" :to="item.to" exact-active-class="menu-link-active"
+                        class="menu-link" :title="item.label" :aria-label="item.label" @click="closeMobileMenu()">
+                        <component :is="item.icon" :size="19" aria-hidden="true" />
+                        <span class="menu-link-label">{{ item.label }}</span>
                     </NuxtLink>
-
-                    <NuxtLink
-                        to="/tree"
-                        :active-class="activeClass"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <Network :size="19" />
-                        <span>My Tree</span>
-                    </NuxtLink>
-
-                    <NuxtLink
-                        to="/people"
-                        :active-class="activeClass"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <Users2 :size="19" />
-                        <span>People</span>
-                    </NuxtLink>
-
-                    <NuxtLink
-                        to="/clan"
-                        :active-class="activeClass"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <Shield :size="19" />
-                        <span>Clan</span>
-                    </NuxtLink>
-
-                    <NuxtLink
-                        to="/memories"
-                        :active-class="activeClass"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <Image :size="19" />
-                        <span>Memories</span>
-                    </NuxtLink>
-
-                    <NuxtLink
-                        to="/activity"
-                        :active-class="activeClass"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <ChartNoAxesColumn :size="19" />
-                        <span>Activity</span>
-                    </NuxtLink>
-
-                    <NuxtLink
-                        to="/invites"
-                        :active-class="activeClass"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <Mail :size="19" />
-                        <span>Invites</span>
-                    </NuxtLink>
-
-                    <NuxtLink
-                        to="/change-requests"
-                        :active-class="activeClass"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <Sheet :size="19" />
-                        <span>Change Requests</span>
-                    </NuxtLink>
-
                 </nav>
             </div>
 
-            <!-- Bottom navigation and profile -->
-            <div class="shrink-0 space-y-4 p-5 text-[15px] font-bold">
-
-                <div class="space-y-1 text-[#1F1A14]">
-
-                    <NuxtLink
-                        to="/support"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <Volleyball :size="19" />
-                        <span>Support</span>
-                    </NuxtLink>
-
-                    <NuxtLink
-                        to="/settings"
-                        :active-class="activeClass"
-                        class="flex w-full items-center gap-3 rounded-md p-3 hover:bg-[#EAE0C6]"
-                        @click="closeMobileMenu"
-                    >
-                        <Settings :size="19" />
-                        <span>Settings</span>
-                    </NuxtLink>
-
+            <div class="menu-profile">
+                <UAvatar v-if="fullName" :alt="fullName" size="sm" class="shrink-0" />
+                <div v-if="fullName" class="profile-text">
+                    <p class="truncate text-sm font-semibold">{{ fullName }}</p>
+                    <p class="profile-email truncate text-xs">{{ summary?.user?.email }}</p>
                 </div>
-
-                <!-- User profile -->
-                <div class="flex min-w-0 items-center gap-2 rounded-lg border border-[#E2D7BD] bg-[#FBF6EE] px-2 py-3">
-
-                    <UAvatar
-                        src="https://github.com/benjamincanac.png"
-                        class="shrink-0"
-                    />
-
-                    <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-semibold text-[#1F1A14]">
-                            {{ summary?.user?.firstName }}
-                        </p>
-                        <p class="truncate text-xs font-normal text-[#6B5D43]">
-                            {{ summary?.user?.email }}
-                        </p>
-                    </div>
-
-                    <UButton
-                        icon="i-lucide-log-out"
-                        size="xs"
-                        color="neutral"
-                        variant="ghost"
-                        title="Log out"
-                        aria-label="Log out"
-                        :loading="isLoggingOut"
-                        @click="logout"
-                    />
-                </div>
-
+                <UButton
+                    icon="i-lucide-log-out"
+                    size="sm"
+                    color="neutral"
+                    variant="ghost"
+                    title="Log out"
+                    aria-label="Log out"
+                    :loading="isLoggingOut"
+                    @click="logout"
+                />
             </div>
         </aside>
     </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
-    House,
-    Network,
-    Image,
-    ChartNoAxesColumn,
-    Mail,
-    Users2,
-    Settings,
-    Volleyball,
-    Shield,
-    Sheet,
-    Menu,
-    X
+    ChartNoAxesColumn, House, Image, Mail, Menu, Network, PanelLeftClose,
+    PanelLeftOpen, Search, Settings, Sheet, Shield, Users2, Volleyball, X,
 } from 'lucide-vue-next'
-
-import { useToast, navigateTo, useTreeSearch, useRoute } from '#imports'
+import { navigateTo, useCookie, useRoute, useToast } from '#imports'
+import { useTreeSearch } from '~/composables/useTreeSearch'
 import { authApiFactory } from '~/features/auth/api'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
 
-const activeClass = 'bg-[#E7DCBC] text-[#1F1A14]'
+const links = [
+    { to: '/dashboard', label: 'Home', icon: House },
+    { to: '/tree', label: 'My Tree', icon: Network },
+    { to: '/people', label: 'People', icon: Users2 },
+    { to: '/clan', label: 'Clan', icon: Shield },
+    { to: '/memories', label: 'Memories', icon: Image },
+    { to: '/activity', label: 'Activity', icon: ChartNoAxesColumn },
+    { to: '/invites', label: 'Invites', icon: Mail },
+    { to: '/change-requests', label: 'Change Requests', icon: Sheet },
+    { to: '/support', label: 'Support', icon: Volleyball },
+    { to: '/settings', label: 'Settings', icon: Settings },
+]
 
-const toast = useToast()
 const route = useRoute()
-
-const isMobileMenuOpen = ref(false)
-
-const { data: me } = authApiFactory.queries.useMe()
-
-const {
-    mutateAsync: signOut,
-    isPending: isLoggingOut
-} = authApiFactory.mutations.useLogout()
-
+const toast = useToast()
+const collapsed = useCookie<boolean>('familyidee-menu-collapsed', {
+    default: () => false,
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: 'lax',
+})
+const mobileOpen = ref(false)
+const mobileToggle = ref<HTMLButtonElement | null>(null)
+const searchField = ref<HTMLElement | null>(null)
 const { searchQuery } = useTreeSearch()
+const { data: summary } = treeApiFactory.queries.useDashboardSummary()
+const { mutateAsync: signOut, isPending: isLoggingOut } = authApiFactory.mutations.useLogout()
+const fullName = computed(() => [summary.value?.user?.firstName, summary.value?.user?.lastName].filter(Boolean).join(' '))
 
-const { data: summary } =
-    treeApiFactory.queries.useDashboardSummary()
-
-function closeMobileMenu(): void {
-    isMobileMenuOpen.value = false
+function toggleMobileMenu() {
+    mobileOpen.value = !mobileOpen.value
 }
 
-// Close the mobile menu after navigation
-watch(
-    () => route.fullPath,
-    () => closeMobileMenu()
-)
+function closeMobileMenu(restoreFocus = false) {
+    if (!mobileOpen.value) return
+    mobileOpen.value = false
+    if (restoreFocus) mobileToggle.value?.focus({ preventScroll: true })
+}
 
-async function logout(): Promise<void> {
+async function expandSearch() {
+    collapsed.value = false
+    await nextTick()
+    searchField.value?.querySelector('input')?.focus()
+}
+
+watch(() => route.path, () => closeMobileMenu())
+
+async function logout() {
     try {
         await signOut()
-    } catch (err: any) {
-        if (err?.status !== 401) {
-            toast.add({
-                title: "Couldn't log out",
-                description: 'Please try again.',
-                color: 'error'
-            })
+    } catch (error) {
+        if ((error as { status?: number })?.status !== 401) {
+            toast.add({ title: "Couldn't log out", description: 'Please try again.', color: 'error' })
             return
         }
     }
-
     closeMobileMenu()
     await navigateTo('/auth/login')
 }
 </script>
+
+<style scoped>
+.portal-menu {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    align-self: flex-start;
+    color: var(--portal-ink);
+}
+
+.mobile-menu-header,
+.desktop-menu-header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem 1rem;
+    background: var(--portal-sidebar);
+}
+
+.mobile-menu-header {
+    min-height: 3.75rem;
+    border-bottom: 1px solid var(--portal-border);
+}
+
+.mobile-wordmark { --logo-width: 7.5rem; }
+
+.desktop-menu-header,
+.menu-badge,
+.collapsed-search {
+    display: none;
+}
+
+.menu-panel {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: calc(100dvh - 3.75rem);
+    flex-direction: column;
+    background: var(--portal-sidebar);
+    border-bottom: 1px solid var(--portal-border);
+    box-shadow: 0 10px 20px rgb(31 26 20 / .12);
+}
+
+.menu-panel[data-mobile-open='true'] { display: flex; }
+
+.menu-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: .75rem;
+}
+
+.menu-search { margin-bottom: .75rem; }
+
+.menu-links {
+    display: grid;
+    gap: .2rem;
+}
+
+.menu-link,
+.menu-icon-button {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-height: 2.65rem;
+    padding-inline: .7rem;
+    border-radius: .55rem;
+    color: var(--portal-ink);
+    font-size: .875rem;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.menu-icon-button {
+    width: 2.65rem;
+    flex: none;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--portal-border);
+}
+
+.menu-link svg { flex-shrink: 0; }
+.menu-link:hover, .menu-icon-button:hover { background: var(--portal-hover); }
+.menu-link-active, .menu-link-active:hover { background: var(--portal-active); color: var(--portal-accent); }
+
+.menu-link:focus-visible,
+.menu-icon-button:focus-visible,
+.desktop-brand:focus-visible {
+    outline: 2px solid var(--portal-accent);
+    outline-offset: -2px;
+}
+
+.menu-profile {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    padding: .75rem;
+    border-top: 1px solid var(--portal-border);
+}
+
+.profile-text { flex: 1; min-width: 0; }
+.profile-email { color: var(--portal-muted); }
+
+@media (min-width: 64rem) {
+    .portal-menu { width: 16rem; flex: none; z-index: 10; }
+    .portal-menu[data-collapsed='true'] { width: 4.5rem; }
+    .mobile-menu-header { display: none; }
+
+    .menu-panel {
+        position: static;
+        display: flex;
+        height: 100dvh;
+        max-height: none;
+        border: 0;
+        border-right: 1px solid var(--portal-border);
+        box-shadow: none;
+    }
+
+    .desktop-menu-header {
+        display: flex;
+        justify-content: space-between;
+        min-height: 4.4rem;
+        border-bottom: 1px solid var(--portal-border);
+    }
+
+    .desktop-brand { display: flex; align-items: center; justify-content: center; border-radius: .35rem; }
+    .menu-wordmark { --logo-width: 8.25rem; }
+    .collapse-toggle { width: 2.25rem; min-height: 2.25rem; }
+
+    .portal-menu[data-collapsed='true'] .desktop-menu-header {
+        flex-direction: column;
+        gap: .45rem;
+        padding: .65rem .4rem;
+    }
+
+    .portal-menu[data-collapsed='true'] :is(.menu-wordmark, .menu-search, .menu-link-label, .profile-text) {
+        display: none;
+    }
+
+    .portal-menu[data-collapsed='true'] .menu-badge { display: inline-block; }
+    .portal-menu[data-collapsed='true'] .menu-scroll { padding: .45rem; }
+    .portal-menu[data-collapsed='true'] .menu-link { justify-content: center; padding-inline: 0; }
+    .portal-menu[data-collapsed='true'] .collapsed-search { display: flex; width: 100%; margin-bottom: .2rem; }
+    .portal-menu[data-collapsed='true'] .menu-profile { flex-direction: column; gap: .25rem; padding: .5rem .25rem; }
+}
+</style>

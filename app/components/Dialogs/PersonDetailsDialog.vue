@@ -1,8 +1,9 @@
 
 <template>
-    <UDrawer v-model:open="open" direction="right" :handle="false">
+    <UDrawer v-model:open="open" direction="right" :handle="false"
+        :title="fullName || 'Family member details'" description="Profile, relationships and memories">
         <template #content>
-            <div class="h-full overflow-y-auto flex flex-col p-0 bg-[#FFFCF6] dark:bg-gray-900 border-l border-l-[#E2D7BD] w-[30vw] min-w-[22rem]">
+            <div class="h-full w-[min(100vw,28rem)] overflow-y-auto flex flex-col p-0 bg-[#FFFCF6] dark:bg-gray-900 border-l border-l-[#E2D7BD]">
                 <div class="flex justify-between items-center p-5">
                     <UBadge :ui="{ base: 'bg-[#F5DCC9] rounded-full text-[#8A2E0F] px-2.5 py-1' }">
                         <span class="mr-2 text-xl">·</span>
@@ -13,7 +14,7 @@
                         <UButton icon="i-lucide-share-2" size="xs" color="neutral" variant="outline" :ui="{ base: 'p-2' }" />
 
                         <UButton
-                            v-if="person && canMakeChanges && !editing"
+                            v-if="person && canMakeChanges && !editing && !showEditActions"
                             icon="i-lucide-pencil"
                             aria-label="Edit person details"
                             size="xs"
@@ -67,6 +68,22 @@
                             <h3 class="text-2xl text-[#D38362] font-bold">{{ fullName }}</h3>
                             <span class="text-[#6B5D43] font-thin text-sm">{{ lifeLine }}</span>
                         </div>
+                    </div>
+
+                    <div v-if="showEditActions && canMakeChanges" role="group" aria-label="Person actions"
+                        class="mt-4 flex flex-wrap gap-2 border-y border-[#E2D7BD] py-3">
+                        <UButton type="button" size="sm" color="neutral" variant="outline" @click="startEdit">
+                            {{ canEdit ? 'Edit details' : 'Propose edits' }}
+                        </UButton>
+                        <UButton type="button" size="sm" color="neutral" variant="outline" @click="openRelationshipForm">
+                            {{ canEdit ? 'Link relative' : 'Propose relationship' }}
+                        </UButton>
+                        <UButton v-if="canEdit" type="button" size="sm" color="neutral" variant="outline" @click="emit('addRelative')">
+                            Add relative
+                        </UButton>
+                        <UButton v-if="canAddMemory" type="button" size="sm" color="neutral" variant="outline" @click="openMemoryForm">
+                            Add memory
+                        </UButton>
                     </div>
 
                     <div v-if="resolvedKinship" class="bg-[#F5EEDF]/70 border border-[#E2D7BD] mt-4 px-4 py-2.5 rounded space-y-0.5">
@@ -153,7 +170,7 @@
                             </div>
 
                             <UButton
-                                v-if="canMakeChanges && !showRelationshipForm"
+                                v-if="canMakeChanges && !showRelationshipForm && !showEditActions"
                                 size="xs"
                                 variant="outline"
                                 color="neutral"
@@ -215,6 +232,8 @@
 
                         <form
                             v-if="showRelationshipForm"
+                            ref="relationshipEditor"
+                            tabindex="-1"
                             class="border-t border-[#E2D7BD] pt-3 space-y-3"
                             @submit.prevent="saveRelationship"
                         >
@@ -228,6 +247,7 @@
                                     value-key="value"
                                     label-key="label"
                                     placeholder="Select relationship (optional)"
+                                    aria-label="Relationship type"
                                     class="w-full"
                                 />
                             </div>
@@ -254,6 +274,7 @@
                                     value-key="value"
                                     label-key="label"
                                     placeholder="Choose a person"
+                                    aria-label="Select family member"
                                     class="w-full"
                                 />
                             </div>
@@ -348,6 +369,7 @@
                         <p class="text-sm font-bold text-[#1F1A14]">Memories</p>
                         <div class="flex items-center gap-x-1.5">
                             <UButton
+                                v-if="canAddMemory && !showEditActions"
                                 type="button"
                                 variant="ghost"
                                 class="text-xs text-[#8A2E0F] hover:bg-[#F5EEDF] rounded-full px-2.5 py-1 cursor-pointer"
@@ -369,12 +391,14 @@
 
                     <form
                         v-if="showAddMemory"
+                        ref="memoryEditor"
+                        tabindex="-1"
                         class="mb-4 p-3.5 rounded border border-[#E2D7BD] bg-[#F5EEDF]/60 space-y-2.5"
                         @submit.prevent="submitMemory"
                     >
                         <div>
                             <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Title *</label>
-                            <UInput v-model="memoryForm.title" placeholder="e.g. Naming ceremony in Soweto" required class="w-full" />
+                            <UInput v-model="memoryForm.title" aria-label="Memory title" placeholder="e.g. Naming ceremony in Soweto" required class="w-full" />
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
@@ -438,11 +462,11 @@
                     <div class="grid grid-cols-2 gap-4">
                         <div>
                             <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">First name *</label>
-                            <UInput v-model="form.firstName" required class="w-full" />
+                            <UInput v-model="form.firstName" aria-label="First name" required class="w-full" />
                         </div>
                         <div>
                             <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Last name *</label>
-                            <UInput v-model="form.lastName" required class="w-full" />
+                            <UInput v-model="form.lastName" aria-label="Last name" required class="w-full" />
                         </div>
                     </div>
 
@@ -554,7 +578,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue'
 import { Bird, MapPin, MoveRightIcon } from 'lucide-vue-next'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
 import { useToast } from '#imports'
@@ -684,6 +708,7 @@ interface PersonLocationItem {
 }
 
 const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{ addRelative: [] }>()
 
 const props = withDefaults(
     defineProps<{
@@ -691,10 +716,14 @@ const props = withDefaults(
         treeId: string | null
         canEdit?: boolean
         canSubmitChanges?: boolean
+        showEditActions?: boolean
+        canAddMemory?: boolean
     }>(),
     {
         canEdit: false,
         canSubmitChanges: false,
+        showEditActions: false,
+        canAddMemory: true,
     }
 )
 
@@ -718,6 +747,7 @@ const showNewTotemInput = ref(false)
 const isCreatingTotem = ref(false)
 
 const showAddMemory = ref(false)
+const memoryEditor = ref<HTMLFormElement | null>(null)
 const isAddingMemory = ref(false)
 const memoryError = ref('')
 const localMemories = ref<PersonMemoryItem[]>([])
@@ -778,6 +808,7 @@ const treePeople = ref<TreePersonOption[]>([])
 const loadingRelationships = ref(false)
 const savingRelationship = ref(false)
 const showRelationshipForm = ref(false)
+const relationshipEditor = ref<HTMLFormElement | null>(null)
 const relationshipError = ref('')
 
 type RelationshipType = 'Parent' | 'Child' | 'Spouse' | 'Sibling' | ''
@@ -880,6 +911,7 @@ function openRelationshipForm(): void {
 
     relationshipError.value = ''
     showRelationshipForm.value = true
+    nextTick(() => relationshipEditor.value?.focus())
 }
 
 function closeRelationshipForm(): void {
@@ -948,7 +980,7 @@ async function saveRelationship(): Promise<void> {
     const relationship = {
         person1Id,
         person2Id,
-        relationshipType,
+        relationshipType: relationshipType === 'Child' ? 'Parent' : relationshipType,
         lineageSide: relationshipForm.value.lineageSide,
         languageCode: selectedLanguageCode.value,
         customTerm: relationshipForm.value.customTerm.trim() || null,
@@ -1107,23 +1139,30 @@ async function createCustomTotem(): Promise<void> {
 
 // Memories
 
+function openMemoryForm() {
+    if (!props.canAddMemory) return
+    showAddMemory.value = true
+    nextTick(() => memoryEditor.value?.focus())
+}
+
 async function submitMemory(): Promise<void> {
-    if (!person.value || !memoryForm.value.title.trim()) return
+    if (!props.canAddMemory || !person.value || !memoryForm.value.title.trim() || isAddingMemory.value) return
 
     isAddingMemory.value = true
     memoryError.value = ''
 
     try {
+        const body = new FormData()
+        body.set('title', memoryForm.value.title.trim())
+        body.set('personId', person.value.id)
+        if (memoryForm.value.story.trim()) body.set('story', memoryForm.value.story.trim())
+        if (memoryForm.value.location.trim()) body.set('location', memoryForm.value.location.trim())
+        if (memoryForm.value.year) body.set('year', String(memoryForm.value.year))
+
         const created = await $fetch<PersonMemoryItem>('/api/memories', {
             method: 'POST',
             credentials: 'include',
-            body: {
-                title: memoryForm.value.title.trim(),
-                story: memoryForm.value.story.trim() || null,
-                location: memoryForm.value.location.trim() || null,
-                year: memoryForm.value.year ? Number(memoryForm.value.year) : null,
-                personId: person.value.id,
-            },
+            body,
         })
 
         localMemories.value.unshift(created)

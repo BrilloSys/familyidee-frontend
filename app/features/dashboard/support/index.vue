@@ -385,13 +385,8 @@ import {
   Send
 } from 'lucide-vue-next'
 import BreadCrumb from '~/components/Dashboard/BreadCrumb.vue'
-import { useToast, useRuntimeConfig, definePageMeta } from '#imports'
+import { useToast, useRuntimeConfig } from '#imports'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
-
-// Replace 'default' with your sidebar layout filename if it's in a subfolder (e.g., pages/dashboard/support.vue)
-definePageMeta({
-  layout: 'default'
-})
 
 const toast = useToast()
 const config = useRuntimeConfig()

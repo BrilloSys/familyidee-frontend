@@ -1,11 +1,11 @@
 <template>
+  <div class="explorer-frame">
   <div class="family-explorer" :data-theme="theme" :data-view="view" :data-mode="mode">
     <button type="button" class="skip" @click="content?.focus()">Skip to the explorer</button>
     <header class="mast">
       <div class="mast-inner">
-        <NuxtLink class="brand" to="/dashboard" aria-label="Family iD dashboard">
-          <span class="brand-sign"><TreeMark /></span>
-          <span>Family <b>iD</b></span>
+        <NuxtLink v-if="!embeddedInPortal" class="brand" to="/dashboard" aria-label="Family iDee dashboard">
+          <AppLogo decorative />
         </NuxtLink>
         <nav class="main-nav" aria-label="Explorer views">
           <button v-for="tab in explorerViews" :key="tab.id" type="button"
@@ -117,6 +117,19 @@
                 </div>
               </div>
             </div>
+            <div v-if="canSwitchEditMode" class="tree-edit-bar">
+              <div class="segmented" role="group" aria-label="Tree interaction mode">
+                <button type="button" :aria-pressed="!editingTree" @click="interactionMode = 'view'">
+                  <Icon name="eye" :size="14" /> View mode
+                </button>
+                <button type="button" :aria-pressed="editingTree" @click="interactionMode = 'edit'">
+                  <Icon name="edit" :size="14" /> Edit mode
+                </button>
+              </div>
+              <p v-if="editingTree" role="status">
+                {{ canEditRecords ? 'Select a name to open editing options.' : 'Select a name to propose changes.' }}
+              </p>
+            </div>
             <div v-show="legendOpen" class="bond-legend">
               <span><i class="key-parent"></i>Parent and child</span>
               <span><i class="key-partner"></i>Partners</span>
@@ -155,7 +168,8 @@
                       :class="{ selected: selectedId === node.person.id, self: viewer?.id === node.person.id, 'in-ancestry': ancestors.has(node.person.id) }"
                       :style="{ left: node.x + 'px', top: node.y + 'px' }" :disabled="!matchingIds.has(node.person.id)"
                       :aria-label="fullName(node.person) + ', ' + lifeDates(node.person) + (node.person.id === viewer?.id ? ', you' : '')"
-                      :aria-pressed="selectedId === node.person.id" :title="fullName(node.person) + ' · ' + lifeDates(node.person)"
+                      :aria-pressed="selectedId === node.person.id" :aria-haspopup="editingTree ? 'dialog' : undefined"
+                      :title="fullName(node.person) + ' · ' + lifeDates(node.person)"
                       @click="chooseNode($event, node.person)">
                       <span class="avatar-disc" :class="tone(node.person)">
                         <AvatarFace :person="node.person" />
@@ -183,12 +197,14 @@
                   </dl>
                   <div v-for="group in immediateFamily" :key="group.label" class="record-family">
                     <span class="eyebrow">{{ group.label }}</span>
-                    <button v-for="relative in group.members" :key="relative.id" type="button" @click="centrePerson(relative)">
+                    <button v-for="relative in group.members" :key="relative.id" type="button" @click="chooseRelative(relative)">
                       {{ fullName(relative) }} <Icon name="next" :size="12" />
                     </button>
                     <span v-if="!group.members.length" class="unrecorded">None recorded</span>
                   </div>
-                  <button type="button" class="record-primary" @click="openRecord(selected)"><Icon name="user" :size="15" />View full record</button>
+                  <button type="button" class="record-primary" @click="openTreeRecord(selected)">
+                    <Icon :name="editingTree ? 'edit' : 'user'" :size="15" />{{ editingTree ? 'Editing options' : 'View full record' }}
+                  </button>
                 </template>
                 <p v-else class="inspector-empty">Select a person to see their family record.</p>
               </aside>
@@ -221,7 +237,7 @@
               <div class="crumbs">
                 <template v-for="(person, index) in selectedLineage" :key="person.id">
                   <Icon v-if="index" name="next" :size="12" />
-                  <button type="button" :class="{ last: person.id === selectedId }" @click="centrePerson(person)">{{ person.firstName }}</button>
+                  <button type="button" :class="{ last: person.id === selectedId }" @click="chooseRelative(person)">{{ person.firstName }}</button>
                 </template>
               </div>
             </div>
@@ -348,7 +364,9 @@
           <div class="selected-name"><span class="eyebrow">Selected person</span><strong>{{ fullName(selected) }}</strong></div>
           <span class="ribbon-fact"><Icon name="layers" :size="15" />Generation {{ roman(selected.generation) }}</span>
           <span v-if="selectedPlace" class="ribbon-fact"><Icon name="pin" :size="15" />{{ selectedPlace.name }}</span>
-          <button type="button" class="text-button" @click="openRecord(selected)"><Icon name="user" :size="15" />View record</button>
+          <button type="button" class="text-button" @click="openTreeRecord(selected)">
+            <Icon :name="editingTree ? 'edit' : 'user'" :size="15" />{{ editingTree ? 'Editing options' : 'View record' }}
+          </button>
         </div>
 
         <div v-if="view === 'register'" class="register-grid">
@@ -405,7 +423,7 @@
     </main>
 
     <footer v-if="archive">
-      <div class="foot-inner"><span><TreeMark />{{ archive.name }} archive</span><span v-if="archive.illustrative">Illustrative family records</span></div>
+      <div class="foot-inner"><span><AppLogo decorative variant="badge" class="archive-badge" />{{ archive.name }} archive</span><span v-if="archive.illustrative">Illustrative family records</span></div>
     </footer>
 
     <dialog ref="dialog" :aria-label="recordPerson ? fullName(recordPerson) : 'Location records'" @close="closeDialog" @click.self="dismissBackdrop">
@@ -429,7 +447,6 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="solid" @click="openInLinked(recordPerson)"><Icon name="split" />Trace in linked explorer</button>
-          <button v-if="canEditRecords" type="button" class="solid" @click="editRecord(recordPerson)">Edit profile</button>
         </div>
       </template>
       <template v-else-if="selectedPlace">
@@ -448,10 +465,14 @@
       </template>
     </dialog>
     <PersonDetailsDialog v-model:open="editorOpen" :person-id="editorPersonId"
-      :tree-id="archive?.treeId ?? null" :can-edit="canEditRecords" />
+      :tree-id="archive?.treeId ?? null" :can-edit="editingTree && canEditRecords"
+      :can-submit-changes="editingTree && canSubmitChanges" :can-add-memory="canAddMemory"
+      show-edit-actions @add-relative="openAddRelative" />
+    <AddPersonDialog v-model:open="relativeOpen" :relative-to="relativeTarget" />
     <div class="sr" aria-live="polite">
       <template v-if="selected">Selected {{ fullName(selected) }}<template v-if="selectedPlace">, {{ selectedPlace.name }}</template>.</template>
     </div>
+  </div>
   </div>
 </template>
 
@@ -459,21 +480,23 @@
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRef, watch, type PropType } from 'vue'
 import { useState } from '#imports'
 import {
-  BookOpen, ChevronDown, ChevronRight, Clock, Flag, Focus, Globe, Hand, Layers3, Link2, LocateFixed,
-  MapPin, Minus, Network, PanelRight, Plus, RotateCcw, Route, Search, UserRound, Users, X,
+  BookOpen, ChevronDown, ChevronRight, Clock, Eye, Flag, Focus, Globe, Hand, Layers3, Link2, LocateFixed,
+  MapPin, Minus, Network, PanelRight, Pencil, Plus, RotateCcw, Route, Search, UserRound, Users, X,
 } from 'lucide-vue-next'
 import { geoInterpolate } from 'd3'
 import { treeApiFactory } from './api'
 import { partnerKey } from './api/explorer'
+import AddPersonDialog from '~/components/Dialogs/AddPersonDialog.vue'
 import PersonDetailsDialog from '~/components/Dialogs/PersonDetailsDialog.vue'
 import type { ExplorerPerson, ExplorerPlace, ExplorerTheme, ExplorerView, ResidenceKind, TreeMode } from './api/types'
 import { explorerViews, treeModes } from './dashboard-tree.meta'
 import { useTreeSearch } from '~/composables/useTreeSearch'
 import { filterByWildcard } from '~/utils/wildcardSearch'
 
-const props = withDefaults(defineProps<{ initialMode?: TreeMode; illustrative?: boolean }>(), {
+const props = withDefaults(defineProps<{ initialMode?: TreeMode; illustrative?: boolean; embeddedInPortal?: boolean }>(), {
   initialMode: 'linked',
   illustrative: false,
+  embeddedInPortal: false,
 })
 
 const icons = {
@@ -481,11 +504,10 @@ const icons = {
   globe: Globe, hand: Hand, layers: Layers3, link: Link2, target: LocateFixed, pin: MapPin,
   minus: Minus, tree: Network, split: PanelRight, plus: Plus, reset: RotateCcw, route: Route,
   search: Search, user: UserRound, users: Users, close: X,
+  eye: Eye, edit: Pencil,
 }
 const Icon = ({ name, size = 16 }: { name: keyof typeof icons; size?: number }) =>
   h(icons[name], { size, strokeWidth: 1.7, class: 'ico', 'aria-hidden': 'true' })
-
-const TreeMark = () => h('svg', { viewBox: '0 0 40 40', fill: 'none', 'aria-hidden': 'true', innerHTML: '<g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 29.5c5-1 9-1 13-4 4 3 8 3 13 4M20 30V7m0 11-7-6m7 11-10-5m10-4 6-6m-6 12 11-7m-11 14-6 5m6-5 6 5"/><path d="M9 7c4 0 6.5 2 6.4 6.3C11.2 13.4 9.3 11 9 7ZM5.5 15c4.3-.6 7 1.2 7.5 5-4 1-6.8-.9-7.5-5ZM20 3.5c3.4 3.6 3.2 6.3 0 9.6-3.1-3.5-3.3-6.1 0-9.6ZM30 6.8c-.3 4.2-2.3 6.6-6.1 6.8-.1-3.8 1.8-6.1 6.1-6.8ZM34.5 14c-.8 4.2-3.3 6.2-7.4 6.1.1-3.6 2.8-5.7 7.4-6.1Z"/></g>' })
 
 const theme = useState<ExplorerTheme>('family-explorer-theme', () => 'familyid')
 const view = ref<ExplorerView>('linked')
@@ -506,6 +528,9 @@ const selectedPlaceId = ref<string | null>(null)
 const recordId = ref<string | null>(null)
 const editorPersonId = ref<string | null>(null)
 const editorOpen = ref(false)
+const interactionMode = ref<'view' | 'edit'>('view')
+const relativeOpen = ref(false)
+const relativeTarget = ref<{ id: string; name: string; hasParents: boolean }>()
 const content = ref<HTMLElement | null>(null)
 const dialog = ref<HTMLDialogElement | null>(null)
 
@@ -526,14 +551,25 @@ const selectedPlace = computed(() => placesById.value.get(selectedPlaceId.value 
 const viewer = computed(() => peopleById.value.get(archive.value?.viewerId ?? ''))
 const recordPerson = computed(() => peopleById.value.get(recordId.value ?? ''))
 const liveRecordId = computed(() => archive.value?.illustrative ? null : recordId.value)
-const canEditRecords = computed(() => !archive.value?.illustrative &&
-  !!archive.value?.treeId && !!archive.value.permissions?.canEditOfficialRecords)
+const permissions = computed(() => archive.value?.treeId && !archive.value.illustrative ? archive.value.permissions : undefined)
+const canEditRecords = computed(() => !!permissions.value?.canEditOfficialRecords)
+const canSubmitChanges = computed(() => !!permissions.value?.canSubmitChanges)
+const canAddMemory = computed(() => editingTree.value && archive.value?.role === 'owner')
+const canSwitchEditMode = computed(() => canEditRecords.value || canSubmitChanges.value)
 const { data: recordDetails, isPending: recordPending, isError: recordError } = treeApiFactory.queries.usePerson(liveRecordId)
 const generations = computed(() => [...new Set(people.value.map(person => person.generation))].sort((a, b) => a - b))
 const branches = computed(() => [...new Set(people.value.map(person => person.branch))])
 const countries = computed(() => [...new Set(places.value.map(place => place.country).filter(Boolean))].sort())
 const showTree = computed(() => view.value === 'linked' && mode.value !== 'earth')
 const showGlobe = computed(() => view.value === 'atlas' || mode.value !== 'tree')
+const editingTree = computed(() => canSwitchEditMode.value && showTree.value && interactionMode.value === 'edit')
+
+watch(() => archive.value?.treeId, () => { interactionMode.value = 'view' })
+watch(editingTree, enabled => {
+  if (enabled) return
+  editorOpen.value = false
+  relativeOpen.value = false
+})
 
 const fullName = (person: ExplorerPerson) => [person.firstName, person.lastName].filter(Boolean).join(' ')
 const initials = (person: ExplorerPerson) => (person.firstName.charAt(0) + person.lastName.charAt(0)).toUpperCase()
@@ -790,10 +826,31 @@ async function openRecord(person: ExplorerPerson, atPlace: string | null = null)
 }
 
 function editRecord(person: ExplorerPerson) {
-  if (!canEditRecords.value) return
+  if (!editingTree.value) return
   dialog.value?.close()
   editorPersonId.value = person.id
   editorOpen.value = true
+}
+
+function openTreeRecord(person: ExplorerPerson) {
+  if (!editingTree.value) return openRecord(person)
+  selectPerson(person)
+  editRecord(person)
+}
+
+function chooseRelative(person: ExplorerPerson) {
+  centrePerson(person)
+  if (editingTree.value) editRecord(person)
+}
+
+async function openAddRelative() {
+  const target = peopleById.value.get(editorPersonId.value ?? '')
+  if (!target || !editingTree.value || !canEditRecords.value) return
+
+  relativeTarget.value = { id: target.id, name: fullName(target), hasParents: target.parentIds.length > 0 }
+  editorOpen.value = false
+  await nextTick()
+  relativeOpen.value = true
 }
 
 async function openPlaceRecords() {
@@ -1170,7 +1227,7 @@ function treeKeys(event: KeyboardEvent) {
   if (!current) return
   if (key === 'Enter') {
     event.preventDefault()
-    void openRecord(current)
+    void openTreeRecord(current)
     return
   }
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) return
@@ -1275,7 +1332,10 @@ function endTreeGesture(event: PointerEvent) {
 }
 
 function chooseNode(event: MouseEvent, person: ExplorerPerson) {
-  if (event.detail === 0 || !suppressNodeClick) selectPerson(person)
+  if (event.detail === 0 || !suppressNodeClick) {
+    selectPerson(person)
+    if (editingTree.value) editRecord(person)
+  }
   suppressNodeClick = false
 }
 
@@ -1552,6 +1612,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.explorer-frame { container: family-explorer / inline-size; min-width: 0; }
+
 .family-explorer {
   color-scheme:light;
   --paper:#f6f5ee;
@@ -3252,7 +3314,7 @@ dialog .solid {
   color:#fff;
 }
 
-@media(min-width:1550px) {
+@container family-explorer (min-width:1550px) {
   .tree-surface {
     min-height:390px;
   }
@@ -3285,7 +3347,7 @@ dialog .solid {
   }
 }
 
-@media(max-width:1150px) {
+@container family-explorer (max-width:1150px) {
   .family-explorer {
     --gutter:24px;
   }
@@ -3378,7 +3440,7 @@ dialog .solid {
   }
 }
 
-@media(max-width:900px) {
+@container family-explorer (max-width:900px) {
   .family-explorer {
     --gutter:18px;
   }
@@ -3481,7 +3543,7 @@ dialog .solid {
   }
 }
 
-@media(max-width:640px) {
+@container family-explorer (max-width:640px) {
   .family-explorer {
     --gutter:12px;
   }
@@ -3659,7 +3721,7 @@ dialog .solid {
   min-height:calc(var(--base-tree-height,340px) * var(--tree-zoom,1));
 }
 
-@media(min-width:1550px) {
+@container family-explorer (min-width:1550px) {
   .tree-surface {
     --base-tree-height:390px;
   }
@@ -3704,10 +3766,8 @@ dialog .solid {
 .family-explorer .mast { background: var(--card); border-bottom: 1px solid var(--border); color: var(--brand); }
 .mast-inner { height: 64px; }
 .brand { color: var(--brand); }
-.brand .brand-sign { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--brand); color: var(--soft); }
-.brand-sign svg { width: 30px; height: 30px; }
-.brand > span:last-child { font: 750 23px/1 var(--display); letter-spacing: -1.25px; }
-.brand b { color: var(--deep); }
+.brand { --logo-width: 8rem; }
+.archive-badge { --logo-width: .6rem; }
 .family-explorer .main-nav button { color: var(--secondary); border: 0; border-radius: 9px; }
 .family-explorer .main-nav button:hover { background: var(--hover); }
 .family-explorer .main-nav button[aria-current] { color: var(--brand); background: var(--soft); }
@@ -3743,6 +3803,9 @@ dialog .solid {
 .tree-title,.canvas-actions { gap: 10px; }
 .tree-symbol { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 10px; background: var(--soft); color: var(--deep); }
 .tree-head h2 { font: 680 21px/1.15 var(--display); margin: 0; letter-spacing: -.7px; color: var(--brand); }
+.tree-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 20px 12px; }
+.tree-edit-bar .segmented button { min-height: 32px; padding: 5px 9px; font-size: 12px; }
+.tree-edit-bar p { color: var(--secondary); font-size: 12px; margin: 0; }
 .legend-switch,.tree-head .zoom-tools { height: 31px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: var(--secondary); }
 .legend-switch { gap: 6px; padding: 0 9px; font: 550 12px var(--body); }
 .legend-switch[aria-expanded=false] > .ico:last-child { transform: rotate(-90deg); }
@@ -3814,7 +3877,7 @@ dialog .solid {
 .family-explorer[data-view=linked] .place-card,.family-explorer[data-view=linked] .place-count,.family-explorer[data-view=linked] .place-icon { color: var(--brand); }
 .family-explorer[data-view=linked] .place-icon { background: var(--soft); border-color: var(--border); }
 .family-explorer[data-view=linked] .globe-tools .icon-btn { background: #173733; color: #FAFAFA; border-color: #5D7871; }
-@media (max-width:820px) {
+@container family-explorer (max-width:820px) {
   .mast-inner { height: auto; }
   .track-rail { flex-basis: 76px; }
   .track-label { padding-inline: 6px; }
@@ -3823,7 +3886,7 @@ dialog .solid {
   .bond-legend { gap: 6px 12px; }
   .tree-body,.solo .tree-body { height: 480px; }
 }
-@media (max-width:540px) {
+@container family-explorer (max-width:540px) {
   .mast-inner { flex-wrap: wrap; gap: 6px; }
   .mast-inner .main-nav { order: 3; width: 100%; }
   .brand > span:last-child { font-size: 20px; }
@@ -3852,10 +3915,10 @@ dialog .solid {
 .record-primary { margin-top: auto; padding: 8px 12px; align-self: stretch; display: flex; justify-content: center; align-items: center; gap: 7px; color: var(--card); background: var(--brand); border-radius: var(--round); font: 600 12px var(--body); }
 .record-family + .record-primary { margin-top: 16px; }
 .tree-body:before { opacity: .075; }
-@media(max-width:1024px) {
+@container family-explorer (max-width:1024px) {
   .tree-workspace.expanded { grid-template-columns: minmax(0,1fr) 195px; }
 }
-@media(max-width:820px) {
+@container family-explorer (max-width:820px) {
   .tree-workspace.expanded { display: block; }
   .tree-inspector { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; padding: 10px 14px; border-left: 0; border-top: 0; }
   .tree-inspector > .eyebrow,.tree-inspector .record-family,.tree-inspector dl,.tree-inspector .inspector-gen { display: none; }
@@ -3890,7 +3953,7 @@ dialog .solid {
 .earth-detail .person-row .mini-avatar { background: var(--tint); color: var(--bc); border-color: var(--strong-border); }
 .earth-detail .place-people { margin-bottom: 18px; }
 .earth-detail .atlas-detail-btn { background: var(--brand); color: var(--card); border-color: var(--brand); border-radius: var(--round); padding: 9px 10px; }
-@media (max-width:820px) {
+@container family-explorer (max-width:820px) {
   .linked-grid.earth-layout { grid-template-columns: 1fr; }
   .earth-detail { padding: 16px; }
   .earth-detail h2 { margin-top: 10px; }
@@ -3926,7 +3989,7 @@ dialog .solid {
 .tree-inspector { max-height: clamp(510px, 58vh, 720px); overflow-y: auto; }
 .tree-inspector .record-primary { flex-shrink: 0; }
 .family-explorer .brand { text-decoration: none; }
-@media (max-width:820px) {
+@container family-explorer (max-width:820px) {
   .tree-inspector { max-height: none; }
 }
 </style>

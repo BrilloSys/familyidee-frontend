@@ -1,190 +1,45 @@
-
 <template>
-  <UModal v-model:open="open" class="bg-[#FFFCF6] rounded">
-    <template #content>
-      <form class="min-h-[30vh] 2xl:min-h-[20vh]" @submit.prevent="handleSubmit">
-        <!-- Header -->
-        <div class="flex justify-between items-start mb-2 px-5 pt-3 pb-2">
-          <div>
-            <h1 class="font-bold text-lg font-display text-[#181D27]">
-              Add Person
-            </h1>
-            <p class="text-xs text-[#6B5D43]">New person</p>
-          </div>
-
-          <UButton
-            color="neutral"
-            variant="ghost"
-            icon="i-lucide-x"
-            class="text-[#A4A7AE] hover:bg-transparent cursor-pointer -mt-1 -mr-1"
-            type="button"
-            @click="open = false"
-          />
+  <UModal
+    v-model:open="open"
+    :title="relativeTo ? 'Add relative' : 'Add person'"
+    :description="relativeTo ? 'Add a family member related to ' + relativeTo.name + '.' : 'Add a member to the family tree.'"
+    :close="!isPending"
+    :dismissible="!isPending"
+  >
+    <template #body>
+      <form class="space-y-4" @submit.prevent="handleSubmit">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField label="First name" required>
+            <UInput v-model="form.firstName" required maxlength="100" autocomplete="given-name" class="w-full" />
+          </UFormField>
+          <UFormField label="Surname" required>
+            <UInput v-model="form.lastName" required maxlength="100" autocomplete="family-name" class="w-full" />
+          </UFormField>
+          <UFormField label="Birth year">
+            <UInput v-model="form.birthYear" type="number" min="1" max="9999" class="w-full" />
+          </UFormField>
+          <UFormField label="Gender">
+            <USelect v-model="form.gender" :items="genders" placeholder="Choose a value" class="w-full" />
+          </UFormField>
         </div>
-
-        <USeparator
-          :ui="{
-            border: 'border-[#E2D7BD]',
-          }"
-        />
-
-        <div class="my-5 grid grid-cols-2 gap-5 px-5">
-          <div>
-            <p class="text-xs font-semibold text-[#1F1A14] mb-1">First name</p>
-            <UInput
-              v-model="form.firstName"
-              placeholder="e.g Buhle"
-              required
-              class="w-full"
-              :ui="{
-                base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
-                ring: 'ring-0',
-                focus: 'ring-1 ring-[#B8431A]',
-              }"
-            />
-          </div>
-
-          <div>
-            <p class="text-xs font-semibold text-[#1F1A14] mb-1">Surname</p>
-            <UInput
-              v-model="form.lastName"
-              placeholder="e.g Dlamini"
-              required
-              class="w-full"
-              :ui="{
-                base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
-                ring: 'ring-0',
-                focus: 'ring-1 ring-[#B8431A]',
-              }"
-            />
-          </div>
-
-          <div>
-            <p class="text-xs font-semibold text-[#1F1A14] mb-1">Birth year</p>
-            <UInput
-              v-model="form.birthYear"
-              placeholder="1941"
-              type="number"
-              class="w-full"
-              :ui="{
-                base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
-                ring: 'ring-0',
-                focus: 'ring-1 ring-[#B8431A]',
-              }"
-            />
-          </div>
-
-          <div>
-            <p class="text-xs font-semibold text-[#1F1A14] mb-1">Place</p>
-            <UInput
-              v-model="form.place"
-              placeholder="e.g Eshowe, KZN"
-              class="w-full"
-              :ui="{
-                base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
-                ring: 'ring-0',
-                focus: 'ring-1 ring-[#B8431A]',
-              }"
-            />
-          </div>
-        </div>
-
-        <!-- Email -->
-        <div class="px-5 mb-5">
-          <p class="text-xs font-semibold text-[#1F1A14] mb-1">
-            Email address (optional)
-          </p>
-          <UInput
-            v-model="form.email"
-            type="email"
-            placeholder="e.g. buhle@example.com"
-            class="w-full"
-            :ui="{
-              base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
-              ring: 'ring-0',
-              focus: 'ring-1 ring-[#B8431A]',
-            }"
-          />
-          <p class="text-[11px] text-[#6B5D43] mt-1">
-            If this person has an account, their verified email can help link
-            them to this family tree.
-          </p>
-        </div>
-        
-        <div class="px-5 mb-5">
-  <p class="text-xs font-semibold text-[#1F1A14] mb-1">
-    Relationship
-  </p>
-
-  <UInput
-    v-model="form.relationType"
-    placeholder="e.g. Mother, Umama, Baba, Aunt, Malume..."
-    class="w-full"
-    :ui="inputUi"
-  />
-
-  <p class="text-[11px] text-[#6B5D43] mt-1">
-    Enter the relationship in English or your preferred Indigenous language.
-  </p>
-</div>
-        <div class="px-5 mb-5">
-          <p class="text-xs font-semibold text-[#1F1A14] mb-1">Relationship</p>
-          <UInput
-            v-model="form.relationType"
-            placeholder="Parent"
-            class="w-full"
-            :ui="{
-              base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
-              ring: 'ring-0',
-              focus: 'ring-1 ring-[#B8431A]',
-            }"
-          />
-        </div>
-
-        <div class="mb-5 px-5">
-          <p class="text-xs font-semibold text-[#1F1A14] mb-1">
-            Totem (optional)
-          </p>
-          <UInput
-            v-model="form.totem"
-            placeholder="e.g. Ndlovu"
-            class="w-full"
-            :ui="{
-              base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
-              ring: 'ring-0',
-              focus: 'ring-1 ring-[#B8431A]',
-            }"
-          />
-        </div>
-
-        <p v-if="errorMessage" class="text-xs text-red-600 px-5 mb-3">
-          {{ errorMessage }}
-        </p>
-
-        <div class="flex justify-between items-center gap-x-5 w-full p-5 bg-[#F5EEDF]">
-          <div class="text-xs">
-            <p class="text-[#6B5D43] text-xs">
-              You can edit any detail later.
-            </p>
-          </div>
-
-          <div class="flex justify-end items-center gap-x-3">
-            <UButton
-              type="button"
-              class="bg-transparent text-sm px-3 rounded-full hover:bg-white text-[#414651] cursor-pointer"
-              @click="open = false"
-            >
-              Cancel
-            </UButton>
-
-            <UButton
-              type="submit"
-              :loading="isPending"
-              class="bg-[#D92D20] text-sm hover:bg-[#D92D20]/90 rounded-full px-3 text-white cursor-pointer"
-            >
-              Add to tree
-            </UButton>
-          </div>
+        <UFormField label="Relationship" :required="!!relativeTo"
+          :help="relativeTo ? undefined : 'Enter the relationship in English or your preferred Indigenous language.'">
+          <USelect v-if="relativeTo" v-model="form.relationType" :items="relationships"
+            placeholder="Choose a relationship" class="w-full" />
+          <UInput v-else v-model="form.relationType" placeholder="Parent" class="w-full" />
+        </UFormField>
+        <UFormField label="Email address (optional)"
+          help="A verified email can help link this person’s account to this tree.">
+          <UInput v-model="form.email" type="email" autocomplete="email" class="w-full" />
+        </UFormField>
+        <UFormField label="Totem (optional)">
+          <UInput v-model="form.totem" placeholder="e.g. Ndlovu" class="w-full" />
+        </UFormField>
+        <p v-if="errorMessage" role="alert" class="text-sm text-red-700">{{ errorMessage }}</p>
+        <div class="flex justify-end gap-2">
+          <UButton type="button" color="neutral" variant="ghost" :disabled="isPending" @click="open = false">Cancel</UButton>
+          <UButton type="submit" :loading="isPending" :disabled="isPending || (!!relativeTo && !form.relationType)"
+            class="bg-[#8a2e0f] text-white hover:bg-[#6b2f0e]">Add to tree</UButton>
         </div>
       </form>
     </template>
@@ -192,73 +47,71 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { USeparator } from '#components'
+import { ref, watch } from 'vue'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
 
-const open = defineModel<boolean>('open', {
-  default: false,
-})
-
+const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
   treeId?: string
+  relativeTo?: { id: string; name: string; hasParents: boolean }
 }>()
+
+const relationships = ['Parent', 'Child', 'Sibling', 'Partner']
+type Gender = 'Female' | 'Male' | 'Other'
+const genders: Gender[] = ['Female', 'Male', 'Other']
 const errorMessage = ref('')
-const inputUi = {
-  base: 'rounded text-sm text-[#1F1A14] bg-[#FBF6EE] border-[1px] border-[#C8B98F] px-5',
-  ring: 'ring-0',
-  focus: 'ring-1 ring-[#B8431A]',
-}
+const form = ref(newForm())
+const { mutateAsync: addPerson, isPending } = treeApiFactory.mutations.useAddPerson()
 
-const form = ref({
-  firstName: '',
-  lastName: '',
-  birthYear: '',
-  place: '',
-  email: '',
-  relationType: 'Parent',
-  totem: '',
-  gender: '' as 'Male' | 'Female' | 'Other' | '',
-})
-
-const { mutateAsync: addPerson, isPending } =
-  treeApiFactory.mutations.useAddPerson()
-
-const handleSubmit = async () => {
-  errorMessage.value = ''
-
-  try {
-    const birthDate = form.value.birthYear
-      ? `${form.value.birthYear}-01-01`
-      : null
-    await addPerson({
-  treeId: props.treeId,
-  firstName: form.value.firstName.trim(),
-  lastName: form.value.lastName.trim(),
-  relationType: form.value.relationType.trim(),
-  birthDate,
-  gender: form.value.gender || undefined,
-  email: form.value.email.trim().toLowerCase() || undefined,
-})
-
-    form.value = {
-      firstName: '',
-      lastName: '',
-      birthYear: '',
-      place: '',
-      email: '',
-      relationType: 'Parent',
-      totem: '',
-      gender: '',
-    }
-
-    open.value = false
-  } catch (err: any) {
-    errorMessage.value =
-      err?.data?.message ||
-      err?.message ||
-      'Failed to add family member.'
+function newForm() {
+  return {
+    firstName: '',
+    lastName: '',
+    birthYear: '',
+    email: '',
+    relationType: props.relativeTo ? '' : 'Parent',
+    totem: '',
+    gender: undefined as Gender | undefined,
   }
 }
 
+watch(open, isOpen => {
+  if (!isOpen) return
+  form.value = newForm()
+  errorMessage.value = ''
+})
+
+async function handleSubmit() {
+  if (isPending.value) return
+  errorMessage.value = ''
+
+  const { firstName, lastName, birthYear, gender, email, totem, relationType } = form.value
+  if (!firstName.trim() || !lastName.trim()) {
+    errorMessage.value = 'Enter a first name and surname.'
+    return
+  }
+  if (props.relativeTo && relationType === 'Sibling' && !props.relativeTo.hasParents) {
+    errorMessage.value = 'Record a parent first so the tree can connect the siblings.'
+    return
+  }
+
+  try {
+    await addPerson({
+      treeId: props.treeId,
+      targetPersonId: props.relativeTo?.id,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      relationType: relationType.trim() || undefined,
+      birthDate: birthYear ? String(birthYear).padStart(4, '0') + '-01-01' : null,
+      gender,
+      email: email.trim().toLowerCase() || undefined,
+      totem: totem.trim() || undefined,
+    })
+    open.value = false
+  } catch (error) {
+    const failure = error as { json?: { message?: string }; data?: { message?: string }; status?: number }
+    errorMessage.value = failure?.json?.message || failure?.data?.message ||
+      (failure?.status === 403 ? 'Your account cannot add a member to this tree.' : 'Couldn’t add this family member. Please try again.')
+  }
+}
 </script>
