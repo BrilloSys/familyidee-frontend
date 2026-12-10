@@ -1,5 +1,5 @@
 <template>
-  <UModal v-model:open="isOpen" title="Print & export tree">
+  <AppDialog v-model:open="isOpen" title="Print & export tree">
     <template #body>
       <div class="space-y-4">
         <!-- Printable templates (repurposed from template selector grid) -->
@@ -117,7 +117,7 @@
         </UButton>
 
         <UButton
-          class="bg-[#B8431A] hover:bg-[#cf4209] text-white cursor-pointer"
+          class="dialog-primary"
           icon="i-lucide-file-down"
           :loading="isExporting === 'Pdf'"
           @click="downloadExport('Pdf')"
@@ -126,7 +126,7 @@
         </UButton>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">

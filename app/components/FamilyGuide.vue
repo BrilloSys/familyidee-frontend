@@ -1,7 +1,6 @@
 <template>
-  <UModal v-model:open="open" :title="card.title" :description="card.description" :close="false"
-    :ui="{ content: 'max-w-md rounded-2xl', header: 'border-none', footer: 'border-none justify-between' }"
-    @update:open="value => { if (!value) emit('dismiss') }">
+  <AppDialog v-model:open="open" :title="card.title" :description="card.description" :close="false" size="small"
+    @update:open="$event || emit('dismiss')">
     <template #title>
       <span class="guide-heading" aria-live="polite">
         <component :is="card.icon" :size="38" aria-hidden="true" />
@@ -12,13 +11,15 @@
       <progress class="guide-progress" :value="step + 1" :max="cards.length" aria-label="Tour progress" />
     </template>
     <template #footer>
-      <span class="text-sm text-[#6b5d43]">{{ step + 1 }} of {{ cards.length }}</span>
-      <div class="flex flex-wrap justify-end gap-2">
-        <UButton color="neutral" variant="ghost" @click="finish(false)">Skip</UButton>
-        <UButton class="rounded-full bg-[#b8431a] text-white hover:bg-[#8a2e0f]" @click="advance">{{ buttonLabel }}</UButton>
+      <div class="flex w-full flex-wrap items-center justify-between gap-2">
+        <span class="text-sm text-[#6b5d43]">{{ step + 1 }} of {{ cards.length }}</span>
+        <div class="flex flex-wrap justify-end gap-2">
+          <UButton color="neutral" variant="ghost" @click="finish(false)">Skip</UButton>
+          <UButton class="dialog-primary" @click="advance">{{ buttonLabel }}</UButton>
+        </div>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">

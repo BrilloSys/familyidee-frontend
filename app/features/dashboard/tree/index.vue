@@ -440,11 +440,10 @@
       <div class="foot-inner"><span><AppLogo decorative variant="badge" class="archive-badge" />{{ archive.name }} archive</span><span v-if="archive.illustrative">Illustrative family records</span></div>
     </footer>
 
-    <dialog ref="dialog" :aria-label="recordPerson ? fullName(recordPerson) : 'Location records'" @close="closeDialog" @click.self="dismissBackdrop">
-      <button type="button" class="dialog-close icon-btn" aria-label="Close dialog" @click="dialog?.close()"><Icon name="close" /></button>
+    <AppDialog v-model:open="recordOpen" :title="recordPerson ? fullName(recordPerson) : (selectedPlace?.name || 'Location records')" size="small">
+      <template #body>
       <template v-if="recordPerson">
         <span class="eyebrow">Family record · Generation {{ roman(recordPerson.generation) }}</span>
-        <h2>{{ fullName(recordPerson) }}</h2>
         <span class="branch-tag">{{ recordPerson.branch }}</span>
         <p v-if="recordDetails?.biography" class="record-bio">{{ recordDetails.biography }}</p>
         <p v-else-if="recordPending && !archive?.illustrative" role="status">Loading profile details…</p>
@@ -464,8 +463,6 @@
         </div>
       </template>
       <template v-else-if="selectedPlace">
-        <span class="eyebrow">Location records</span>
-        <h2>{{ selectedPlace.name }}</h2>
         <p>{{ selectedPlace.country }} · {{ formatCoordinates(selectedPlace) }}</p>
         <div class="dialog-members">
           <button v-for="resident in pagedResidents" :key="resident.person.id" type="button" @click="openRecord(resident.person, selectedPlaceId)">
@@ -477,7 +474,8 @@
         <UPagination v-if="visibleResidents.length > residentsPerPage" v-model:page="residentsPage"
           :total="visibleResidents.length" :items-per-page="residentsPerPage" size="sm" aria-label="Location member pages" />
       </template>
-    </dialog>
+      </template>
+    </AppDialog>
     <PersonDetailsDialog v-model:open="editorOpen" :person-id="editorPersonId"
       :tree-id="archive?.treeId ?? null" :can-edit="editingTree && canEditRecords"
       :can-submit-changes="editingTree && canSubmitChanges" :can-add-memory="canAddMemory"
@@ -547,7 +545,7 @@ const relativeOpen = ref(false)
 const relativeTarget = ref<RelativeTarget>()
 const initialRelationship = ref<RelativeType>()
 const content = ref<HTMLElement | null>(null)
-const dialog = ref<HTMLDialogElement | null>(null)
+const recordOpen = ref(false)
 const camera = reactive({ lat: 10, lon: 16, zoom: 1 })
 
 const { data: archive, isPending, isError, error, refetch } = treeApiFactory.queries.useExplorer(toRef(props, 'illustrative'))
@@ -794,7 +792,7 @@ watch([matchingPeople, mapPlaces, showLocationDetails], ([matches, groups, locat
   if (!matches.length) {
     selectedId.value = null
     selectedPlaceId.value = null
-    dialog.value?.close()
+    recordOpen.value = false
     return
   }
   if (!matchingIds.value.has(selectedId.value ?? '')) {
@@ -848,16 +846,15 @@ function selectFirstMatch() {
   if (matchingPeople.value[0]) centrePerson(matchingPeople.value[0])
 }
 
-async function openRecord(person: ExplorerPerson, atPlace: string | null = null) {
+function openRecord(person: ExplorerPerson, atPlace: string | null = null) {
   selectPerson(person, atPlace, !atPlace)
   recordId.value = person.id
-  await nextTick()
-  if (dialog.value && !dialog.value.open) dialog.value.showModal()
+  recordOpen.value = true
 }
 
 function editRecord(person: ExplorerPerson) {
   if (!editingTree.value) return
-  dialog.value?.close()
+  recordOpen.value = false
   editorPersonId.value = person.id
   editorOpen.value = true
 }
@@ -891,24 +888,15 @@ async function openRelativeFor(target: ExplorerPerson, relationship?: RelativeTy
   relativeOpen.value = true
 }
 
-async function openPlaceRecords() {
+function openPlaceRecords() {
   recordId.value = null
-  await nextTick()
-  if (dialog.value && !dialog.value.open) dialog.value.showModal()
+  recordOpen.value = true
 }
 
-function closeDialog() {
-  recordId.value = null
-}
-
-function dismissBackdrop(event: MouseEvent) {
-  const bounds = dialog.value?.getBoundingClientRect()
-  if (bounds && (event.clientX < bounds.left || event.clientX > bounds.right ||
-    event.clientY < bounds.top || event.clientY > bounds.bottom)) dialog.value?.close()
-}
+watch(recordOpen, open => { if (!open) recordId.value = null })
 
 function openInLinked(person: ExplorerPerson) {
-  dialog.value?.close()
+  recordOpen.value = false
   view.value = 'linked'
   mode.value = 'linked'
   selectPerson(person, selectedPlaceId.value)
@@ -3290,44 +3278,6 @@ tr.chosen td:first-child {
 .register-empty p {
   padding:20px;
   color:#dccabe;
-}
-
-dialog {
-  background:#fffdf6;
-  color:#243a2e;
-  border:1px solid #acb7a4;
-  border-radius:10px;
-  max-width:min(480px,92vw);
-  width:450px;
-  padding:30px;
-  box-shadow:0 20px 80px #122b2440;
-}
-
-dialog::backdrop {
-  background:#13292280;
-  backdrop-filter:blur(3px);
-}
-
-dialog h2 {
-  font:normal 34px/1.1 var(--serif);
-  letter-spacing:-1px;
-  margin:12px 25px 12px 0;
-}
-
-dialog p {
-  font-size:13px;
-  color:#576a5f;
-}
-
-.dialog-close {
-  position:absolute;
-  top:12px;
-  right:12px;
-  width:28px;
-  height:28px;
-  color:#375547;
-  background:#f4f6ed;
-  border-color:#cad4c3;
 }
 
 .dialog-fields {

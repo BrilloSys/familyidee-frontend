@@ -99,6 +99,7 @@ import TopHeaderButtons from '~/components/Dashboard/TopHeaderButtons.vue'
 import PersonDetailsDialog from '~/components/Dialogs/PersonDetailsDialog.vue'
 import AddPersonDialog from '~/components/Dialogs/AddPersonDialog.vue'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
+import { useRecentActivity } from '~/features/dashboard/activity/api'
 import type { RelativeTarget, RelativeType, TreenNodeType } from '~/features/dashboard/tree/api/types'
 import { totemImage } from '~/utils/totemCatalog'
 
@@ -155,11 +156,9 @@ const previewPeople = computed(() => (graph.value?.nodes ?? []).slice(0, 8).map(
 })))
 
 interface UpcomingEvent { id: string; memberId: string; title: string; type: string; eventDate: string }
-interface ActivityItem { id: string; message: string; createdAt: string }
 const { data: upcoming, refresh: refreshUpcoming } = useAsyncData('dashboard-upcoming-events', () => treeId.value
   ? $fetch<UpcomingEvent[]>('/api/dashboard/upcoming?days=60') : Promise.resolve([]), { watch: [treeId], server: false })
-const { data: activity, refresh: refreshActivity } = useAsyncData('dashboard-recent-activity', () => treeId.value
-  ? $fetch<ActivityItem[]>('/api/activity', { query: { treeId: treeId.value, take: 3 } }) : Promise.resolve([]), { watch: [treeId], server: false })
+const { data: activity } = useRecentActivity(treeId)
 
 function fullName(person: { name: string; surname: string }) {
   return [person.name, person.surname].filter(Boolean).join(' ') || 'Family member'
@@ -197,7 +196,6 @@ async function addFromProfile() {
 
 function refreshHomeUpdates() {
   void refreshUpcoming()
-  void refreshActivity()
 }
 
 const guideKey = computed(() => summary.value?.user.id ? 'familyidee-welcome-' + summary.value.user.id : '')

@@ -1,21 +1,12 @@
 <template>
-  <UDrawer v-model:open="open" direction="bottom" title="Add a person"
-    :description="relativeTo ? 'Adding a relative of ' + relativeTo.name : 'Add a member to the family tree.'"
-    :dismissible="!pending" :close="!pending"
-    :ui="{
-      content: theme === 'heritage' ? 'mx-auto max-w-[90rem] rounded-t-3xl bg-[#fffcf6]' : 'mx-auto max-w-[90rem] rounded-t-3xl bg-white',
-      overlay: 'bg-[#262019]/45 backdrop-blur-[2px]',
-      description: 'sr-only',
-      body: 'overflow-y-auto max-h-[70dvh]',
-      footer: 'border-t border-[#e8ded1]',
-    }">
+  <AppDialog v-model:open="open" title="Add a person" :busy="pending">
     <template #body>
-      <form :id="formId" class="relative-sheet" :data-theme="theme" @submit.prevent="submit">
+      <form :id="formId" class="relative-sheet" @submit.prevent="submit">
         <div v-if="relativeTo" class="anchor">
           <UAvatar :src="relativeTo.profileImageUrl || totemImage(relativeTo.totemKey)" :alt="relativeTo.name" size="md" />
           <span>Adding a relative of <strong>{{ relativeTo.name }}</strong></span>
         </div>
-        <div v-if="relativeTo" class="choices" role="group" aria-label="Person source">
+        <div v-if="relativeTo" class="person-source" role="group" aria-label="Person source">
           <button type="button" class="chip" :aria-pressed="tab === 'new'" @click="changeTab('new')">New person</button>
           <button type="button" class="chip" :aria-pressed="tab === 'existing'" @click="changeTab('existing')">From this tree</button>
         </div>
@@ -122,12 +113,13 @@
       </form>
     </template>
     <template #footer>
-      <UButton type="submit" :form="formId" class="submit" block :loading="pending"
+      <UButton type="button" color="neutral" variant="ghost" :disabled="pending" @click="open = false">Cancel</UButton>
+      <UButton type="submit" :form="formId" class="dialog-primary" :loading="pending"
         :disabled="pending || (!!relativeTo && !form.relativeType) || (tab === 'existing' && !form.existingId)">
         {{ tab === 'existing' ? 'Link family member' : 'Add to tree' }}
       </UButton>
     </template>
-  </UDrawer>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -141,7 +133,6 @@ const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ treeId?: string; relativeTo?: RelativeTarget; initialRelationship?: RelativeType }>()
 const emit = defineEmits<{ saved: [personId: string] }>()
 const formId = useId()
-const theme = useState('family-explorer-theme', () => 'familyid')
 const tab = ref<'new' | 'existing'>('new')
 const relationships: RelativeType[] = ['Parent', 'Mother', 'Father', 'Child', 'Son', 'Daughter',
   'Sibling', 'Brother', 'Sister', 'Partner', 'Spouse', 'Husband', 'Wife']
@@ -226,8 +217,9 @@ async function submit() {
   error.value = ''
   const details = form.value
   const target = props.relativeTo
+  const currentResidence = details.lifeStatus === 'Alive' ? details.currentResidence : null
   if (target && !details.relativeType) return
-  if (tab.value === 'new' && (!completeResidence(details.currentResidence) || !completeResidence(details.historicalResidence))) {
+  if (tab.value === 'new' && (!completeResidence(currentResidence) || !completeResidence(details.historicalResidence))) {
     error.value = 'Choose a suggested location or enter its city or town.'
     return
   }
@@ -260,7 +252,7 @@ async function submit() {
         totemKey: details.totemKey || undefined, inheritTotem: !!target && !details.totemKey,
         isLiving: details.lifeStatus === 'Alive', lineageSide: details.lineageSide, bond: details.bond,
         race: details.race.trim() || null, isRoyalLineage: details.royal,
-        currentResidence: details.lifeStatus === 'Alive' ? details.currentResidence : null, historicalResidence: details.historicalResidence,
+        currentResidence, historicalResidence: details.historicalResidence,
       })
       emit('saved', saved.id)
     }
@@ -274,10 +266,12 @@ async function submit() {
 </script>
 
 <style scoped>
-.relative-sheet { display: grid; gap: 1rem; padding: .75rem .15rem 1rem; font-size: .875rem; color: var(--portal-ink, #1a1206); }
-.relative-sheet[data-theme='heritage'] { --portal-ink: #1f1a14; --portal-muted: #6b5d43; --portal-sidebar: #fffcf6; --portal-border: #e2d7bd; --portal-hover: #f4ebd5; --portal-active: #f4dfcb; }
+.relative-sheet { display: grid; gap: 1rem; font-size: .875rem; }
 .anchor,.totem-choice,.choices { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
-.anchor { padding: .75rem; border-radius: .8rem; background: var(--portal-hover,#f7f3ec); }
+.anchor { padding: .65rem .75rem; border: 1px solid var(--portal-border); border-radius: .8rem; background: var(--portal-hover); }
+.person-source { display: flex; flex-wrap: wrap; gap: .25rem; justify-self: start; padding: .2rem; border: 1px solid var(--portal-border); border-radius: 999px; background: var(--portal-hover); }
+.person-source .chip { border-color: transparent; }
+.person-source .chip[aria-pressed='true'] { background: var(--portal-sidebar); border-color: var(--portal-border); box-shadow: 0 1px 3px #47321918; }
 .choices { row-gap: .4rem; }
 .chip { padding: .45rem .7rem; border-radius: 1.5rem; border: 1px solid var(--portal-border,#ddcfb9); font-weight: 560; }
 .chip[aria-pressed='true'] { border-color: #b8431a; background: var(--portal-active,#ffede5); color: var(--portal-accent,#8a2e0f); }
@@ -287,7 +281,5 @@ async function submit() {
 .lineage-side legend { font-weight: 650; margin-bottom: .35rem; }
 .muted { color: var(--portal-muted,#6b5d43); }
 .text-button { color: var(--portal-accent,#9e380f); text-decoration: underline; justify-self: start; }
-.submit { min-width: 10rem; justify-content: center; border-radius: 2rem; background: #b8431a; color: #fff; }
-.submit:hover { background: #8a2e0f; }
-@media (max-width: 600px) { .person-grid { grid-template-columns: minmax(0,1fr); } .submit { flex: 1; } }
+@media (max-width: 500px) { .person-grid { grid-template-columns: minmax(0,1fr); } }
 </style>

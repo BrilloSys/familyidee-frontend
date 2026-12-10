@@ -64,6 +64,7 @@ const useAddPerson = () => {
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] })
       queryClient.invalidateQueries({ queryKey: ['tree'] })
       queryClient.invalidateQueries({ queryKey: ['people'] })
+      queryClient.invalidateQueries({ queryKey: ['activity'] })
     },
   })
 }
@@ -78,6 +79,7 @@ const useUpdatePerson = () => {
       queryClient.invalidateQueries({ queryKey: ['people'] })
       queryClient.invalidateQueries({ queryKey: ['tree'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] })
+      queryClient.invalidateQueries({ queryKey: ['activity'] })
     },
   })
 }
@@ -91,6 +93,7 @@ const useCreateRelationship = () => {
       queryClient.invalidateQueries({ queryKey: ['tree'] })
       queryClient.invalidateQueries({ queryKey: ['people'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] })
+      queryClient.invalidateQueries({ queryKey: ['activity'] })
     },
   })
 }

@@ -425,7 +425,7 @@
 
           <button
             type="button"
-            @click="deleteOfficeDocument(document)"
+            @click="documentToDelete = document"
             class="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
           >
             Delete
@@ -440,61 +440,32 @@
   </p>
 </div>
 
-<!-- Document preview modal -->
-<div
-  v-if="previewDocument"
-  class="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-3 sm:p-6"
-  @click.self="closeDocumentPreview"
->
-  <div class="bg-white rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
-    <div class="flex items-center justify-between gap-3 border-b border-[#E2D7BD] p-4">
-      <div class="min-w-0">
-        <h3 class="font-semibold text-sm truncate">
-          {{ previewDocument.title }}
-        </h3>
-        <p class="text-xs text-[#817B71]">
-          {{ previewDocument.originalFileName }}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        @click="closeDocumentPreview"
-        class="rounded-lg border border-[#E2D7BD] px-3 py-2 text-sm"
-      >
-        Close
-      </button>
+<AppDialog :open="!!previewDocument" :title="previewDocument?.title || 'Document preview'"
+  :description="previewDocument?.originalFileName" size="preview"
+  @update:open="$event || closeDocumentPreview()">
+  <template #body>
+    <div v-if="isPreviewLoading" class="grid justify-items-center gap-2 p-8 text-sm" role="status">
+      <LoaderCircle class="size-6 animate-spin" />
+      Loading preview…
     </div>
+    <p v-else-if="previewError" class="text-sm text-red-700" role="alert">{{ previewError }}</p>
+    <iframe v-else-if="previewUrl && previewDocument?.contentType === 'application/pdf'"
+      :src="previewUrl" class="h-[min(64dvh,38rem)] w-full rounded-lg bg-white" title="Document preview" />
+    <img v-else-if="previewUrl && previewDocument?.contentType.startsWith('image/')"
+      :src="previewUrl" :alt="previewDocument.title" class="mx-auto max-h-[64dvh] max-w-full object-contain" />
+  </template>
+</AppDialog>
 
-    <div class="flex-1 min-h-[350px] overflow-auto bg-[#F5F5F5] flex items-center justify-center p-3">
-      <div v-if="isPreviewLoading" class="text-center">
-        <LoaderCircle class="w-8 h-8 animate-spin mx-auto" />
-        <p class="text-sm mt-2">Loading preview...</p>
-      </div>
-
-      <p
-        v-else-if="previewError"
-        class="text-sm text-red-600 text-center"
-      >
-        {{ previewError }}
-      </p>
-
-      <iframe
-        v-else-if="previewUrl && previewDocument.contentType === 'application/pdf'"
-        :src="previewUrl"
-        class="w-full h-[70vh] bg-white"
-        title="Document preview"
-      />
-
-      <img
-        v-else-if="previewUrl && previewDocument.contentType.startsWith('image/')"
-        :src="previewUrl"
-        :alt="previewDocument.title"
-        class="max-w-full max-h-[70vh] object-contain"
-      />
-    </div>
-  </div>
-</div>
+<AppDialog :open="!!documentToDelete" title="Delete document?" size="small" :busy="isDeletingDocument"
+  @update:open="$event || (documentToDelete = null)">
+  <template #body>
+    <p class="text-sm break-words">Delete “{{ documentToDelete?.title }}” from the office archive?</p>
+  </template>
+  <template #footer>
+    <UButton type="button" variant="ghost" color="neutral" :disabled="isDeletingDocument" @click="documentToDelete = null">Cancel</UButton>
+    <UButton type="button" color="error" class="rounded-full" :loading="isDeletingDocument" @click="deleteOfficeDocument">Delete document</UButton>
+  </template>
+</AppDialog>
 
           </div>
         </section>
@@ -863,6 +834,8 @@ const fileInput = ref<HTMLInputElement | null>(null);
 
 // Document preview
 const previewDocument = ref<OfficeDocument | null>(null);
+const documentToDelete = ref<OfficeDocument | null>(null);
+let previewRequest: AbortController | undefined;
 const previewUrl = ref("");
 const previewError = ref("");
 const isPreviewLoading = ref(false);
@@ -1263,13 +1236,16 @@ async function previewOfficeDocument(
   previewDocument.value = document;
   previewError.value = "";
   isPreviewLoading.value = true;
+  const request = new AbortController();
+  previewRequest = request;
 
   try {
     const response = await fetch(
       `/api/office-admin/documents/${document.id}/preview`,
       {
         method: "GET",
-        credentials: "include"
+        credentials: "include",
+        signal: request.signal
       }
     );
 
@@ -1288,17 +1264,20 @@ async function previewOfficeDocument(
 
     const blob = await response.blob();
 
-    previewUrl.value = URL.createObjectURL(blob);
+    if (!request.signal.aborted) previewUrl.value = URL.createObjectURL(blob);
 
   } catch (error: any) {
+    if (request.signal.aborted) return;
     previewError.value =
       error?.message || "Unable to preview this document.";
   } finally {
-    isPreviewLoading.value = false;
+    if (previewRequest === request) isPreviewLoading.value = false;
   }
 }
 
 function closeDocumentPreview() {
+  previewRequest?.abort();
+  previewRequest = undefined;
   if (previewUrl.value) {
     URL.revokeObjectURL(previewUrl.value);
   }
@@ -1421,14 +1400,9 @@ async function updateDocumentStatus(
 // DELETE DOCUMENT
 // =====================================================
 
-async function deleteOfficeDocument(
-  document: OfficeDocument
-) {
-  const confirmed = window.confirm(
-    `Are you sure you want to delete "${document.title}"?`
-  );
-
-  if (!confirmed) return;
+async function deleteOfficeDocument() {
+  const document = documentToDelete.value;
+  if (!document || isDeletingDocument.value) return;
 
   isDeletingDocument.value = true;
   documentsError.value = "";
@@ -1452,6 +1426,7 @@ async function deleteOfficeDocument(
   } catch (error: any) {
     documentsError.value = getErrorMessage(error);
   } finally {
+    documentToDelete.value = null;
     isDeletingDocument.value = false;
   }
 }

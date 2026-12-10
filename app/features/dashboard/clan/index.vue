@@ -229,88 +229,47 @@
             </div>
         </section>
 
-        <!-- Add Contribution Modal -->
-        <UModal v-model:open="contributionModalOpen">
-            <template #content>
-                <div class="p-5 bg-[#FFFCF6] text-[#1F1A14] space-y-4">
-                    <h2 class="text-base font-semibold">Add Cultural Contribution</h2>
+        <AppDialog v-model:open="contributionModalOpen" title="Add a cultural contribution" :busy="isSavingContrib">
+            <template #body>
+                <form :id="contributionFormId" class="space-y-4" @submit.prevent="createContribution">
+                    <UFormField label="Title" required>
+                        <UInput v-model="contribForm.title" required class="w-full" />
+                    </UFormField>
 
-                    <form class="space-y-3.5" @submit.prevent="createContribution">
-                        <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Title *</label>
-                            <UInput v-model="contribForm.title" required class="w-full" />
-                        </div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <UFormField label="Category">
+                            <USelect v-model="contribForm.category"
+                                :items="[{ label: 'Story', value: 'Story' }, { label: 'Tradition', value: 'Tradition' }, { label: 'Custom', value: 'Custom' }, { label: 'Praise audio', value: 'PraiseAudio' }]"
+                                value-key="value" class="w-full" />
+                        </UFormField>
+                        <UFormField label="Family member">
+                            <USelect v-model="contribForm.personId" :items="memberSelectItems" value-key="value"
+                                placeholder="Choose a family member" class="w-full" />
+                        </UFormField>
+                    </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Category</label>
-                                <select
-                                    v-model="contribForm.category"
-                                    class="w-full bg-[#FFFCF6] border border-[#E2D7BD] rounded-md px-2.5 py-2 text-xs"
-                                >
-                                    <option value="Story">Story</option>
-                                    <option value="Tradition">Tradition</option>
-                                    <option value="Custom">Custom</option>
-                                    <option value="PraiseAudio">PraiseAudio</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Family Member</label>
-                                <USelect
-                                    v-model="contribForm.personId"
-                                    :items="memberSelectItems"
-                                    value-key="value"
-                                    label-key="label"
-                                    placeholder="Optional"
-                                    class="w-full"
-                                />
-                            </div>
-                        </div>
+                    <UFormField label="Content">
+                        <UTextarea v-model="contribForm.content" :rows="4" class="w-full" />
+                    </UFormField>
 
-                        <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Content</label>
-                            <UTextarea v-model="contribForm.content" :rows="4" class="w-full" />
-                        </div>
+                    <UFormField label="Audio file (optional)">
+                        <input type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm"
+                            class="w-full min-w-0 text-sm" @change="onContribAudioChange" />
+                    </UFormField>
 
-                        <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Audio File (Optional)</label>
-                            <input
-                                type="file"
-                                accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm"
-                                class="text-xs"
-                                @change="onContribAudioChange"
-                            />
-                        </div>
-
-                        <p v-if="contribError" class="text-xs text-red-600">{{ contribError }}</p>
-
-                        <div class="flex justify-end gap-2 pt-2">
-                            <UButton
-                                type="button"
-                                variant="ghost"
-                                class="text-[#6B5D43] cursor-pointer"
-                                :disabled="isSavingContrib"
-                                @click="contributionModalOpen = false"
-                            >
-                                Cancel
-                            </UButton>
-                            <UButton
-                                type="submit"
-                                :loading="isSavingContrib"
-                                class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-5 cursor-pointer"
-                            >
-                                Save contribution
-                            </UButton>
-                        </div>
-                    </form>
-                </div>
+                    <p v-if="contribError" role="alert" class="text-sm text-red-700">{{ contribError }}</p>
+                </form>
             </template>
-        </UModal>
+            <template #footer>
+                <UButton type="button" variant="ghost" color="neutral" :disabled="isSavingContrib" @click="contributionModalOpen = false">Cancel</UButton>
+                <UButton type="submit" :form="contributionFormId" :loading="isSavingContrib" class="dialog-primary">Save contribution</UButton>
+            </template>
+        </AppDialog>
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
 import { useRuntimeConfig, useToast } from '#imports'
 import { treeApiFactory } from '../tree/api'
 
@@ -482,6 +441,7 @@ const clanError = ref('')
 const savingMemberId = ref<string | null>(null)
 
 const contributionModalOpen = ref(false)
+const contributionFormId = useId()
 const isSavingContrib = ref(false)
 const contribError = ref('')
 const contribAudioFile = ref<File | null>(null)

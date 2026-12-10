@@ -32,7 +32,7 @@
                     </div>
 
                     <UButton
-                        to="/tree"
+                        :to="backTo"
                         variant="outline"
                         color="neutral"
                         class="border-[#E2D7BD] text-[#1F1A14] hover:bg-[#EAE0C6] cursor-pointer"
@@ -40,6 +40,7 @@
                         Back to Tree
                     </UButton>
                     <UButton
+                        v-if="canManage"
                         class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-5 cursor-pointer"
                         @click="openCreateModal"
                     >
@@ -102,9 +103,10 @@
             <div v-else-if="displayedMemories.length === 0" class="bg-[#F5EEDF]/60 border border-[#E2D7BD] rounded-lg p-10 text-center space-y-3">
                 <p class="text-base font-semibold text-[#1F1A14]">No memories found</p>
                 <p class="text-sm text-[#9B8B6A] max-w-md mx-auto">
-                    Capture a naming ceremony, a family trip, or a story someone always told.
+                    {{ searchQuery || selectedPersonFilter ? 'Try changing the search or family member filter.' : 'Family stories and milestones will appear here.' }}
                 </p>
                 <UButton
+                    v-if="canManage && !memories.length"
                     class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-5 cursor-pointer"
                     @click="openCreateModal"
                 >
@@ -135,9 +137,9 @@
                             </UBadge>
                         </div>
 
-                        <div class="flex items-center gap-1 shrink-0">
+                        <div v-if="canManage" class="flex items-center gap-1 shrink-0">
                             <UButton
-                                icon="i-lucide-pencil"
+                                icon="i-lucide-pencil" aria-label="Edit memory"
                                 size="xs"
                                 color="neutral"
                                 variant="ghost"
@@ -145,7 +147,7 @@
                                 @click="openEditModal(memory)"
                             />
                             <UButton
-                                icon="i-lucide-trash-2"
+                                icon="i-lucide-trash-2" aria-label="Delete memory"
                                 size="xs"
                                 color="neutral"
                                 variant="ghost"
@@ -229,9 +231,9 @@
                                 </UBadge>
                             </div>
 
-                            <div class="flex items-center gap-1 shrink-0">
+                            <div v-if="canManage" class="flex items-center gap-1 shrink-0">
                                 <UButton
-                                    icon="i-lucide-pencil"
+                                    icon="i-lucide-pencil" aria-label="Edit memory"
                                     size="xs"
                                     color="neutral"
                                     variant="ghost"
@@ -239,7 +241,7 @@
                                     @click="openEditModal(memory)"
                                 />
                                 <UButton
-                                    icon="i-lucide-trash-2"
+                                    icon="i-lucide-trash-2" aria-label="Delete memory"
                                     size="xs"
                                     color="neutral"
                                     variant="ghost"
@@ -397,135 +399,70 @@
             </div>
         </div>
 
-        <!-- Create / Edit Modal -->
-        <UModal v-model:open="modalOpen">
-            <template #content>
-                <div class="bg-[#FFFCF6] text-[#1F1A14] border border-[#E2D7BD] rounded-lg p-6 space-y-4 max-h-[88vh] overflow-y-auto">
-                    <div class="flex items-center justify-between border-b border-[#E2D7BD] pb-3">
-                        <h3 class="text-lg font-bold text-[#1F1A14]">
-                            {{ editingId ? 'Edit memory' : 'Add a memory' }}
-                        </h3>
-                        <UButton
-                            color="neutral"
-                            variant="ghost"
-                            icon="i-heroicons-x-mark"
-                            class="cursor-pointer"
-                            @click="modalOpen = false"
-                        />
+        <AppDialog v-model:open="modalOpen" :title="editingId ? 'Edit memory' : 'Add a memory'" :busy="isSaving">
+            <template #body>
+                <form :id="formId" class="space-y-4" @submit.prevent="saveMemory">
+                    <UFormField label="Title" required>
+                        <UInput v-model="form.title" required :maxlength="200"
+                            placeholder="e.g. Naming ceremony in Soweto" class="w-full" />
+                    </UFormField>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <UFormField label="Year">
+                            <UInput v-model="form.year" type="number" placeholder="1985" class="w-full" />
+                        </UFormField>
+                        <UFormField label="Location">
+                            <UInput v-model="form.location" :maxlength="200" placeholder="Johannesburg" class="w-full" />
+                        </UFormField>
                     </div>
 
-                    <form class="space-y-4" @submit.prevent="saveMemory">
-                        <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Title *</label>
-                            <UInput
-                                v-model="form.title"
-                                required
-                                placeholder="e.g. Naming ceremony in Soweto"
-                                class="w-full"
-                            />
-                        </div>
+                    <UFormField label="Story">
+                        <UTextarea v-model="form.story" :rows="4" :maxlength="4000"
+                            placeholder="Write down the memory, a detail, or a quote…" class="w-full" />
+                    </UFormField>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Year</label>
-                                <UInput
-                                    v-model="form.year"
-                                    type="number"
-                                    placeholder="1985"
-                                    class="w-full"
-                                />
-                            </div>
-                            <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Location</label>
-                                <UInput
-                                    v-model="form.location"
-                                    placeholder="Johannesburg"
-                                    class="w-full"
-                                />
-                            </div>
-                        </div>
+                    <UFormField label="Primary family member">
+                        <USelectMenu v-model="form.personId" :items="personSelectItems" value-key="value" clear
+                            placeholder="Choose a family member" class="w-full" />
+                    </UFormField>
 
-                        <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Primary family member</label>
-                            <USelect
-                                v-model="form.personId"
-                                :items="personSelectItems"
-                                value-key="value"
-                                label-key="label"
-                                placeholder="Optional — link to someone"
-                                class="w-full"
-                            />
-                        </div>
+                    <UFormField label="Tag additional family members">
+                        <USelectMenu v-model="selectedPersonIds" :items="personSelectItems" value-key="value"
+                            multiple clear placeholder="Search family members" class="w-full" />
+                    </UFormField>
 
-                        <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Tag additional family members</label>
-                            <select
-                                v-model="selectedPersonIds"
-                                multiple
-                                class="w-full bg-[#FFFCF6] border border-[#E2D7BD] rounded-md px-2.5 py-2 text-xs text-[#1F1A14]"
-                            >
-                                <option v-for="person in people" :key="person.id" :value="person.id">
-                                    {{ `${person.firstName} ${person.lastName}`.trim() }}
-                                </option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Story</label>
-                            <UTextarea
-                                v-model="form.story"
-                                :rows="4"
-                                placeholder="Write down the memory, context, or quote..."
-                                class="w-full"
-                            />
-                        </div>
-
-                        <div v-if="!editingId" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                            <label class="border border-[#E2D7BD] bg-[#F5EEDF]/60 rounded p-2.5 cursor-pointer">
-                                <span class="block font-semibold text-[#1F1A14] mb-1">Photo</span>
-                                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" @change="onPhotoChange" />
-                            </label>
-
-                            <label class="border border-[#E2D7BD] bg-[#F5EEDF]/60 rounded p-2.5 cursor-pointer">
-                                <span class="block font-semibold text-[#1F1A14] mb-1">Video</span>
-                                <input type="file" accept="video/mp4,video/webm,video/quicktime" @change="onVideoChange" />
-                            </label>
-
-                            <label class="border border-[#E2D7BD] bg-[#F5EEDF]/60 rounded p-2.5 cursor-pointer">
-                                <span class="block font-semibold text-[#1F1A14] mb-1">Audio</span>
-                                <input type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm" @change="onAudioChange" />
+                    <fieldset v-if="!editingId">
+                        <legend class="mb-2 text-sm font-medium">Attachments</legend>
+                        <div class="grid gap-2 sm:grid-cols-3">
+                            <label v-for="field in mediaFields" :key="field.name" class="memory-attachment">
+                                <UIcon :name="field.icon" class="size-4 shrink-0" />
+                                <input type="file" class="sr-only" :aria-label="field.label" :accept="field.accept"
+                                    @change="selectFile(field.name, $event)" />
+                                <span class="min-w-0">
+                                    <strong>{{ field.label }}</strong>
+                                    <span class="block truncate text-xs" :title="attachments[field.name]?.name">
+                                        {{ attachments[field.name]?.name || 'Choose file' }}
+                                    </span>
+                                </span>
                             </label>
                         </div>
+                    </fieldset>
 
-                        <p v-if="formError" class="text-xs text-red-600">{{ formError }}</p>
-
-                        <div class="flex justify-end gap-2 pt-2">
-                            <UButton
-                                type="button"
-                                variant="ghost"
-                                class="text-[#6B5D43] cursor-pointer"
-                                :disabled="isSaving"
-                                @click="modalOpen = false"
-                            >
-                                Cancel
-                            </UButton>
-                            <UButton
-                                type="submit"
-                                :loading="isSaving"
-                                class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-5 cursor-pointer"
-                            >
-                                {{ editingId ? 'Save changes' : 'Save memory' }}
-                            </UButton>
-                        </div>
-                    </form>
-                </div>
+                    <p v-if="formError" role="alert" class="text-sm text-red-700">{{ formError }}</p>
+                </form>
             </template>
-        </UModal>
+            <template #footer>
+                <UButton type="button" variant="ghost" color="neutral" :disabled="isSaving" @click="modalOpen = false">Cancel</UButton>
+                <UButton type="submit" :form="formId" :loading="isSaving" :disabled="!form.title.trim() || !canManage"
+                    class="dialog-primary">{{ editingId ? 'Save changes' : 'Save memory' }}</UButton>
+            </template>
+        </AppDialog>
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useRoute, useRouter, useRuntimeConfig, useToast } from '#imports'
 import { treeApiFactory } from '../dashboard/tree/api'
 
@@ -550,24 +487,35 @@ interface MemoryItem {
     createdAt: string
 }
 
-interface PersonOption {
-    id: string
-    firstName: string
-    lastName: string
-}
+withDefaults(defineProps<{ backTo?: string }>(), { backTo: '/tree' })
 
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const config = useRuntimeConfig()
+const queryClient = useQueryClient()
+const formId = useId()
 
-const { data: summary } = treeApiFactory.queries.useDashboardSummary()
-const activeTreeId = computed<string | null>(() => summary.value?.tree?.id ?? null)
-
-const memories = ref<MemoryItem[]>([])
-const people = ref<PersonOption[]>([])
-const isLoading = ref(false)
-const loadError = ref('')
+const { data: summary, isPending: summaryPending, error: summaryError, refetch: reloadSummary } =
+    treeApiFactory.queries.useDashboardSummary()
+const activeTreeId = computed(() => summary.value?.tree?.id)
+const hasTree = computed(() => !!activeTreeId.value)
+const canManage = computed(() => hasTree.value && summary.value?.tree?.role === 'owner')
+const { data: people } = treeApiFactory.queries.usePeople(hasTree)
+const { data: response, isPending: memoriesPending, error: memoriesError, refetch: reloadMemories } = useQuery({
+    queryKey: computed(() => ['memories', activeTreeId.value] as const),
+    enabled: computed(() => import.meta.client && hasTree.value),
+    queryFn: ({ queryKey: [, treeId], signal }) => $fetch<MemoryItem[]>('/api/memories', { query: { treeId }, signal }),
+    retry: false,
+})
+const memories = computed(() => response.value ?? [])
+const isLoading = computed(() => summaryPending.value || (hasTree.value && memoriesPending.value))
+const loadError = computed(() => {
+    if (memoriesError.value) return 'We couldn’t load your memories.'
+    if (summaryError.value && (summaryError.value as { status?: number }).status !== 404)
+        return 'We couldn’t load your family tree.'
+    return ''
+})
 const viewMode = ref<'grid' | 'timeline'>('grid')
 
 const searchQuery = ref('')
@@ -582,9 +530,13 @@ const deletingId = ref<string | null>(null)
 const formError = ref('')
 
 const selectedPersonIds = ref<string[]>([])
-const photoFile = ref<File | null>(null)
-const videoFile = ref<File | null>(null)
-const audioFile = ref<File | null>(null)
+const mediaFields = [
+    { name: 'PhotoFile', label: 'Photo', icon: 'i-lucide-image', accept: 'image/jpeg,image/png,image/webp,image/gif' },
+    { name: 'VideoFile', label: 'Video', icon: 'i-lucide-video', accept: 'video/mp4,video/webm,video/quicktime' },
+    { name: 'AudioFile', label: 'Audio', icon: 'i-lucide-music', accept: 'audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm' },
+] as const
+type AttachmentName = typeof mediaFields[number]['name']
+const attachments = ref<Partial<Record<AttachmentName, File>>>({})
 
 const emptyForm = () => ({
     title: '',
@@ -597,7 +549,7 @@ const emptyForm = () => ({
 const form = ref(emptyForm())
 
 const personSelectItems = computed(() =>
-    people.value.map((p) => ({
+    (people.value ?? []).map((p) => ({
         label: `${p.firstName} ${p.lastName}`.trim(),
         value: p.id,
     }))
@@ -670,26 +622,14 @@ const displayedMemories = computed(() => {
     })
 })
 
-function onPhotoChange(e: Event): void {
-    const input = e.target as HTMLInputElement
-    photoFile.value = input.files?.[0] ?? null
+function selectFile(name: AttachmentName, event: Event) {
+    const input = event.target as HTMLInputElement
+    attachments.value[name] = input.files?.[0]
 }
 
-function onVideoChange(e: Event): void {
-    const input = e.target as HTMLInputElement
-    videoFile.value = input.files?.[0] ?? null
-}
-
-function onAudioChange(e: Event): void {
-    const input = e.target as HTMLInputElement
-    audioFile.value = input.files?.[0] ?? null
-}
-
-function resetMediaInputs(): void {
+function resetMediaInputs() {
     selectedPersonIds.value = []
-    photoFile.value = null
-    videoFile.value = null
-    audioFile.value = null
+    attachments.value = {}
 }
 
 function clearFilters(): void {
@@ -701,6 +641,7 @@ function clearFilters(): void {
 }
 
 function openCreateModal(): void {
+    if (!canManage.value) return
     editingId.value = null
     form.value = emptyForm()
     resetMediaInputs()
@@ -712,6 +653,7 @@ function openCreateModal(): void {
 }
 
 function openEditModal(memory: MemoryItem): void {
+    if (!canManage.value) return
     editingId.value = memory.id
     resetMediaInputs()
     form.value = {
@@ -721,51 +663,27 @@ function openEditModal(memory: MemoryItem): void {
         personId: memory.personId ?? undefined,
         story: memory.story ?? '',
     }
-    selectedPersonIds.value = memory.taggedPersonIds ? [...memory.taggedPersonIds] : []
+    selectedPersonIds.value = memory.taggedPersonIds?.filter(id => id !== memory.personId) ?? []
     formError.value = ''
     modalOpen.value = true
 }
 
-async function loadMemories(): Promise<void> {
-    if (!activeTreeId.value) {
-        memories.value = []
-        return
-    }
-
-    const res = await $fetch<MemoryItem[]>('/api/memories', {
-        query: { treeId: activeTreeId.value },
-        credentials: 'include',
-    })
-    memories.value = Array.isArray(res) ? res : []
+function loadData() {
+    if (hasTree.value) void reloadMemories()
+    else void reloadSummary()
 }
 
-async function loadPeople(): Promise<void> {
-    try {
-        const res = await $fetch<PersonOption[]>('/api/tree/people', {
-            credentials: 'include',
-        })
-        people.value = Array.isArray(res) ? res : []
-    } catch {
-        people.value = []
-    }
-}
-
-async function loadData(): Promise<void> {
-    isLoading.value = true
-    loadError.value = ''
-    try {
-        await Promise.all([loadMemories(), loadPeople()])
-    } catch (err: any) {
-        loadError.value = err?.data?.message ?? err?.message ?? 'Could not load memories.'
-    } finally {
-        isLoading.value = false
-    }
+function updateArchive(treeId: string, change: (items: MemoryItem[]) => MemoryItem[]) {
+    queryClient.setQueryData<MemoryItem[]>(['memories', treeId], items => change(items ?? []))
+    void queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] })
+    void queryClient.invalidateQueries({ queryKey: ['activity', treeId] })
 }
 
 async function saveMemory(): Promise<void> {
-    if (!form.value.title.trim()) return
-    if (!activeTreeId.value) {
-        formError.value = 'No active family tree found for your account.'
+    const treeId = activeTreeId.value
+    if (!treeId || !canManage.value || isSaving.value || !form.value.title.trim()) return
+    if (Object.values(attachments.value).some(file => file && file.size > 25 * 1024 * 1024)) {
+        formError.value = 'Each attachment must be 25 MB or smaller.'
         return
     }
 
@@ -788,7 +706,7 @@ async function saveMemory(): Promise<void> {
                 personId: form.value.personId || mergedPersonIds[0] || null,
                 personIds: mergedPersonIds,
                 story: form.value.story.trim() || null,
-                treeId: activeTreeId.value,
+                treeId,
             }
 
             const updated = await $fetch<MemoryItem>(`/api/memories/${editingId.value}`, {
@@ -796,10 +714,11 @@ async function saveMemory(): Promise<void> {
                 credentials: 'include',
                 body: payload,
             })
-            memories.value = memories.value.map((m) => (m.id === updated.id ? updated : m))
+            updateArchive(treeId, items => items.map(m => m.id === updated.id ? updated : m))
             toast.add({ title: 'Memory updated', color: 'success' })
         } else {
             const formData = new FormData()
+            formData.append('TreeId', treeId)
             formData.append('Title', form.value.title.trim())
             if (form.value.year) formData.append('Year', String(Number(form.value.year)))
             if (form.value.location.trim()) formData.append('Location', form.value.location.trim())
@@ -812,16 +731,17 @@ async function saveMemory(): Promise<void> {
                 formData.append('PersonIds', id)
             }
 
-            if (photoFile.value) formData.append('PhotoFile', photoFile.value)
-            if (videoFile.value) formData.append('VideoFile', videoFile.value)
-            if (audioFile.value) formData.append('AudioFile', audioFile.value)
+            for (const field of mediaFields) {
+                const file = attachments.value[field.name]
+                if (file) formData.append(field.name, file)
+            }
 
             const created = await $fetch<MemoryItem>('/api/memories', {
                 method: 'POST',
                 credentials: 'include',
                 body: formData,
             })
-            memories.value.unshift(created)
+            updateArchive(treeId, items => [created, ...items])
             resetMediaInputs()
             toast.add({ title: 'Memory saved', color: 'success' })
         }
@@ -834,13 +754,15 @@ async function saveMemory(): Promise<void> {
 }
 
 async function removeMemory(id: string): Promise<void> {
+    const treeId = activeTreeId.value
+    if (!treeId || !canManage.value || deletingId.value) return
     deletingId.value = id
     try {
         await $fetch(`/api/memories/${id}`, {
             method: 'DELETE',
             credentials: 'include',
         })
-        memories.value = memories.value.filter((m) => m.id !== id)
+        updateArchive(treeId, items => items.filter(memory => memory.id !== id))
         toast.add({ title: 'Memory deleted', color: 'success' })
     } catch (err: any) {
         toast.add({
@@ -869,20 +791,6 @@ watch(
     }
 )
 
-watch(
-    activeTreeId,
-    (id) => {
-        if (id) loadMemories()
-    },
-    { immediate: true }
-)
-
-onMounted(() => {
-    loadPeople()
-    if (activeTreeId.value) {
-        loadData()
-    }
-})
 async function downloadMediaFile(memory: MemoryItem): Promise<void> {
     const mediaUrl = resolveMediaUrl(memory.videoUrl || memory.photoUrl || memory.audioUrl)
     if (!mediaUrl) return
@@ -927,3 +835,21 @@ async function shareMediaFile(memory: MemoryItem): Promise<void> {
     }
 }
 </script>
+
+<style scoped>
+.memory-attachment {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    min-width: 0;
+    padding: .6rem .7rem;
+    border: 1px solid var(--portal-border);
+    border-radius: .65rem;
+    background: var(--portal-hover);
+    color: var(--portal-muted);
+    cursor: pointer;
+}
+.memory-attachment:hover { border-color: var(--portal-accent); }
+.memory-attachment:focus-within { outline: 2px solid var(--portal-accent); outline-offset: 2px; }
+.memory-attachment strong { color: var(--portal-ink); font-size: .83rem; }
+</style>

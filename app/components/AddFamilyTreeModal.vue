@@ -10,32 +10,10 @@
       Add Family Tree
     </button>
 
-    <div
-      v-if="isOpen"
-      class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
-      @click.self="closeModal"
-    >
-      <div class="w-full max-w-xl rounded-xl bg-white p-6 shadow-xl">
-        <div class="mb-6 flex items-start justify-between">
-          <div>
-            <h2 class="text-xl font-bold text-[#30251D]">
-              Create Family Tree
-            </h2>
-            <p class="mt-1 text-sm text-gray-500">
-              Register the supplier and prepare their family tree.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            @click="closeModal"
-            class="text-2xl text-gray-400 hover:text-gray-700"
-          >
-            &times;
-          </button>
-        </div>
-
-        <form @submit.prevent="createTree" class="space-y-4">
+    <AppDialog v-model:open="isOpen" title="Create family tree" :busy="saving"
+      description="Register a supplier and prepare their family tree.">
+      <template #body>
+        <form :id="formId" @submit.prevent="createTree" class="space-y-4">
           <div>
             <h3 class="mb-3 text-sm font-bold uppercase tracking-wide text-[#8A7057]">
               Supplier details
@@ -139,32 +117,18 @@
             {{ success }}
           </div>
 
-          <div class="flex justify-end gap-3 pt-3">
-            <button
-              type="button"
-              @click="closeModal"
-              :disabled="saving"
-              class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              :disabled="saving"
-              class="rounded-lg bg-[#6B4F35] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              {{ saving ? 'Creating...' : 'Create Family Tree' }}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+      </template>
+      <template #footer>
+        <UButton type="button" color="neutral" variant="ghost" :disabled="saving" @click="closeModal">Cancel</UButton>
+        <UButton type="submit" :form="formId" :disabled="!!success" :loading="saving" class="dialog-primary">Create family tree</UButton>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { reactive, ref, useId, watch } from 'vue'
 
 const emit = defineEmits<{
   created: []
@@ -172,6 +136,7 @@ const emit = defineEmits<{
 
 const isOpen = ref(false)
 const saving = ref(false)
+const formId = useId()
 const error = ref('')
 const success = ref('')
 
@@ -194,6 +159,8 @@ function resetForm() {
   error.value = ''
   success.value = ''
 }
+
+watch(isOpen, open => { if (!open) resetForm() })
 
 function closeModal() {
   if (saving.value) return

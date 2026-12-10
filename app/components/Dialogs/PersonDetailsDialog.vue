@@ -1,10 +1,9 @@
 
 <template>
-    <UDrawer v-model:open="open" direction="right" :handle="false"
-        :title="fullName || 'Family member details'" description="Profile, relationships and memories">
-        <template #content>
-            <div class="h-full w-[min(100vw,28rem)] overflow-y-auto flex flex-col p-0 bg-[#FFFCF6] dark:bg-gray-900 border-l border-l-[#E2D7BD]">
-                <div class="flex justify-between items-center p-5">
+    <AppDialog v-model:open="open" :title="fullName || 'Family member details'" :busy="isSaving || isAddingMemory">
+        <template #body>
+            <div class="min-w-0">
+                <div class="flex flex-wrap justify-between items-center gap-2 pb-3">
                     <UBadge :ui="{ base: 'bg-[#F5DCC9] rounded-full text-[#8A2E0F] px-2.5 py-1' }">
                         <span class="mr-2 text-xl">·</span>
                         {{ person?.relationLabel ?? 'Family member' }}
@@ -24,8 +23,6 @@
                             class="cursor-pointer"
                             @click="startEdit"
                         />
-
-                        <UButton color="neutral" variant="ghost" icon="i-heroicons-x-mark" aria-label="Close person details" @click="open = false" class="pl-4 cursor-pointer" />
                     </div>
                 </div>
 
@@ -579,11 +576,12 @@
                 </form>
             </div>
         </template>
-    </UDrawer>
+    </AppDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue'
+import { useQueryClient } from '@tanstack/vue-query'
 import { Bird, MapPin, MoveRightIcon } from 'lucide-vue-next'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
 import { completeResidence, residenceLabel, type ResidenceValue } from '~/utils/residenceSearch'
@@ -735,6 +733,7 @@ const canMakeChanges = computed(() =>
 )
 
 const toast = useToast()
+const queryClient = useQueryClient()
 
 const { data: person, isPending, isError } =
     treeApiFactory.queries.usePerson(toRef(props, 'personId'))
@@ -1161,6 +1160,7 @@ async function submitMemory(): Promise<void> {
         const body = new FormData()
         body.set('title', memoryForm.value.title.trim())
         body.set('personId', person.value.id)
+        if (props.treeId) body.set('treeId', props.treeId)
         if (memoryForm.value.story.trim()) body.set('story', memoryForm.value.story.trim())
         if (memoryForm.value.location.trim()) body.set('location', memoryForm.value.location.trim())
         if (memoryForm.value.year) body.set('year', String(memoryForm.value.year))
@@ -1172,6 +1172,9 @@ async function submitMemory(): Promise<void> {
         })
 
         localMemories.value.unshift(created)
+        void queryClient.invalidateQueries({ queryKey: ['memories'] })
+        void queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] })
+        void queryClient.invalidateQueries({ queryKey: ['activity'] })
         memoryForm.value = { title: '', year: '', location: '', story: '' }
         showAddMemory.value = false
 
@@ -1194,7 +1197,7 @@ async function loadPersonMemories(targetPersonId: string | null): Promise<void> 
     try {
         fetchedMemories.value = await $fetch<PersonMemoryItem[]>('/api/memories', {
             credentials: 'include',
-            query: { personId: targetPersonId },
+            query: { personId: targetPersonId, treeId: props.treeId ?? undefined },
         })
     } catch {
         fetchedMemories.value = []

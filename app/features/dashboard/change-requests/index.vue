@@ -128,7 +128,7 @@
               type="button"
               class="px-4 py-2 text-sm rounded border border-[#D8B8A8] text-[#A33A20] hover:bg-[#FCEDE7] cursor-pointer disabled:opacity-50"
               :disabled="processingId === request.id"
-              @click="reviewRequest(request, false)"
+              @click="reviewDecision = { request, approved: false }"
             >
               Reject
             </button>
@@ -137,7 +137,7 @@
               type="button"
               class="px-4 py-2 text-sm rounded bg-[#1F1A14] text-[#FFFCF6] hover:bg-[#403528] cursor-pointer disabled:opacity-50"
               :disabled="processingId === request.id"
-              @click="reviewRequest(request, true)"
+              @click="reviewDecision = { request, approved: true }"
             >
               {{ processingId === request.id ? "Processing..." : "Approve" }}
             </button>
@@ -145,6 +145,20 @@
         </article>
       </div>
     </div>
+    <AppDialog :open="!!reviewDecision" :title="reviewDecision?.approved ? 'Approve change request?' : 'Reject change request?'"
+      size="small" :busy="!!processingId" @update:open="$event || (reviewDecision = null)">
+      <template #body>
+        <p class="text-sm">{{ reviewDecision?.approved
+          ? 'Approving this request applies the changes to the family tree.'
+          : 'Rejecting this request closes it and keeps the current family records.' }}</p>
+      </template>
+      <template #footer>
+        <UButton type="button" variant="ghost" color="neutral" :disabled="!!processingId" @click="reviewDecision = null">Cancel</UButton>
+        <UButton type="button" :loading="!!processingId" class="dialog-primary" @click="reviewRequest">
+          {{ reviewDecision?.approved ? 'Approve change' : 'Reject change' }}
+        </UButton>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -206,16 +220,12 @@ async function fetchRequests() {
   }
 }
 
-async function reviewRequest(request: ChangeRequestItem, approved: boolean) {
+const reviewDecision = ref<{ request: ChangeRequestItem; approved: boolean } | null>(null);
+
+async function reviewRequest() {
+  if (!reviewDecision.value || processingId.value) return;
+  const { request, approved } = reviewDecision.value;
   if (!request.id) return;
-
-  const confirmed = window.confirm(
-    approved
-      ? "Approve this change request? The approved changes will be applied to the official family tree."
-      : "Reject this change request? The proposed changes will not be applied."
-  );
-
-  if (!confirmed) return;
 
   processingId.value = request.id;
   actionError.value[request.id] = "";
@@ -244,6 +254,7 @@ async function reviewRequest(request: ChangeRequestItem, approved: boolean) {
     actionError.value[request.id] =
       error?.message || "Could not process this request.";
   } finally {
+    reviewDecision.value = null;
     processingId.value = null;
   }
 }
