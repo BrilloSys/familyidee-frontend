@@ -14,7 +14,7 @@
         <NuxtLink :to="{ query: { section: 'lookups', lookup: item.key } }"
           class="flex h-full min-h-12 items-center justify-between gap-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-panel)] px-3.5 py-2.5 text-sm font-semibold transition hover:border-[var(--portal-accent)] hover:bg-[var(--portal-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]">
           {{ item.label }}
-          <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-[var(--portal-muted)]" aria-hidden="true" />
+          <ChevronRight class="size-4 shrink-0 text-[var(--portal-muted)]" aria-hidden="true" />
         </NuxtLink>
       </li>
     </ul>
@@ -22,7 +22,9 @@
 
   <section v-else class="space-y-5">
     <UButton v-if="isLookup" :to="{ query: { section: 'lookups' } }" :active="false"
-      variant="ghost" color="neutral" icon="i-lucide-arrow-left" class="-ml-2">All lookups</UButton>
+      variant="ghost" color="neutral" class="-ml-2">
+      <ArrowLeft class="size-4" aria-hidden="true" />All lookups
+    </UButton>
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 ref="heading" tabindex="-1" class="text-xl font-bold">{{ group?.label ?? 'Reference catalogs' }}</h2>
@@ -123,6 +125,7 @@
 
 <script setup lang="ts">
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { ArrowLeft, ChevronRight } from 'lucide-vue-next'
 import { useLookupOptions, type LookupChoice } from '~/composables/usePortalLookups'
 import type { ResidenceValue } from '~/utils/residenceSearch'
 import { officeError, type OfficePage } from './manage'

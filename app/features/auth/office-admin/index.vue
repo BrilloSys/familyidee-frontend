@@ -31,11 +31,13 @@
       </div>
     </div>
     <template v-else>
-      <nav aria-label="Office sections" class="flex flex-wrap gap-1.5 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-2">
-        <UButton v-for="item in navigation" :key="item.id" :icon="item.icon"
+      <nav aria-label="Office sections" class="flex flex-wrap gap-1 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-2">
+        <UButton v-for="item in navigation" :key="item.id"
           :to="{ query: { section: item.id } }" :active="activeSection === item.id"
           :variant="activeSection === item.id ? 'soft' : 'ghost'" :color="activeSection === item.id ? 'primary' : 'neutral'"
-          :aria-current="activeSection === item.id ? 'page' : undefined" class="min-h-10">{{ item.label }}</UButton>
+          :aria-current="activeSection === item.id ? 'page' : undefined" class="min-h-10 gap-1.5 px-2.5">
+          <component :is="item.icon" class="size-4 shrink-0" aria-hidden="true" />{{ item.label }}
+        </UButton>
       </nav>
       <div class="min-w-0">
         <!-- API error -->
@@ -68,12 +70,12 @@
           <nav v-if="quickActions.length" aria-label="Office workspace" class="mb-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <NuxtLink v-for="item in quickActions" :key="item.id" :to="{ query: { section: item.id } }"
               class="flex min-w-0 items-start gap-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-4 transition hover:border-[var(--portal-accent)] hover:bg-[var(--portal-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]">
-              <UIcon :name="item.icon" class="mt-0.5 size-5 shrink-0 text-[var(--portal-accent)]" aria-hidden="true" />
+              <component :is="item.icon" class="mt-0.5 size-5 shrink-0 text-[var(--portal-accent)]" aria-hidden="true" />
               <div class="min-w-0">
                 <p class="font-semibold text-sm">{{ item.label }}</p>
                 <p class="mt-1 text-xs text-[var(--portal-muted)]">{{ item.description }}</p>
               </div>
-              <UIcon name="i-lucide-chevron-right" class="ml-auto size-4 shrink-0 text-[var(--portal-muted)]" aria-hidden="true" />
+              <ChevronRight class="ml-auto size-4 shrink-0 text-[var(--portal-muted)]" aria-hidden="true" />
             </NuxtLink>
           </nav>
 
@@ -519,8 +521,14 @@ import OfficeCatalogs from './OfficeCatalogs.vue'
 import OfficeAudit from './OfficeAudit.vue'
 
 import {
+  BookOpen,
+  ChevronRight,
   FileUp,
   GitBranch,
+  History,
+  LayoutDashboard,
+  ListFilter,
+  ShieldCheck,
   Users
 } from "lucide-vue-next";
 
@@ -679,14 +687,14 @@ const isPreviewLoading = ref(false);
 // =====================================================
 
 const sections = [
-  { id: 'overview', label: 'Overview', icon: 'i-lucide-layout-dashboard', permission: 'office.overview' },
-  { id: 'users', label: 'User accounts', description: 'Create accounts, edit profiles and manage access.', icon: 'i-lucide-users', permission: 'office.users' },
-  { id: 'roles', label: 'Roles and permissions', description: 'Create roles and set what each role can do.', icon: 'i-lucide-shield-check', permission: 'office.roles' },
-  { id: 'lookups', label: 'Lookups', description: 'Manage dropdowns and other choices across the portal.', icon: 'i-lucide-list-filter', permission: 'office.lookups' },
-  { id: 'catalogs', label: 'Reference catalogs', description: 'Manage clans and praises, totems, kinship terms and places.', icon: 'i-lucide-book-open', permission: 'office.lookups' },
-  { id: 'trees', label: 'Family trees', description: 'View the platform’s registered trees.', icon: 'i-lucide-git-branch', permission: 'office.trees' },
-  { id: 'documents', label: 'Documents', description: 'Upload and review family documents.', icon: 'i-lucide-file-up', permission: 'office.documents' },
-  { id: 'audit', label: 'Audit logs', description: 'Review changes made in Office Admin.', icon: 'i-lucide-history', permission: 'office.audit' },
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard, permission: 'office.overview' },
+  { id: 'users', label: 'User accounts', description: 'Create accounts, edit profiles and manage access.', icon: Users, permission: 'office.users' },
+  { id: 'roles', label: 'Roles and permissions', description: 'Create roles and set what each role can do.', icon: ShieldCheck, permission: 'office.roles' },
+  { id: 'lookups', label: 'Lookups', description: 'Manage dropdowns and other choices across the portal.', icon: ListFilter, permission: 'office.lookups' },
+  { id: 'catalogs', label: 'Reference catalogs', description: 'Manage clans and praises, totems, kinship terms and places.', icon: BookOpen, permission: 'office.lookups' },
+  { id: 'trees', label: 'Family trees', description: 'View the platform’s registered trees.', icon: GitBranch, permission: 'office.trees' },
+  { id: 'documents', label: 'Documents', description: 'Upload and review family documents.', icon: FileUp, permission: 'office.documents' },
+  { id: 'audit', label: 'Audit logs', description: 'Review changes made in Office Admin.', icon: History, permission: 'office.audit' },
 ] as const;
 const navigation = computed(() => sections.filter(item => permitted(item.permission)));
 const requestedSection = computed(() => sections.find(item => item.id === route.query.section));
