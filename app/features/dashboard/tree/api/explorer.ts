@@ -1,5 +1,5 @@
 import countries from './residence-countries.json' with { type: 'json' }
-import type { ExplorerArchive, ExplorerPlace, ResidenceKind, TreeLocation, TreeResponse } from './types'
+import type { ExplorerArchive, ExplorerPlace, RelationshipBond, ResidenceKind, TreeLocation, TreeResponse } from './types'
 
 const countryInfo: Record<string, { iso3: string; name: string }> = countries
 
@@ -54,7 +54,7 @@ function recordPlace(location: TreeLocation, places: Map<string, ExplorerPlace>,
   const name = city || country || countryCode
   if (!name) return null
 
-  const id = JSON.stringify([placeNameKey(name), placeNameKey(countryCode || country)])
+  const id = location.placeId ? 'geonames:' + location.placeId : JSON.stringify([placeNameKey(name), placeNameKey(countryCode || country)])
   const { latitude: lat, longitude: lon } = location
   const coordinates = typeof lat === 'number' && typeof lon === 'number' &&
     Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat !== 0 || lon !== 0)
@@ -62,7 +62,8 @@ function recordPlace(location: TreeLocation, places: Map<string, ExplorerPlace>,
 
   const existing = places.get(id)
   if (!existing) {
-    places.set(id, { id, name, city, country, countryCode, coordinates })
+    places.set(id, { id, name, city, region: location.region, country, countryCode, coordinates,
+      approximate: location.placeId ? true : undefined })
   } else {
     existing.city ||= city
     existing.country ||= country
@@ -76,8 +77,10 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
   const byId = new Map(nodes.map(node => [node.id, node]))
   const parents = new Map<string, Set<string>>()
   const partners = new Map<string, Set<string>>()
+  const siblings = new Map<string, Set<string>>()
   const places = new Map<string, ExplorerPlace>()
   const partnerRelationshipIds: Record<string, string> = {}
+  const relationshipBonds: Record<string, RelationshipBond> = {}
   const countryCodes = new Map<string, string>()
 
   function linkParent(parentId: string, childId: string) {
@@ -107,8 +110,12 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
 
   for (const edge of tree.edges ?? []) {
     const kind = edge.relationType?.trim().toLowerCase()
+    if (edge.bond) relationshipBonds[partnerKey(edge.source, edge.target)] = edge.bond
     if (kind === 'spouse' || kind === 'partner' || kind === 'husband' || kind === 'wife') {
       linkPartners(edge.source, edge.target, edge.relationshipId)
+    } else if ((kind === 'sibling' || kind === 'brother' || kind === 'sister') && edge.source !== edge.target && byId.has(edge.source) && byId.has(edge.target)) {
+      addLink(siblings, edge.source, edge.target)
+      addLink(siblings, edge.target, edge.source)
     } else if (!byId.get(edge.target)?.data.parentIds &&
       (kind === 'parent' || (!kind && (!edge.sourceHandle || edge.sourceHandle === 'bottom')))) {
       linkParent(edge.source, edge.target)
@@ -131,6 +138,7 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
     role: tree.role,
     permissions: tree.permissions,
     partnerRelationshipIds,
+    relationshipBonds,
     name: tree.treeName?.trim() || 'Your family tree',
     viewerId,
     illustrative,
@@ -144,7 +152,7 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
       })
       return {
         id,
-        firstName: data.name?.trim() || 'Unnamed',
+        firstName: data.name?.trim() || (data.surname?.trim() ? '' : 'Unnamed'),
         lastName: data.surname?.trim() || '',
         birthYear: recordedYear(data.yearOfBirth),
         deathYear: recordedYear(data.yearOfDeath),
@@ -153,7 +161,11 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
           : generationForRow.get(position.y) ?? 1,
         branch: data.lineageSide?.trim() || 'Unassigned',
         parentIds: [...(parents.get(id) ?? [])],
+        motherId: data.motherId,
+        fatherId: data.fatherId,
+        gender: data.gender,
         partnerIds: [...(partners.get(id) ?? [])],
+        siblingIds: [...(siblings.get(id) ?? [])],
         residences,
         profileImageUrl: data.profileImageUrl,
         totemKey: data.totemKey,

@@ -54,6 +54,7 @@ import {
   type UseMutationOptions,
 } from "@tanstack/vue-query";
 import type { RegisterRequest, RegisterResponse, UserDto } from "./types";
+import { clearLeafDraft } from '~/features/onboarding/draft'
 
 const useRegister = (payload?: {
   options?: UseMutationOptions<
@@ -86,7 +87,10 @@ const useLogout = () => {
   return useMutation({
     mutationFn: () => useWretch("base").url("/api/auth/logout").post().res(),
     // wipe cached data so the next account never sees the previous one's tree
-    onSettled: () => queryClient.clear(),
+    onSettled: () => {
+      clearLeafDraft()
+      queryClient.clear()
+    },
   });
 };
 

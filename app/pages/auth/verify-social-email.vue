@@ -1,7 +1,5 @@
 <template>
-  <main class="min-h-screen flex items-center justify-center p-5">
-    <div class="w-full max-w-sm space-y-5">
-      <AppLogo />
+  <section class="space-y-5">
       <h1 class="text-3xl font-semibold text-[#181D27]">
         {{ pending?.requiresCode ? 'Verify your email' : 'Finish creating your account' }}
       </h1>
@@ -62,17 +60,18 @@
         </UButton>
       </form>
 
-      <NuxtLink :to="pending?.returnPath ?? '/auth/signup'" class="block text-sm text-[#E74B0C] hover:underline">
+      <NuxtLink :to="pending?.returnPath ?? '/auth/signup'" class="block text-sm text-[#9e380f] hover:underline">
         Back to sign up
       </NuxtLink>
-    </div>
-  </main>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAsyncData, useRoute } from '#imports'
 import useWretch from '~/composables/use-wretch'
+
+definePageMeta({ layout: 'onboarding' })
 
 const route = useRoute()
 

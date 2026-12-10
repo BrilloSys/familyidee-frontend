@@ -8,7 +8,8 @@
       <UButton
         v-for="provider in available"
         :key="provider"
-        :href="signInUrl(provider)"
+        :href="signupBlocked ? undefined : signInUrl(provider)"
+        :disabled="signupBlocked"
         :label="`${action} with ${provider}`"
         external
         color="neutral"
@@ -45,7 +46,10 @@ import { Info } from 'lucide-vue-next'
 import { useAsyncData, useRoute } from '#imports'
 import useWretch from '~/composables/use-wretch'
 
-const props = defineProps<{ mode: 'signup' | 'login'; separator?: boolean; invitedEmail?: string }>()
+const props = defineProps<{
+  mode: 'signup' | 'login'; separator?: boolean; invitedEmail?: string;
+  signupBlocked?: boolean; consentVersion?: string;
+}>()
 const route = useRoute()
 const providers = ['Google', 'Facebook', 'Apple'] as const
 type Provider = typeof providers[number]
@@ -78,6 +82,7 @@ const errors: Record<string, string> = {
   LoginNotAllowed: 'Please verify your Family iD email address before signing in.',
   TwoFactorRequired: 'Use your existing Family iD sign-in method to complete two-factor authentication.',
   InvitationPendingApproval: 'Your family invitation is awaiting approval from your family administrator.',
+  PolicyRequired: 'Review and accept the current signup policies, then try again.',
   PersonMatchAmbiguous: 'Your email matches a family record that needs review. Contact your family administrator.',
   MembershipLinkFailed: 'We couldn’t link your family membership. Contact your family administrator.',
   EmailConfirmationFailed: 'We couldn’t verify your email address. Please try again.',
@@ -93,6 +98,7 @@ const errorMessage = computed(() => {
 function signInUrl(provider: Provider) {
   const query = new URLSearchParams({ provider, returnUrl: `/auth/${props.mode}` })
   if (props.mode === 'signup' && props.invitedEmail) query.set('invitedEmail', props.invitedEmail)
+  if (props.mode === 'signup' && props.consentVersion) query.set('acceptedPolicyVersion', props.consentVersion)
   return `/api/auth/external-login?${query}`
 }
 </script>

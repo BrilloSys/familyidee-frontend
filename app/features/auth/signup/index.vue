@@ -1,423 +1,133 @@
-
 <template>
-  <div class="flex justify-between items-center h-screen p-5">
-    <div
-      v-if="showCreateAccountFields"
-      class="h-full w-full md:w-3/5 relative flex items-center justify-center"
-    >
-      <div
-        @click="goBackFromForm"
-        class="absolute cursor-pointer top-5 left-5 flex justify-start gap-x-2"
-      >
-        <ArrowLeft color="#535862" />
-        <span class="text-[#535862]">Back</span>
+  <section class="signup">
+    <template v-if="step === 1">
+      <h1 class="welcome">Carry your people <em>forward.</em></h1>
+      <p>Start a private family tree and keep the names, places and stories your family wants to pass on.</p>
+      <div class="actions">
+        <UButton class="primary" @click="step = 2">Begin your tree</UButton>
+        <UButton color="neutral" variant="ghost" @click="showTour = true">Take a quick tour</UButton>
       </div>
-
-      <div
-        class="w-full md:w-2/3 px-5 md:px-0 2xl:px-36 flex flex-col items-center justify-center mt-28 md:mt-0"
-      >
-        <AppLogo class="mb-8" />
-
-        <h1 class="text-3xl font-semibold mb-5 text-[#181D27]">
-          Create an account
-        </h1>
-
-        <p class="text-[#535862] mb-7.5">
-          {{ isInvitedRegistration
-            ? "Complete your registration to join your family tree."
-            : "Start your 30-day free trial."
-          }}
-        </p>
-
-        <div
-          v-if="isInvitedRegistration"
-          class="w-full bg-orange-50 border border-orange-200 rounded-md p-3 mb-5 text-sm text-[#535862]"
-        >
-          Your invitation has been approved! Register using the email address
-          provided by your family tree administrator. You will join the
-          existing family tree without creating another one.
+      <FamilyGuide v-model:open="showTour" preview @action="step = 2" />
+    </template>
+    <template v-else>
+      <h1>{{ invitedEmail ? 'Join your family tree' : 'What should we put on the first leaf?' }}</h1>
+      <p>{{ invitedEmail ? 'Use the email address on your approved family invitation.' : 'Use the name your family knows you by.' }}</p>
+      <div v-if="policy" class="consent">
+        <input id="signup-consent" v-model="accepted" type="checkbox" />
+        <label for="signup-consent">I have read and agree to the
+          <a :href="policy.privacyUrl" target="_blank" rel="noopener noreferrer">POPIA Notice</a>,
+          <a :href="policy.termsUrl" target="_blank" rel="noopener noreferrer">Terms of Service</a> and
+          <a :href="policy.usageUrl" target="_blank" rel="noopener noreferrer">Usage Policy</a>.
+        </label>
+      </div>
+      <SocialSignInButtons mode="signup" :invited-email="invitedEmail" :signup-blocked="consentRequired || policyPending"
+        :consent-version="accepted ? policy?.version : undefined" separator />
+      <form class="space-y-3" @submit.prevent="register">
+        <FirstLeafFields v-model="leaf" :names-only="!!invitedEmail" />
+        <UFormField label="Email" required>
+          <UInput v-model="email" required type="email" :readonly="!!invitedEmail" autocomplete="email" class="w-full" />
+        </UFormField>
+        <UFormField label="Password" required>
+          <UInput v-model="password" required :type="showPassword ? 'text' : 'password'" :minlength="8"
+            autocomplete="new-password" class="w-full">
+            <template #trailing>
+              <button type="button" class="show-password" @click="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
+            </template>
+          </UInput>
+        </UFormField>
+        <UFormField label="Phone number (optional)">
+          <UInput v-model="phoneNumber" type="tel" autocomplete="tel" class="w-full" />
+        </UFormField>
+        <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
+        <div class="actions">
+          <UButton v-if="!invitedEmail" color="neutral" variant="ghost" type="button" @click="back">Back</UButton>
+          <UButton type="submit" class="primary" :loading="pending" :disabled="pending || consentRequired || policyPending">Continue with email</UButton>
         </div>
-
-        <form @submit.prevent="onRegisterUser">
-          <div
-            class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-1 gap-5 w-full"
-          >
-            <div>
-              <p class="text-xs text-[#414651] 2xl:text-base">
-                Name <span class="text-red-400">*</span>
-              </p>
-              <UInput
-                placeholder="Enter your name"
-                size="xl"
-                class="w-full mt-1.5"
-                v-model="formDetails.firstName"
-              />
-            </div>
-
-            <div>
-              <p class="text-xs text-[#414651] 2xl:text-base">
-                Surname <span class="text-red-400">*</span>
-              </p>
-              <UInput
-                placeholder="Enter your surname"
-                size="xl"
-                class="w-full mt-1.5"
-                v-model="formDetails.lastName"
-              />
-            </div>
-
-            <div>
-              <p class="text-xs text-[#414651] 2xl:text-base">
-                Email <span class="text-red-400">*</span>
-              </p>
-              <UInput
-                placeholder="Enter your email"
-                size="xl"
-                class="w-full mt-1.5"
-                v-model="formDetails.email"
-                :disabled="isInvitedRegistration"
-              />
-            </div>
-
-            <div>
-              <p class="text-xs text-[#414651] 2xl:text-base">
-                Phone Number <span class="text-red-400">*</span>
-              </p>
-              <UInput
-                placeholder="Enter your phone number"
-                size="xl"
-                v-model="formDetails.phoneNumber"
-                class="w-full mt-1.5"
-              />
-            </div>
-
-            <div>
-              <p class="text-xs text-[#414651] 2xl:text-base">
-                Password <span class="text-red-400">*</span>
-              </p>
-              <UInput
-                placeholder="Enter your password"
-                size="xl"
-                class="w-full mt-1.5"
-                type="password"
-                v-model="formDetails.password"
-              />
-            </div>
-
-            <div>
-              <p class="text-xs text-[#414651] 2xl:text-base">
-                Confirm Password <span class="text-red-400">*</span>
-              </p>
-              <UInput
-                placeholder="Confirm your password"
-                size="xl"
-                v-model="formDetails.confirPassword"
-                type="password"
-                class="w-full mt-1.5"
-              />
-            </div>
-          </div>
-
-          <div class="flex flex-col justify-start items-center gap-3 w-full">
-            <div class="flex justify-between items-center mt-7.5 w-full">
-              <UCheckbox label="Remember for 30 days" />
-
-              <NuxtLink
-                to="/auth/forgot-password"
-                class="text-sm md:text-base text-[#414651]"
-              >
-                Forgot password
-              </NuxtLink>
-            </div>
-
-            <UButton
-              type="submit"
-              :loading="isRegistering"
-              :class="[
-                'rounded-md p-3 md:p-5 md:py-2.5 px-5 w-full flex justify-center items-center transition-colors duration-200',
-                disableButton
-                  ? 'bg-gray-300! cursor-not-allowed text-white'
-                  : 'bg-[#E74B0C] hover:bg-[#cf4209] text-white',
-              ]"
-              :disabled="disableButton || isRegistering"
-            >
-              Get Started
-            </UButton>
-
-          </div>
-        </form>
-
-        <SocialSignInButtons mode="signup" :invited-email="invitedEmail" class="mt-3" />
-
-        <p class="my-5 text-[#535862]">
-          Already have an account?
-          <NuxtLink to="/auth/login" class="text-[#E74B0C] hover:underline">
-            Sign in
-          </NuxtLink>
-        </p>
-      </div>
-    </div>
-
-    <div
-      v-else
-      class="h-full w-full md:w-3/5 relative flex items-center justify-center"
-    >
-      <NuxtLink
-        @click="resetFormValues()"
-        to="/"
-        class="absolute top-5 left-5 flex justify-start gap-x-2"
-      >
-        <ArrowLeft color="#535862" />
-        <span class="text-[#535862]">Back</span>
-      </NuxtLink>
-
-      <div
-        class="w-full md:w-2/3 px-5 md:px-16 2xl:px-36 flex flex-col items-center justify-center"
-      >
-        <AppLogo class="mb-8" />
-
-        <h1 class="text-3xl font-semibold text-[#181D27] mb-5">
-          Create an account
-        </h1>
-
-        <p class="text-[#535862] mb-7.5">
-          Start your 30-day free trial.
-        </p>
-
-        <SocialSignInButtons mode="signup" :invited-email="invitedEmail" separator />
-
-        <div class="flex flex-col justify-start items-center gap-3 w-full">
-          <UInput
-            v-model="formDetails.email"
-            placeholder="Enter your email"
-            size="xl"
-            class="w-full"
-          />
-
-          <UButton
-            :disabled="disableGetStartedInitialButton"
-            @click="showCreateAccountFields = true"
-            :class="[
-              'rounded-md p-3 md:p-5 md:py-2.5 px-5 w-full flex justify-center items-center transition-colors duration-200',
-              disableGetStartedInitialButton
-                ? 'bg-gray-300! cursor-not-allowed text-white'
-                : 'bg-[#E74B0C] hover:bg-[#cf4209] text-white',
-            ]"
-          >
-            Get Started
-          </UButton>
-        </div>
-
-        <p class="my-5 text-[#535862]">
-          Already have an account?
-          <NuxtLink to="/auth/login" class="text-[#E74B0C] hover:underline">
-            Log in
-          </NuxtLink>
-        </p>
-      </div>
-    </div>
-
-    <div class="rounded-md h-full w-2/5 hidden md:block">
-      <img
-        src="/images/create.jpg"
-        class="w-full rounded-xl h-full object-cover"
-      />
-    </div>
-  </div>
+      </form>
+    </template>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft } from "lucide-vue-next";
-import { computed, ref, onMounted } from "vue";
-import { authApiFactory } from "../api";
-import SocialSignInButtons from "../SocialSignInButtons.vue";
-import { useRouter, useRoute } from "vue-router";
-import { useToast } from "#imports";
+import { computed, ref } from 'vue'
+import SocialSignInButtons from '../SocialSignInButtons.vue'
+import FirstLeafFields from '~/features/onboarding/FirstLeafFields.vue'
+import { clearLeafDraft, emptyLeaf, readLeafDraft, saveLeafDraft } from '~/features/onboarding/draft'
+import { completeResidence } from '~/utils/residenceSearch'
 
-const router = useRouter();
-const route = useRoute();
-const toast = useToast();
+interface SignupPolicy { version: string; privacyUrl: string; termsUrl: string; usageUrl: string }
 
-const showCreateAccountFields = ref<boolean>(false);
+const route = useRoute()
+const invitedEmail = computed(() => route.query.invited === 'true' && typeof route.query.email === 'string' ? route.query.email : undefined)
+const step = useState('registration-step', () => 1)
+step.value = invitedEmail.value || route.query.error || route.query.step === 'profile' ? 2 : 1
+const showTour = ref(false)
+const email = ref(invitedEmail.value ?? (typeof route.query.email === 'string' ? route.query.email : ''))
+const leaf = ref(import.meta.client && email.value ? readLeafDraft(email.value) ?? emptyLeaf() : emptyLeaf())
+const phoneNumber = ref('')
+const password = ref('')
+const showPassword = ref(false)
+const error = ref('')
+const pending = ref(false)
+const developmentCode = useState<string | null>('registration-development-code', () => null)
+const accepted = ref(false)
+const { data, pending: policyPending, refresh: refreshPolicy } = useAsyncData('signup-policy',
+  () => $fetch<{ policy: SignupPolicy | null }>('/api/auth/signup-policy'),
+  { default: () => ({ policy: null }), server: false })
+const policy = computed(() => data.value?.policy)
+const consentRequired = computed(() => !!policy.value && !accepted.value)
 
-const isInvitedRegistration = computed(
-  () => route.query.invited === "true"
-);
-const invitedEmail = computed(() =>
-  isInvitedRegistration.value && typeof route.query.email === "string"
-    ? route.query.email
-    : undefined,
-);
-
-const formDetails = ref({
-  email: "",
-  password: "",
-  confirPassword: "",
-  firstName: "",
-  lastName: "",
-  phoneNumber: "",
-});
-
-onMounted(() => {
-  if (invitedEmail.value) {
-    formDetails.value.email = invitedEmail.value;
-    showCreateAccountFields.value = true;
-  }
-});
-
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+function back() {
+  clearLeafDraft()
+  password.value = ''
+  error.value = ''
+  step.value = 1
 }
 
-const disableGetStartedInitialButton = computed<boolean>(() => {
-  return (
-    formDetails.value.email.trim().length === 0 ||
-    !isValidEmail(formDetails.value.email)
-  );
-});
+async function register() {
+  if (pending.value || consentRequired.value) return
+  error.value = ''
+  if (!completeResidence(leaf.value.birthplace)) {
+    error.value = 'Select a birthplace suggestion or enter its city or town.'
+    return
+  }
 
-const disableButton = computed<boolean>(() => {
-  const form = formDetails.value;
-
-  return (
-    form.firstName.trim().length === 0 ||
-    form.lastName.trim().length === 0 ||
-    form.confirPassword.trim().length === 0 ||
-    form.phoneNumber.trim().length === 0 ||
-    form.email.trim().length === 0 ||
-    form.password.trim().length === 0 ||
-    form.password.trim() !== form.confirPassword.trim()
-  );
-});
-
-const { mutate: register, isPending: isRegistering } =
-  authApiFactory.mutations.useRegister({
-    options: {
-      onSuccess(response: any): void {
-        const firstName =
-          response?.firstName ??
-          response?.data?.firstName ??
-          formDetails.value.firstName ??
-          "there";
-
-        const registeredEmail =
-          response?.email ??
-          response?.data?.email ??
-          formDetails.value.email;
-
-        toast.add({
-          title: "Account created!",
-          description: `Welcome, ${firstName}! Please verify your email to continue.`,
-          color: "success",
-        });
-
-        // Keep the form values until navigation completes.
-        // OTP verification needs the email address.
-        router.push({
-          path: "/auth/verify-registration",
-          query: {
-            email: registeredEmail,
-            invited: isInvitedRegistration.value ? "true" : "false",
-          },
-        });
+  pending.value = true
+  try {
+    const answer = await $fetch<{ email: string; devCode?: string | null }>('/api/auth/register', {
+      method: 'POST',
+      body: {
+        email: email.value.trim(), password: password.value, phoneNumber: phoneNumber.value.trim() || null,
+        firstName: leaf.value.firstName.trim(), lastName: leaf.value.lastName.trim(),
+        acceptedTerms: accepted.value, acceptedPolicyVersion: accepted.value ? policy.value?.version : undefined,
       },
-
-      onError(error: any): void {
-        console.error("Registration error:", error);
-
-        const exactMessage = extractErrorMessage(error);
-
-        toast.add({
-          title: "Registration Failed",
-          description: exactMessage,
-          color: "error",
-        });
-      },
-    },
-  });
-
-function resetFormValues(): void {
-  if (isInvitedRegistration.value) return;
-
-  formDetails.value = {
-    email: "",
-    password: "",
-    confirPassword: "",
-    firstName: "",
-    lastName: "",
-    phoneNumber: "",
-  };
-}
-
-function goBackFromForm(): void {
-  if (isInvitedRegistration.value) {
-    return;
-  }
-
-  showCreateAccountFields.value = false;
-}
-
-function onRegisterUser(): void {
-  if (disableButton.value || isRegistering.value) return;
-
-  register({
-    firstName: formDetails.value.firstName,
-    lastName: formDetails.value.lastName,
-    email: formDetails.value.email.trim(),
-    password: formDetails.value.password,
-    phoneNumber: formDetails.value.phoneNumber,
-  });
-}
-
-function extractErrorMessage(error: any): string {
-  const raw = error?.json ?? error?.text ?? error?.message;
-
-  let data: any = null;
-
-  if (typeof raw === "string") {
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      return raw;
+    })
+    password.value = ''
+    developmentCode.value = answer.devCode ?? null
+    if (!invitedEmail.value) saveLeafDraft(answer.email, leaf.value)
+    await navigateTo({ path: '/auth/verify-registration', query: { email: answer.email, invited: invitedEmail.value ? 'true' : undefined } })
+  } catch (exception) {
+    const failure = exception as { data?: { message?: string; errors?: Record<string, string[]>; code?: string } }
+    if (failure.data?.code === 'PolicyRequired') {
+      accepted.value = false
+      await refreshPolicy()
     }
-  } else if (typeof raw === "object") {
-    data = raw;
+    error.value = failure.data?.message ?? Object.values(failure.data?.errors ?? {}).flat()[0] ?? 'We couldn’t start your signup. Please try again.'
+  } finally {
+    pending.value = false
   }
-
-  if (!data) {
-    return (
-      error?.message ||
-      "Unable to reach the server. Please check your connection."
-    );
-  }
-
-  if (
-    data.errors &&
-    typeof data.errors === "object" &&
-    !Array.isArray(data.errors)
-  ) {
-    const messages = Object.values(data.errors).flat() as string[];
-
-    if (messages.length > 0) {
-      return messages.join(" ");
-    }
-  }
-
-  if (Array.isArray(data)) {
-    const descriptions = data
-      .map((e: any) => e.description || e.message)
-      .filter(Boolean);
-
-    if (descriptions.length > 0) {
-      return descriptions.join(" ");
-    }
-  }
-
-  return (
-    data.detail ||
-    data.message ||
-    data.title ||
-    "Registration failed. Please check your inputs."
-  );
 }
 </script>
+
+<style scoped>
+.signup h1 { font-weight: 750; font-size: clamp(1.75rem, 3vw, 2.6rem); line-height: 1.1; letter-spacing: -.045em; }
+.signup h1.welcome { font-size: clamp(2.4rem, 5vw, 4.45rem); max-width: 11ch; }
+.welcome em { color: var(--registration-accent, #b8431a); }
+.signup > p { margin: .75rem 0 1.55rem; line-height: 1.55; color: #5c4b36; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding-top: .5rem; }
+.primary { border-radius: 2rem; padding: .65rem 1.15rem; color: #fff; background: #b8431a; }
+.primary:hover { background: #8a2e0f; }
+.consent { display: flex; gap: .6rem; align-items: flex-start; margin-bottom: .85rem; font-size: .875rem; }
+.consent input { accent-color: #b8431a; margin-top: .25rem; }
+.consent a, .show-password { color: #9e380f; text-decoration: underline; }
+</style>

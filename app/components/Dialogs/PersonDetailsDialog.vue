@@ -132,14 +132,14 @@
                                     <span class="w-2 h-2 rounded-full bg-[#2E7D6B] shrink-0" />
                                     <p class="text-xs text-[#1F1A14]">
                                         <span class="font-bold">Current:</span>
-                                        {{ currentLocation.city }}, {{ currentLocation.country }}
+                                        {{ residenceLabel(currentLocation) }}
                                     </p>
                                 </div>
                                 <div v-if="historicalLocation" class="flex items-center gap-x-2">
                                     <span class="w-2 h-2 rounded-full bg-[#C88A2E] shrink-0" />
                                     <p class="text-xs text-[#1F1A14]">
                                         <span class="font-bold">Historical / Birth:</span>
-                                        {{ historicalLocation.city }}, {{ historicalLocation.country }}
+                                        {{ residenceLabel(historicalLocation) }}
                                     </p>
                                 </div>
                             </div>
@@ -198,6 +198,7 @@
                                     </p>
                                     <p class="text-xs text-[#8A2E0F]">
                                         {{ relationship.relationshipLabel || relationship.relationshipType }}
+                                        <span v-if="relationship.bond"> · {{ bondLabels[relationship.bond] }}</span>
                                     </p>
                                     <p
                                         v-if="relationship.lineageSide && relationship.lineageSide.toLowerCase() !== 'neutral'"
@@ -348,6 +349,18 @@
                             <p class="text-[10.5px] text-[#6B5D43] uppercase">Added</p>
                             <p class="text-xs text-[#1F1A14]">{{ addedLabel }}</p>
                         </div>
+                        <div v-if="person.birthPlace">
+                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Birthplace</p>
+                            <p class="text-xs text-[#1F1A14]">{{ person.birthPlace }}</p>
+                        </div>
+                        <div v-if="person.race">
+                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Race</p>
+                            <p class="text-xs text-[#1F1A14]">{{ person.race }}</p>
+                        </div>
+                        <div v-if="typeof person.isRoyalLineage === 'boolean'">
+                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Royal lineage</p>
+                            <p class="text-xs text-[#1F1A14]">{{ person.isRoyalLineage ? 'Yes' : 'No' }}</p>
+                        </div>
                     </div>
 
                     <USeparator class="mt-5" />
@@ -461,12 +474,12 @@
 
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">First name *</label>
-                            <UInput v-model="form.firstName" aria-label="First name" required class="w-full" />
+                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">First name</label>
+                            <UInput v-model="form.firstName" aria-label="First name" class="w-full" />
                         </div>
                         <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Last name *</label>
-                            <UInput v-model="form.lastName" aria-label="Last name" required class="w-full" />
+                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Last name</label>
+                            <UInput v-model="form.lastName" aria-label="Last name" class="w-full" />
                         </div>
                     </div>
 
@@ -520,30 +533,22 @@
                     </div>
 
                     <div class="border border-[#E2D7BD] rounded bg-[#F5EEDF]/60 p-3 space-y-3">
-                        <label class="block text-[10.5px] text-[#6B5D43] uppercase">Locations (Earth View)</label>
-
-                        <div class="space-y-1.5">
-                            <div class="flex items-center gap-x-1.5">
-                                <span class="w-2 h-2 rounded-full bg-[#2E7D6B]" />
-                                <span class="text-xs font-medium text-[#1F1A14]">Current residence</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <UInput v-model="form.currentCity" placeholder="City (e.g. Polokwane)" class="w-full" />
-                                <UInput v-model="form.currentCountry" placeholder="Country (e.g. South Africa)" class="w-full" />
-                            </div>
-                        </div>
-
-                        <div class="space-y-1.5 pt-2 border-t border-[#E2D7BD]/70">
-                            <div class="flex items-center gap-x-1.5">
-                                <span class="w-2 h-2 rounded-full bg-[#C88A2E]" />
-                                <span class="text-xs font-medium text-[#1F1A14]">Historical / Birthplace</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <UInput v-model="form.historicalCity" placeholder="City (e.g. London)" class="w-full" />
-                                <UInput v-model="form.historicalCountry" placeholder="Country (e.g. United Kingdom)" class="w-full" />
-                            </div>
-                        </div>
+                        <ResidenceField v-model="form.currentResidence" label="Living place" />
+                        <ResidenceField v-model="form.historicalResidence" label="Birthplace or historical residence" />
                     </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <UFormField label="Race (optional)">
+                            <UInput v-model="form.race" :maxlength="60" class="w-full" />
+                        </UFormField>
+                        <UFormField label="Royal lineage (optional)">
+                            <USelect v-model="form.royalStatus" :items="royalStatuses" class="w-full" />
+                        </UFormField>
+                    </div>
+
+                    <UFormField v-if="!form.birthDate" label="Birth year (optional)">
+                        <UInput v-model="form.birthYear" type="number" min="1" :max="new Date().getFullYear()" class="w-full" />
+                    </UFormField>
 
                     <UCheckbox v-model="form.isLiving" label="This person is living" />
 
@@ -581,6 +586,7 @@
 import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue'
 import { Bird, MapPin, MoveRightIcon } from 'lucide-vue-next'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
+import { completeResidence, residenceLabel, type ResidenceValue } from '~/utils/residenceSearch'
 import { useToast } from '#imports'
 import {
     useIndigenousLanguage,
@@ -680,7 +686,12 @@ interface TreePersonOption {
     gender?: string | null
 }
 
+const bondLabels = {
+    blood: 'By blood', adopted: 'Adopted', 'maternal-name': 'Carries maternal surname', undisclosed: 'Prefer not to say',
+} as const
+
 interface PersonRelationshipItem {
+    bond?: keyof typeof bondLabels | null
     id?: string | null
     relationshipType: string
     relationshipLabel: string
@@ -697,15 +708,7 @@ interface PersonRelationshipItem {
     }
 }
 
-interface PersonLocationItem {
-    id?: string
-    city: string
-    country: string
-    countryCode?: string
-    latitude?: number
-    longitude?: number
-    type: number | 'Current' | 'Historical'
-}
+
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ addRelative: [] }>()
@@ -793,13 +796,15 @@ const emptyForm = () => ({
     isLiving: true,
     biography: '',
     totemKey: undefined as string | undefined,
-    currentCity: '',
-    currentCountry: '',
-    historicalCity: '',
-    historicalCountry: '',
+    birthYear: '',
+    currentResidence: null as ResidenceValue | null,
+    historicalResidence: null as ResidenceValue | null,
+    race: '',
+    royalStatus: 'Unspecified',
 })
 
 const form = ref(emptyForm())
+const royalStatuses = ['Unspecified', 'Yes', 'No']
 
 // Family relationships
 
@@ -1025,21 +1030,22 @@ async function saveRelationship(): Promise<void> {
 
 // Locations
 
-const currentLocation = computed<PersonLocationItem | null>(() => {
-    const locations = ((person.value as any)?.locations ?? []) as PersonLocationItem[]
+const currentLocation = computed(() => findResidence('current'))
+const historicalLocation = computed(() => findResidence('historical'))
 
-    return locations.find(location =>
-        location.type === 1 || location.type === 'Current'
-    ) ?? null
-})
+function findResidence(kind: 'current' | 'historical'): ResidenceValue | null {
+    const numericType = kind === 'current' ? 1 : 2
+    const location = person.value?.locations?.find(item => item.type === numericType ||
+        String(item.type).toLowerCase() === kind)
+    if (!location) return null
 
-const historicalLocation = computed<PersonLocationItem | null>(() => {
-    const locations = ((person.value as any)?.locations ?? []) as PersonLocationItem[]
-
-    return locations.find(location =>
-        location.type === 2 || location.type === 'Historical'
-    ) ?? null
-})
+    return {
+        city: location.city ?? '', country: location.country ?? '', region: location.region,
+        countryCode: location.countryCode ?? undefined, placeId: location.placeId ?? undefined,
+        latitude: location.latitude || location.longitude ? location.latitude : undefined,
+        longitude: location.latitude || location.longitude ? location.longitude : undefined,
+    }
+}
 
 // Totems
 
@@ -1214,10 +1220,11 @@ function startEdit(): void {
         isLiving: p.isLiving,
         biography: p.biography ?? '',
         totemKey: p.totemKey ?? p.totem ?? undefined,
-        currentCity: currentLocation.value?.city ?? '',
-        currentCountry: currentLocation.value?.country ?? '',
-        historicalCity: historicalLocation.value?.city ?? '',
-        historicalCountry: historicalLocation.value?.country ?? '',
+        birthYear: person.value?.birthYear?.toString() ?? '',
+        currentResidence: currentLocation.value,
+        historicalResidence: historicalLocation.value,
+        race: person.value?.race ?? '',
+        royalStatus: person.value?.isRoyalLineage == null ? 'Unspecified' : person.value.isRoyalLineage ? 'Yes' : 'No',
     }
 
     showNewTotemInput.value = false
@@ -1243,6 +1250,19 @@ async function save(): Promise<void> {
 
     saveError.value = ''
 
+    if (!form.value.firstName.trim() && !form.value.lastName.trim()) {
+        saveError.value = 'Enter a first name or surname.'
+        return
+    }
+
+    const currentChanged = JSON.stringify(form.value.currentResidence) !== JSON.stringify(currentLocation.value)
+    const historicalChanged = JSON.stringify(form.value.historicalResidence) !== JSON.stringify(historicalLocation.value)
+    if ((currentChanged && !completeResidence(form.value.currentResidence)) ||
+        (historicalChanged && !completeResidence(form.value.historicalResidence))) {
+        saveError.value = 'Choose a location or enter its city or town.'
+        return
+    }
+
     const personChanges = {
         firstName: form.value.firstName.trim(),
         lastName: form.value.lastName.trim(),
@@ -1254,10 +1274,11 @@ async function save(): Promise<void> {
         totemKey: form.value.totemKey
             ? form.value.totemKey.trim()
             : null,
-        currentCity: form.value.currentCity.trim() || null,
-        currentCountry: form.value.currentCountry.trim() || null,
-        historicalCity: form.value.historicalCity.trim() || null,
-        historicalCountry: form.value.historicalCountry.trim() || null,
+        birthYear: form.value.birthYear && !form.value.birthDate ? Number(form.value.birthYear) : null,
+        currentResidence: currentChanged ? form.value.currentResidence : undefined,
+        historicalResidence: historicalChanged ? form.value.historicalResidence : undefined,
+        race: form.value.race.trim() || null,
+        isRoyalLineage: form.value.royalStatus === 'Unspecified' ? null : form.value.royalStatus === 'Yes',
     }
 
     try {
@@ -1275,7 +1296,7 @@ async function save(): Promise<void> {
         } else {
             await submitChangeRequest(
                 'UpdatePerson',
-                { person: personChanges },
+                { person: { ...personChanges, dateOfBirth: personChanges.birthDate, dateOfDeath: personChanges.deathDate } },
                 person.value.id
             )
 
@@ -1327,7 +1348,7 @@ watch(
 
 const fullName = computed(() =>
     person.value
-        ? `${person.value.firstName} ${person.value.lastName}`.trim()
+        ? [person.value.firstName, person.value.additionalName, person.value.lastName].filter(Boolean).join(' ')
         : ''
 )
 

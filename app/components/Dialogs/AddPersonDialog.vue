@@ -1,117 +1,293 @@
 <template>
-  <UModal
-    v-model:open="open"
-    :title="relativeTo ? 'Add relative' : 'Add person'"
-    :description="relativeTo ? 'Add a family member related to ' + relativeTo.name + '.' : 'Add a member to the family tree.'"
-    :close="!isPending"
-    :dismissible="!isPending"
-  >
+  <UDrawer v-model:open="open" direction="bottom" title="Add a person"
+    :description="relativeTo ? 'Adding a relative of ' + relativeTo.name : 'Add a member to the family tree.'"
+    :dismissible="!pending" :close="!pending"
+    :ui="{
+      content: theme === 'heritage' ? 'mx-auto max-w-[90rem] rounded-t-3xl bg-[#fffcf6]' : 'mx-auto max-w-[90rem] rounded-t-3xl bg-white',
+      overlay: 'bg-[#262019]/45 backdrop-blur-[2px]',
+      description: 'sr-only',
+      body: 'overflow-y-auto max-h-[70dvh]',
+      footer: 'border-t border-[#e8ded1]',
+    }">
     <template #body>
-      <form class="space-y-4" @submit.prevent="handleSubmit">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField label="First name" required>
-            <UInput v-model="form.firstName" required maxlength="100" autocomplete="given-name" class="w-full" />
-          </UFormField>
-          <UFormField label="Surname" required>
-            <UInput v-model="form.lastName" required maxlength="100" autocomplete="family-name" class="w-full" />
-          </UFormField>
-          <UFormField label="Birth year">
-            <UInput v-model="form.birthYear" type="number" min="1" max="9999" class="w-full" />
-          </UFormField>
-          <UFormField label="Gender">
-            <USelect v-model="form.gender" :items="genders" placeholder="Choose a value" class="w-full" />
-          </UFormField>
+      <form :id="formId" class="relative-sheet" :data-theme="theme" @submit.prevent="submit">
+        <div v-if="relativeTo" class="anchor">
+          <UAvatar :src="relativeTo.profileImageUrl || totemImage(relativeTo.totemKey)" :alt="relativeTo.name" size="md" />
+          <span>Adding a relative of <strong>{{ relativeTo.name }}</strong></span>
         </div>
-        <UFormField label="Relationship" :required="!!relativeTo"
-          :help="relativeTo ? undefined : 'Enter the relationship in English or your preferred Indigenous language.'">
-          <USelect v-if="relativeTo" v-model="form.relationType" :items="relationships"
-            placeholder="Choose a relationship" class="w-full" />
-          <UInput v-else v-model="form.relationType" placeholder="Parent" class="w-full" />
-        </UFormField>
-        <UFormField label="Email address (optional)"
-          help="A verified email can help link this person’s account to this tree.">
-          <UInput v-model="form.email" type="email" autocomplete="email" class="w-full" />
-        </UFormField>
-        <UFormField label="Totem (optional)">
-          <UInput v-model="form.totem" placeholder="e.g. Ndlovu" class="w-full" />
-        </UFormField>
-        <p v-if="errorMessage" role="alert" class="text-sm text-red-700">{{ errorMessage }}</p>
-        <div class="flex justify-end gap-2">
-          <UButton type="button" color="neutral" variant="ghost" :disabled="isPending" @click="open = false">Cancel</UButton>
-          <UButton type="submit" :loading="isPending" :disabled="isPending || (!!relativeTo && !form.relationType)"
-            class="bg-[#8a2e0f] text-white hover:bg-[#6b2f0e]">Add to tree</UButton>
+        <div v-if="relativeTo" class="choices" role="group" aria-label="Person source">
+          <button type="button" class="chip" :aria-pressed="tab === 'new'" @click="changeTab('new')">New person</button>
+          <button type="button" class="chip" :aria-pressed="tab === 'existing'" @click="changeTab('existing')">From this tree</button>
         </div>
+
+        <details v-if="relativeTo" class="muted">
+          <summary class="w-fit cursor-pointer font-semibold">How this works</summary>
+          <p class="mt-2">Choose how this person relates to {{ relativeTo.name }}. You can add someone with an unknown name or link a person already in the tree.</p>
+        </details>
+
+        <div v-if="tab === 'new' && relativeTo" class="space-y-2">
+          <div class="totem-choice">
+            <UAvatar :src="totemImage(form.totemKey || relativeTo.totemKey)" alt="Totem" size="lg" />
+            <div>
+              <strong>Totem</strong>
+              <p class="muted">{{ totemDescription }}</p>
+            </div>
+            <button type="button" class="text-button" :aria-expanded="showTotems" @click="showTotems = !showTotems">{{ showTotems ? 'Done' : 'Change' }}</button>
+          </div>
+          <div v-if="showTotems" class="choices" role="group" aria-label="Totem choices">
+            <button type="button" class="chip" :aria-pressed="!form.totemKey" @click="form.totemKey = ''">Keep inherited totem</button>
+            <button v-for="choice in totems" :key="choice.vernac" type="button" class="chip totem-chip"
+              :aria-label="choice.englishName" :aria-pressed="form.totemKey === choice.vernac" @click="form.totemKey = choice.vernac">
+              <img v-if="totemImage(choice.vernac)" :src="totemImage(choice.vernac)" alt="" width="28" height="28" />
+              <span>{{ choice.englishName }}</span>
+            </button>
+          </div>
+        </div>
+
+        <UFormField label="Relationship" :required="!!relativeTo">
+          <USelectMenu v-if="relativeTo" v-model="form.relativeType" :items="relationships" placeholder="Choose a relationship" class="w-full" />
+          <UInput v-else v-model="form.adminRelationship" placeholder="Enter the relationship" class="w-full" />
+        </UFormField>
+        <fieldset v-if="relativeTo && (form.relativeType === 'Parent' || (tab === 'existing' && form.relativeType && placeholderRole(form.relativeType) === 'Child'))" class="lineage-side">
+          <legend>Family side</legend>
+          <div class="choices">
+            <button v-for="side in sides" :key="side" type="button" class="chip"
+              :disabled="form.relativeType === 'Parent' && !!(side === 'Maternal' ? relativeTo.motherId : relativeTo.fatherId)"
+              :aria-pressed="form.lineageSide === side"
+              @click="form.lineageSide = form.lineageSide === side ? 'Neutral' : side">{{ side }}</button>
+          </div>
+        </fieldset>
+
+        <template v-if="tab === 'existing'">
+          <UFormField label="Family member" required>
+            <USelectMenu v-model="form.existingId" :items="personOptions" value-key="value" :loading="peopleLoading"
+              placeholder="Search this tree" class="w-full" />
+          </UFormField>
+          <p v-if="!peopleLoading && !personOptions.length" class="muted">There are no other profiles to link.</p>
+        </template>
+        <template v-else>
+          <div class="person-grid">
+            <UFormField :label="relativeTo ? 'First name (optional)' : 'First name'" :required="!relativeTo">
+              <UInput v-model="form.firstName" :placeholder="relativeTo ? 'Leave blank if unknown' : undefined" :required="!relativeTo" :maxlength="100" autocomplete="given-name" class="w-full" />
+            </UFormField>
+            <UFormField :label="relativeTo ? 'Surname (optional)' : 'Surname'" :required="!relativeTo">
+              <UInput v-model="form.lastName" :required="!relativeTo" :maxlength="100" autocomplete="family-name" class="w-full" />
+            </UFormField>
+            <UFormField label="Birth year (optional)">
+              <UInput v-model="form.birthYear" type="number" min="1" :max="new Date().getFullYear()" class="w-full" />
+            </UFormField>
+            <UFormField label="Life status">
+              <USelect v-model="form.lifeStatus" :items="lifeOptions" class="w-full" />
+            </UFormField>
+            <p v-if="inferredGender" class="muted">Gender is set to <strong>{{ inferredGender }}</strong> for this relationship.</p>
+            <UFormField v-else label="Gender (optional)">
+              <USelect v-model="form.gender" :items="genders" class="w-full" />
+            </UFormField>
+            <UFormField v-if="!relativeTo" label="Totem (optional)">
+              <UInput v-model="form.totemKey" placeholder="e.g. ndlovu" class="w-full" />
+            </UFormField>
+          </div>
+
+          <p v-if="relativeTo && form.relativeType && !form.firstName.trim() && !form.lastName.trim()" class="muted">
+            This person will appear as <strong>Unknown {{ form.relativeType ? placeholderRole(form.relativeType) : 'Relative' }}</strong>. You can add their name later.
+          </p>
+          <button type="button" class="text-button" :aria-expanded="extra" @click="extra = !extra">{{ extra ? 'Hide extra details' : 'Add more details' }}</button>
+          <div v-if="extra" class="person-grid">
+            <ResidenceField v-model="form.historicalResidence" label="Birthplace" />
+            <ResidenceField v-if="form.lifeStatus === 'Alive'" v-model="form.currentResidence" label="Living place" />
+            <UFormField label="Race (optional)" help="Leave blank if you prefer not to say.">
+              <UInput v-model="form.race" :maxlength="60" class="w-full" />
+            </UFormField>
+            <fieldset class="lineage-side">
+              <legend>Royal lineage (optional)</legend>
+              <div class="choices">
+                <button v-for="choice in royalOptions" :key="choice.label" type="button" class="chip"
+                  :aria-pressed="form.royal === choice.value" @click="form.royal = choice.value">{{ choice.label }}</button>
+              </div>
+            </fieldset>
+            <UFormField label="Email address (optional)" help="A verified email can help link their account to this tree.">
+              <UInput v-model="form.email" type="email" autocomplete="email" class="w-full" />
+            </UFormField>
+          </div>
+        </template>
+
+        <fieldset v-if="relativeTo && (extra || tab === 'existing')" class="lineage-side">
+          <legend>Connection type (optional)</legend>
+          <div class="choices">
+            <button v-for="choice in bonds" :key="choice.label" type="button" class="chip"
+              :aria-pressed="form.bond === choice.value" @click="form.bond = form.bond === choice.value ? null : choice.value">{{ choice.label }}</button>
+          </div>
+        </fieldset>
+        <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
       </form>
     </template>
-  </UModal>
+    <template #footer>
+      <UButton type="submit" :form="formId" class="submit" block :loading="pending"
+        :disabled="pending || (!!relativeTo && !form.relativeType) || (tab === 'existing' && !form.existingId)">
+        {{ tab === 'existing' ? 'Link family member' : 'Add to tree' }}
+      </UButton>
+    </template>
+  </UDrawer>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
+import type { RelativeTarget, RelativeType, RelationshipBond } from '~/features/dashboard/tree/api/types'
+import { completeResidence, type ResidenceValue } from '~/utils/residenceSearch'
+import { builtInTotems, totemImage, type TotemChoice } from '~/utils/totemCatalog'
 
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{
-  treeId?: string
-  relativeTo?: { id: string; name: string; hasParents: boolean }
-}>()
-
-const relationships = ['Parent', 'Child', 'Sibling', 'Partner']
-type Gender = 'Female' | 'Male' | 'Other'
-const genders: Gender[] = ['Female', 'Male', 'Other']
-const errorMessage = ref('')
+const props = defineProps<{ treeId?: string; relativeTo?: RelativeTarget; initialRelationship?: RelativeType }>()
+const emit = defineEmits<{ saved: [personId: string] }>()
+const formId = useId()
+const theme = useState('family-explorer-theme', () => 'familyid')
+const tab = ref<'new' | 'existing'>('new')
+const relationships: RelativeType[] = ['Parent', 'Mother', 'Father', 'Child', 'Son', 'Daughter',
+  'Sibling', 'Brother', 'Sister', 'Partner', 'Spouse', 'Husband', 'Wife']
+const sides = ['Maternal', 'Paternal'] as const
+const lifeOptions = ['Alive', 'Deceased']
+type Gender = 'Unknown' | 'Female' | 'Male' | 'Other'
+const genders: Gender[] = ['Unknown', 'Female', 'Male', 'Other']
+const bonds: { label: string; value: RelationshipBond | null }[] = [
+  { label: 'By blood', value: 'blood' }, { label: 'Adopted', value: 'adopted' },
+  { label: 'Carries maternal surname', value: 'maternal-name' }, { label: 'Prefer not to say', value: 'undisclosed' },
+]
+const royalOptions = [{ label: 'Unspecified', value: null }, { label: 'No', value: false }, { label: 'Yes', value: true }]
+const totems = ref(builtInTotems)
+const error = ref('')
+const extra = ref(false)
+const showTotems = ref(false)
 const form = ref(newForm())
-const { mutateAsync: addPerson, isPending } = treeApiFactory.mutations.useAddPerson()
+const { mutateAsync: addPerson, isPending: adding } = treeApiFactory.mutations.useAddPerson()
+const { mutateAsync: linkPerson, isPending: linking } = treeApiFactory.mutations.useCreateRelationship()
+const { data: people, isPending: peopleLoading } = treeApiFactory.queries.usePeople(computed(() => open.value && tab.value === 'existing'))
+const pending = computed(() => adding.value || linking.value)
+const impliedGender: Partial<Record<RelativeType, 'Female' | 'Male'>> = {
+  Mother: 'Female', Daughter: 'Female', Sister: 'Female', Wife: 'Female',
+  Father: 'Male', Son: 'Male', Brother: 'Male', Husband: 'Male',
+}
+const inferredGender = computed(() => form.value.relativeType ? impliedGender[form.value.relativeType] : undefined)
+
+function placeholderRole(type: RelativeType) {
+  if (type === 'Mother' || type === 'Father') return 'Parent'
+  if (type === 'Son' || type === 'Daughter') return 'Child'
+  if (type === 'Brother' || type === 'Sister') return 'Sibling'
+  if (type === 'Husband' || type === 'Wife' || type === 'Spouse') return 'Partner'
+  return type
+}
+const personOptions = computed(() => (people.value ?? []).filter(person => person.id !== props.relativeTo?.id)
+  .map(person => ({ value: person.id, label: [person.firstName, person.lastName].filter(Boolean).join(' ') })))
+const totemDescription = computed(() => form.value.totemKey
+  ? totems.value.find(totem => totem.vernac === form.value.totemKey)?.englishName ?? form.value.totemKey
+  : props.relativeTo?.totemKey ? 'Inherited from ' + props.relativeTo.name : 'Choose a totem for this relative')
 
 function newForm() {
   return {
-    firstName: '',
-    lastName: '',
-    birthYear: '',
-    email: '',
-    relationType: props.relativeTo ? '' : 'Parent',
-    totem: '',
-    gender: undefined as Gender | undefined,
+    firstName: '', lastName: '', birthYear: '', email: '', adminRelationship: 'Parent', totemKey: '',
+    relativeType: props.initialRelationship as RelativeType | undefined,
+    gender: 'Unknown' as Gender, lifeStatus: 'Alive',
+    lineageSide: suggestedSide(props.initialRelationship),
+    race: '', royal: null as boolean | null, bond: null as RelationshipBond | null,
+    currentResidence: null as ResidenceValue | null, historicalResidence: null as ResidenceValue | null,
+    existingId: undefined as string | undefined,
   }
 }
 
 watch(open, isOpen => {
   if (!isOpen) return
+  tab.value = 'new'
   form.value = newForm()
-  errorMessage.value = ''
+  extra.value = false
+  showTotems.value = false
+  error.value = ''
 })
 
-async function handleSubmit() {
-  if (isPending.value) return
-  errorMessage.value = ''
+function suggestedSide(type?: RelativeType): 'Neutral' | typeof sides[number] {
+  return type === 'Parent' && props.relativeTo?.motherId ? 'Paternal'
+    : type === 'Parent' && props.relativeTo?.fatherId ? 'Maternal' : 'Neutral'
+}
 
-  const { firstName, lastName, birthYear, gender, email, totem, relationType } = form.value
-  if (!firstName.trim() || !lastName.trim()) {
-    errorMessage.value = 'Enter a first name and surname.'
-    return
-  }
-  if (props.relativeTo && relationType === 'Sibling' && !props.relativeTo.hasParents) {
-    errorMessage.value = 'Record a parent first so the tree can connect the siblings.'
+watch(() => form.value.relativeType, type => { form.value.lineageSide = suggestedSide(type) })
+
+watch(showTotems, async visible => {
+  if (!visible) return
+  const available = await $fetch<TotemChoice[]>('/api/totems').catch(() => [])
+  if (available.length) totems.value = available
+})
+
+function changeTab(next: 'new' | 'existing') {
+  tab.value = next
+  error.value = ''
+}
+
+async function submit() {
+  if (pending.value) return
+  error.value = ''
+  const details = form.value
+  const target = props.relativeTo
+  if (target && !details.relativeType) return
+  if (tab.value === 'new' && (!completeResidence(details.currentResidence) || !completeResidence(details.historicalResidence))) {
+    error.value = 'Choose a suggested location or enter its city or town.'
     return
   }
 
   try {
-    await addPerson({
-      treeId: props.treeId,
-      targetPersonId: props.relativeTo?.id,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      relationType: relationType.trim() || undefined,
-      birthDate: birthYear ? String(birthYear).padStart(4, '0') + '-01-01' : null,
-      gender,
-      email: email.trim().toLowerCase() || undefined,
-      totem: totem.trim() || undefined,
-    })
+    if (tab.value === 'existing' && target && details.existingId && details.relativeType) {
+      const group = placeholderRole(details.relativeType)
+      const incomingParent = group === 'Parent'
+      const outgoingParent = group === 'Child'
+      if (outgoingParent && details.lineageSide === 'Neutral' && target.gender !== 'Male' && target.gender !== 'Female') {
+        error.value = 'Choose the family side to link an existing child.'
+        return
+      }
+      await linkPerson({
+        person1Id: incomingParent ? details.existingId : target.id,
+        person2Id: incomingParent ? target.id : details.existingId,
+        relationshipType: outgoingParent ? 'Parent' : details.relativeType,
+        lineageSide: details.lineageSide, bond: details.bond,
+        languageCode: 'en', customTerm: null, anniversaryDate: null,
+      })
+      emit('saved', details.existingId)
+    } else {
+      const saved = await addPerson({
+        treeId: props.treeId, targetPersonId: target?.id,
+        firstName: details.firstName.trim(), lastName: details.lastName.trim(),
+        relationType: target ? details.relativeType : details.adminRelationship.trim(),
+        birthYear: details.birthYear ? Number(details.birthYear) : null,
+        gender: inferredGender.value || (details.gender === 'Unknown' ? undefined : details.gender),
+        email: details.email.trim().toLowerCase() || undefined,
+        totemKey: details.totemKey || undefined, inheritTotem: !!target && !details.totemKey,
+        isLiving: details.lifeStatus === 'Alive', lineageSide: details.lineageSide, bond: details.bond,
+        race: details.race.trim() || null, isRoyalLineage: details.royal,
+        currentResidence: details.lifeStatus === 'Alive' ? details.currentResidence : null, historicalResidence: details.historicalResidence,
+      })
+      emit('saved', saved.id)
+    }
     open.value = false
-  } catch (error) {
-    const failure = error as { json?: { message?: string }; data?: { message?: string }; status?: number }
-    errorMessage.value = failure?.json?.message || failure?.data?.message ||
-      (failure?.status === 403 ? 'Your account cannot add a member to this tree.' : 'Couldn’t add this family member. Please try again.')
+  } catch (exception) {
+    const failure = exception as { json?: { message?: string; errors?: Record<string, string[]> }; data?: { message?: string }; status?: number }
+    error.value = failure.json?.message || failure.data?.message || Object.values(failure.json?.errors ?? {}).flat()[0] ||
+      (failure.status === 403 ? 'Your account cannot edit this tree.' : 'We couldn’t save this family member. Please try again.')
   }
 }
 </script>
+
+<style scoped>
+.relative-sheet { display: grid; gap: 1rem; padding: .75rem .15rem 1rem; font-size: .875rem; color: var(--portal-ink, #1a1206); }
+.relative-sheet[data-theme='heritage'] { --portal-ink: #1f1a14; --portal-muted: #6b5d43; --portal-sidebar: #fffcf6; --portal-border: #e2d7bd; --portal-hover: #f4ebd5; --portal-active: #f4dfcb; }
+.anchor,.totem-choice,.choices { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.anchor { padding: .75rem; border-radius: .8rem; background: var(--portal-hover,#f7f3ec); }
+.choices { row-gap: .4rem; }
+.chip { padding: .45rem .7rem; border-radius: 1.5rem; border: 1px solid var(--portal-border,#ddcfb9); font-weight: 560; }
+.chip[aria-pressed='true'] { border-color: #b8431a; background: var(--portal-active,#ffede5); color: var(--portal-accent,#8a2e0f); }
+.chip:disabled { opacity: .45; }
+.totem-chip { display: inline-flex; align-items: center; gap: .25rem; }
+.person-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .85rem; }
+.lineage-side legend { font-weight: 650; margin-bottom: .35rem; }
+.muted { color: var(--portal-muted,#6b5d43); }
+.text-button { color: var(--portal-accent,#9e380f); text-decoration: underline; justify-self: start; }
+.submit { min-width: 10rem; justify-content: center; border-radius: 2rem; background: #b8431a; color: #fff; }
+.submit:hover { background: #8a2e0f; }
+@media (max-width: 600px) { .person-grid { grid-template-columns: minmax(0,1fr); } .submit { flex: 1; } }
+</style>

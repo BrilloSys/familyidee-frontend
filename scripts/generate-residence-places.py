@@ -1,6 +1,7 @@
 """Build the Earth view city index from the GeoNames CC BY 4.0 gazetteer.
 
-Pass a directory containing countryInfo.txt, cities500.zip and ZA.zip from
+Pass a directory containing countryInfo.txt, cities500.zip, ZA.zip and
+admin1CodesASCII.txt from
 https://download.geonames.org/export/dump/. The South Africa extract adds
 smaller towns and villages to the worldwide cities and administrative seats.
 """
@@ -52,7 +53,45 @@ def matching_point(candidates, aliases_only):
     return None
 
 
-def generate(source, root):
+def aliases_for(other_names):
+    for alternate in other_names.split(","):
+        if alternate.isascii() and alternate.isupper() and len(alternate) <= 4:
+            continue  # Airport codes and abbreviated IDs.
+        if any(letter.isalpha() for letter in alternate) and "/" not in alternate and ":" not in alternate:
+            yield place_key(alternate)
+
+
+def write_suggestions(source, root, records):
+    regions = {}
+    for line in (source / "admin1CodesASCII.txt").read_text(encoding="utf-8").splitlines():
+        code, name, *_ = line.split("\t")
+        regions[code] = name
+    shard_count = 96
+    shards = [[] for _ in range(shard_count)]
+    for country, places in records.items():
+        for fields in places.values():
+            place_id, name, ascii_name, alternates, lat, lon, *_ = fields
+            primary = {place_key(name), place_key(ascii_name)}
+            keys = primary | set(aliases_for(alternates))
+            # Let users find both Cape Town and Capetown.
+            keys |= {key.replace(" ", "") for key in primary}
+            grouped = defaultdict(list)
+            for key in sorted(keys):
+                if 2 <= len(key) <= 80:
+                    grouped[(ord(key[0]) * 31 + ord(key[1])) % shard_count].append(key)
+            region = regions.get(f"{country}.{fields[10]}", "")
+            entry = [int(place_id), name, region, country, round(float(lat), 5), round(float(lon), 5), int(fields[14] or 0)]
+            for shard, matches in grouped.items():
+                shards[shard].append([*entry, matches])
+
+    output = root / "public/images/family-explorer/place-suggestions"
+    output.mkdir(parents=True, exist_ok=True)
+    for shard, entries in enumerate(shards):
+        data = json.dumps(entries, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        (output / f"{shard}.json.gz").write_bytes(gzip.compress(data, compresslevel=6, mtime=0))
+
+
+def generate(source, root, suggestions_only=False):
     countries = {}
     for line in (source / "countryInfo.txt").read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
@@ -64,6 +103,10 @@ def generate(source, root):
     for filename in ("cities500", "ZA"):
         for fields in populated_places(source / (filename + ".zip"), filename + ".txt"):
             records[fields[8]][fields[0]] = fields
+
+    write_suggestions(source, root, records)
+    if suggestions_only:
+        return
 
     output = root / "public/images/family-explorer/places"
     output.mkdir(parents=True, exist_ok=True)
@@ -80,13 +123,7 @@ def generate(source, root):
             for key in primary_names:
                 names[key].append(point)
 
-            alternate_keys = set()
-            for alternate in other_names.split(","):
-                if alternate.isascii() and alternate.isupper() and len(alternate) <= 4:
-                    continue  # Airport codes and abbreviated IDs.
-                if not any(letter.isalpha() for letter in alternate) or "/" in alternate or ":" in alternate:
-                    continue
-                alternate_keys.add(place_key(alternate))
+            alternate_keys = set(aliases_for(other_names))
             for key in alternate_keys - primary_names - {""}:
                 aliases[key].append(point)
 
@@ -101,4 +138,4 @@ def generate(source, root):
 
 
 if __name__ == "__main__":
-    generate(Path(sys.argv[1]), Path(__file__).resolve().parent.parent)
+    generate(Path(sys.argv[1]), Path(__file__).resolve().parent.parent, "--suggestions-only" in sys.argv[2:])

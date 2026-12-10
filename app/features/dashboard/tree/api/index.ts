@@ -34,11 +34,11 @@ const useDashboardSummary = () =>
     retry: false,
   })
 
-const usePeople = () =>
+const usePeople = (active?: Ref<boolean>) =>
   useQuery({
     queryKey: ['people'],
     queryFn: () => useWretch('base').url('/api/tree/people').get().json<PersonListItem[]>(),
-    enabled: import.meta.client,
+    enabled: computed(() => import.meta.client && (active?.value ?? true)),
     retry: false,
   })
 
@@ -87,7 +87,11 @@ const useCreateRelationship = () => {
   return useMutation({
     mutationFn: (payload: CreateRelationshipPayload) =>
       useWretch('base').url('/api/tree/relationships').json(payload).post().json<{ id: string }>(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tree'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tree'] })
+      queryClient.invalidateQueries({ queryKey: ['people'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] })
+    },
   })
 }
 

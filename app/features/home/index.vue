@@ -229,7 +229,7 @@
           <UButton to="/auth/login" class="bg-white order-2 flex justify-center p-3 w-full md:w-48 rounded-md border hover:bg-white border-[#D5D7DA] text-[#414651]">
             Learn more
           </UButton>
-          <UButton class="bg-[#E74B0C] w-full md:w-48 flex justify-center p-3 rounded-md hover:bg-[#cf4209] text-white">
+          <UButton to="/auth/signup" class="bg-[#E74B0C] w-full md:w-48 flex justify-center p-3 rounded-md hover:bg-[#cf4209] text-white">
             Get started
           </UButton>
       </div>

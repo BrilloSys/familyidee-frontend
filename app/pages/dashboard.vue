@@ -8,7 +8,8 @@ import DashboardPage from '~/features/dashboard/index.vue'
 
 
 definePageMeta({
-  layout: dashboardMeta.layout
+  layout: dashboardMeta.layout,
+  alias: '/home'
 })
 </script>
 

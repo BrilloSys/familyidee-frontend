@@ -1,18 +1,18 @@
 
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-[#FFFCF6] p-5">
-    <div class="w-full max-w-md flex flex-col items-center">
-      <AppLogo class="mb-8" />
+  <section class="space-y-4">
 
-      <h1 class="text-3xl font-semibold text-center text-[#181D27] mb-3">
+      <h1 class="text-3xl font-semibold text-[#1a1206]">
         Verify your email
       </h1>
 
-      <p class="text-[#535862] text-center mb-8">
+      <p class="text-[#5c4b36]">
         We've sent a six-digit verification code to
         <strong>{{ email }}</strong>.
-        Enter it below to complete your registration.
+        Enter it below to continue. The code expires in 10 minutes.
       </p>
+
+      <p v-if="developmentCode" class="text-sm text-[#5c4b36]">Development verification code <strong>{{ developmentCode }}</strong></p>
 
       <form class="w-full space-y-5" @submit.prevent="verifyCode">
         <div>
@@ -48,26 +48,23 @@
         </UButton>
       </form>
 
-      <p class="text-sm text-[#535862] mt-6 text-center">
-        Your verification code expires after 15 minutes.
-      </p>
-
       <NuxtLink
-        to="/auth/login"
-        class="text-[#E74B0C] hover:underline mt-5"
+        :to="{ path: '/auth/signup', query: { email, invited: route.query.invited, step: 'profile' } }"
+        class="inline-block text-[#9e380f] hover:underline"
       >
-        Back to login
+        Request another code
       </NuxtLink>
-    </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { clearLeafDraft } from "~/features/onboarding/draft";
 import { useRoute, useRouter } from "vue-router";
 
 const route = useRoute();
 const router = useRouter();
+const developmentCode = useState<string | null>("registration-development-code", () => null);
 
 const email = ref(
   typeof route.query.email === "string"
@@ -109,7 +106,13 @@ async function verifyCode() {
 
     const destination = response?.destination || "/dashboard";
 
-    await router.replace(destination);
+    developmentCode.value = null;
+    if (destination === "/onboarding") {
+      await router.replace({ path: "/onboarding", query: { step: "heritage" } });
+    } else {
+      clearLeafDraft();
+      await router.replace(destination);
+    }
   } catch (error: any) {
     errorMessage.value =
       error?.data?.message ||

@@ -7,5 +7,5 @@ import pageMeta from '~/features/auth/signup/signup.meta'
 import page from '~/features/auth/signup/index.vue'
 
 
-definePageMeta({...pageMeta})
+definePageMeta({ ...pageMeta, layout: 'onboarding' })
 </script>

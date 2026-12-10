@@ -1,542 +1,253 @@
 <template>
-  <div class="h-full w-full overflow-x-hidden">
-    <div class="flex flex-col gap-4 lg:flex-row lg:justify-between lg:items-start">
-      <div class="min-w-0">
-        <bread-crumb />
-        <h1
-          class="font-bold text-[#1F1A14] text-2xl 2xl:text-3xl leading-[1.15] tracking-[-0.025em] mt-1"
-        >
-          Welcome back, {{ summary?.user?.firstName }}
-        </h1>
-        <p class="text-[#535862]/70 font-thin mt-1 text-sm sm:text-base">
-          Heres what's new across your family tree
-        </p>
+  <div class="family-home">
+    <p v-if="summaryPending" role="status">Loading your family tree…</p>
+    <section v-else-if="!summary?.tree" class="home-card">
+      <h1>Welcome to Family iDee</h1>
+      <UButton to="/onboarding" class="accent-button">Set up your tree</UButton>
+    </section>
+    <template v-else>
+      <header class="home-heading">
+        <div>
+          <h1>Hi, {{ summary.user.firstName }}</h1>
+          <p>Here’s what’s new across your family.</p>
+        </div>
+        <div class="home-actions">
+          <UButton variant="ghost" color="neutral" icon="i-lucide-circle-help" @click="guideOpen = true">Quick tour</UButton>
+          <TopHeaderButtons :tree-id="summary.tree.id" :tree-name="summary.tree.name" hide-add />
+          <UButton v-if="canAdd" icon="i-lucide-plus" class="accent-button" @click="openAdd()">Add a person</UButton>
+        </div>
+      </header>
+      <div class="home-metrics" aria-label="Family archive counts">
+        <div v-for="item in metrics" :key="item.label" class="home-card metric">
+          <strong>{{ item.value }}</strong><span>{{ item.label }}</span>
+        </div>
       </div>
 
-      <div class="w-full lg:w-auto flex flex-wrap items-center gap-2">
-        <top-header-buttons
-          :tree-id="activeTreeId"
-          :tree-name="summary?.tree?.name ?? 'Family Tree'"
-        />
-      </div>
-    </div>
-
-    <!-- dashboard cards -->
-    <div
-      class="mt-6 w-full grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 items-stretch"
-    >
-      <div
-        class="border border-[#E2D7BD] rounded h-auto bg-[#FFFCF6] p-3.5 sm:p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)] flex flex-col justify-between"
-      >
-        <p class="text-[#6B5D43] text-xs sm:text-sm font-semibold">In your tree</p>
-
-        <h1 class="text-[#1F1A14] my-2 text-2xl sm:text-3xl font-bold">
-          {{ summary?.stats?.inYourTree ?? 0 }}
-        </h1>
-
-        <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
-          {{ summary?.tree?.generationsCount ?? 0 }}
-          {{ summary?.tree?.generationsCount === 1 ? "generation" : "generations" }}
-        </p>
-      </div>
-
-      <div
-        class="border border-[#E2D7BD] rounded h-auto bg-[#FFFCF6] p-3.5 sm:p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)] flex flex-col justify-between"
-      >
-        <p class="text-[#6B5D43] text-xs sm:text-sm font-semibold">Memories</p>
-
-        <h1 class="text-[#1F1A14] my-2 text-2xl sm:text-3xl font-bold">
-          {{ summary?.stats?.memoriesCount ?? 0 }}
-        </h1>
-
-        <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
-          {{ (summary?.stats?.memoriesCount ?? 0) > 0 ? "captured across generations" : "no memories yet" }}
-        </p>
-      </div>
-
-      <NuxtLink
-        to="/invites"
-        class="border border-[#E2D7BD] rounded h-auto bg-[#FFFCF6] p-3.5 sm:p-4 text-left hover:bg-white shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)] flex flex-col justify-between"
-      >
-        <p class="text-[#6B5D43] text-xs sm:text-sm font-semibold">Pending Invites</p>
-
-        <h1 class="text-[#1F1A14] my-2 text-2xl sm:text-3xl font-bold">
-          {{ summary?.stats?.pendingInvites ?? 0 }}
-        </h1>
-
-        <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
-          {{ (summary?.stats?.pendingInvites ?? 0) > 0 ? "awaiting reply" : "all caught up" }}
-        </p>
+      <NuxtLink :to="treeLink" class="home-card tree-preview">
+        <div class="preview-people" aria-hidden="true">
+          <UAvatar v-for="person in previewPeople" :key="person.id" :src="avatarFor(person)" :alt="person.name" size="lg" />
+        </div>
+        <div class="card-heading">
+          <div><h2>{{ summary.tree.name }}</h2><p>{{ summary.tree.memberCount }} people · {{ summary.tree.generationsCount }} generations</p></div>
+          <span class="open-tree">Open tree <IconArrowUpRight :size="16" aria-hidden="true" /></span>
+        </div>
       </NuxtLink>
 
-      <div
-        class="border border-[#E2D7BD] rounded h-auto bg-[#FFFCF6] p-3.5 sm:p-4 text-left shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)] flex flex-col justify-between"
-      >
-        <p class="text-[#6B5D43] text-xs sm:text-sm font-semibold">Tree storage</p>
-
-        <h1 class="text-[#1F1A14] my-2 text-2xl sm:text-3xl font-bold">...</h1>
-
-        <p class="text-[#9B8B6A] text-xs flex items-center justify-start gap-2">
-          3.1GB of 5GB
-        </p>
-      </div>
-    </div>
-
-    <!-- Tree + Coming up row -->
-    <div
-      class="w-full flex flex-col lg:flex-row justify-between items-stretch gap-5 my-5"
-    >
-      <div
-        class="w-full lg:w-2/3 bg-[#FFFCF6] border border-[#E2D7BD] rounded shadow-xs flex flex-col overflow-hidden min-h-[320px] sm:min-h-[360px]"
-      >
-        <div class="flex flex-wrap p-4 justify-between items-center gap-3">
-          <div class="min-w-0">
-            <h1 class="font-bold text-[#5A2308] text-lg tracking-[-0.01em]">
-              {{ summary?.tree?.name ?? "Your family tree" }}
-            </h1>
-            <p class="text-[#6B5D43] text-xs mt-0.5">
-              Started {{ formattedTreeDate }} - {{ summary?.tree?.memberCount ?? 0 }}
-              {{ summary?.tree?.memberCount === 1 ? "Member" : "Members" }} -
-              {{ summary?.tree?.generationsCount ?? 0 }}
-              {{ summary?.tree?.generationsCount === 1 ? "Generation" : "Generations" }}
-            </p>
-          </div>
-
-          <UButton
-            to="/tree"
-            class="bg-[#FBF6EE] text-sm flex justify-between items-center gap-x-1.5 rounded-3xl px-4 border hover:bg-white border-[#C8B98F] text-[#1F1A14] shrink-0"
-            :icon="ChevronsUpDown"
-          >
-            Open tree
-          </UButton>
+      <section v-if="nextBranch" class="home-card branch-card" aria-label="Continue your branch">
+        <div class="branch-meter" :style="{ '--branch-progress': nextBranch.progress + '%' }"
+          role="img" :aria-label="'First branch progress, ' + nextBranch.progress + ' percent'">
+          <span aria-hidden="true">{{ nextBranch.progress }}%</span>
         </div>
-
-        <div class="flex-1 min-h-[240px] overflow-hidden">
-          <tree-component :show-dates="true" />
-        </div>
-      </div>
-
-      <div
-        class="w-full lg:w-1/3 bg-[#FFFCF6] border border-[#E2D7BD] py-5 rounded shadow-xs overflow-auto"
-      >
-        <div class="px-4">
-          <h1 class="font-bold text-[#5A2308] text-lg tracking-[-0.01em]">
-            Coming up
-          </h1>
-          <p class="text-[#6b5d43] text-xs">
-            Birthdays & Anniversaries in the next 60 days
-          </p>
-        </div>
-
-        <USeparator class="my-4" color="neutral" />
-
-        <div class="mt-4">
-          <p v-if="upcomingLoading" class="px-4 text-xs text-[#6b5d43]">
-            Loading upcoming events...
-          </p>
-
-          <template v-else-if="upcomingMilestones.length">
-            <template v-for="(item, index) in upcomingMilestones" :key="item.id">
-              <UpcomingMilestoneItem
-                :avatar-url="item.avatarUrl"
-                :title="item.title"
-                :event-label="item.eventLabel"
-                :date-label="item.dateLabel"
-                :days-until="item.daysUntil"
-                class="cursor-pointer hover:bg-[#F5EEDF]/50 py-1 transition-colors"
-                @click="handleMilestoneClick(item)"
-              />
-
-              <USeparator
-                v-if="index < upcomingMilestones.length - 1"
-                class="my-4"
-                color="neutral"
-              />
-            </template>
-          </template>
-
-          <p v-else class="px-4 text-xs text-[#6b5d43]">
-            No birthdays or anniversaries in the next 60 days.
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Activity + Suggested next row -->
-    <div
-      class="w-full flex flex-col lg:flex-row justify-between items-stretch gap-5 pb-6"
-    >
-      <div
-        class="w-full lg:w-2/3 bg-[#FFFCF6] border border-[#E2D7BD] rounded shadow-xs overflow-auto"
-      >
-        <div class="flex px-4 sm:px-5 py-3 justify-between items-center">
-          <h1 class="font-bold text-[#5A2308] text-lg tracking-[-0.01em]">
-            Activity
-          </h1>
-          <NuxtLink
-            to="/dashboard/activity"
-            class="text-sm text-[#6B5D43] hover:text-[#1F1A14]"
-          >
-            View all
-          </NuxtLink>
-        </div>
-
-        <USeparator class="mb-4" color="neutral" />
-
-        <div v-if="activityPending" class="px-4 sm:px-5 pb-5 text-sm text-[#9B8B6A]">
-          Loading activity...
-        </div>
-
-        <div
-          v-else-if="!dashboardActivities.length"
-          class="px-4 sm:px-5 pb-5 text-sm text-[#9B8B6A]"
-        >
-          No activity recorded yet for this tree.
-        </div>
-
-        <div v-else class="pb-4">
-          <div
-            v-if="dashboardActivities[0]"
-            class="flex px-4 sm:px-5 justify-start items-start gap-x-3"
-          >
-            <UAvatar
-              class="w-10 h-10 shrink-0"
-              :src="dashboardActivities[0]?.avatarUrl || 'https://github.com/noook.png'"
-              :alt="dashboardActivities[0]?.actorName || 'Family member'"
-            />
-            <div class="text-sm min-w-0">
-              <p class="text-[#181D27] font-medium break-words">
-                {{ dashboardActivities[0]?.message }}
-              </p>
-              <p class="text-[#9B8B6A] text-xs font-thin mt-0.5">
-                {{ formatDateTime(dashboardActivities[0]?.createdAt) }}
-              </p>
-            </div>
-          </div>
-
-          <USeparator
-            v-if="dashboardActivities[1]"
-            class="my-4"
-            color="neutral"
-          />
-
-          <div
-            v-if="dashboardActivities[1]"
-            class="flex px-4 sm:px-5 justify-start items-start gap-x-3"
-          >
-            <UAvatar
-              class="w-10 h-10 shrink-0"
-              :src="dashboardActivities[1]?.avatarUrl || 'https://github.com/noook.png'"
-              :alt="dashboardActivities[1]?.actorName || 'Family member'"
-            />
-            <div class="text-sm min-w-0">
-              <p class="text-[#181D27] font-medium break-words">
-                {{ dashboardActivities[1]?.message }}
-              </p>
-              <p class="text-[#9B8B6A] text-xs font-thin mt-0.5">
-                {{ formatDateTime(dashboardActivities[1]?.createdAt) }}
-              </p>
-            </div>
-          </div>
-
-          <USeparator
-            v-if="dashboardActivities[2]"
-            class="my-4"
-            color="neutral"
-          />
-
-          <div
-            v-if="dashboardActivities[2]"
-            class="flex px-4 sm:px-5 justify-start items-start gap-x-3"
-          >
-            <UAvatar
-              class="w-10 h-10 shrink-0"
-              :src="dashboardActivities[2]?.avatarUrl || 'https://github.com/noook.png'"
-              :alt="dashboardActivities[2]?.actorName || 'Family member'"
-            />
-            <div class="text-sm min-w-0">
-              <p class="text-[#181D27] font-medium break-words">
-                {{ dashboardActivities[2]?.message }}
-              </p>
-              <p class="text-[#9B8B6A] text-xs font-thin mt-0.5">
-                {{ formatDateTime(dashboardActivities[2]?.createdAt) }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div
-        class="w-full lg:w-1/3 bg-[#FFFCF6] p-4 sm:p-5 border border-[#E2D7BD] rounded shadow-xs flex flex-col justify-between"
-      >
         <div>
-          <p
-            class="font-semibold tracking-[0.16em] font-mono text-xs text-[#B8431A] mb-2"
-          >
-            SUGGESTED NEXT
-          </p>
-          <h1
-            class="font-bold text-[#5A2308] leading-6 text-lg sm:text-xl tracking-[-0.01em]"
-          >
-            Add your great-grandparents on your mother's side.
-          </h1>
-          <p class="text-[#6B5D43] text-sm mt-3">
-            Vusi's parents are missing. Zanele mentioned them on her profile last
-            week — you can pull names from her note.
-          </p>
+          <h2>{{ nextBranch.title }}</h2>
         </div>
+        <UButton class="accent-button" @click="openAdd(nextBranch.relationship, nextBranch.target)">Continue branch</UButton>
+      </section>
 
-        <div class="flex flex-wrap justify-start items-center gap-2.5 mt-6">
-          <UButton
-            @click="isOpen = true"
-            class="bg-[#B8431A] flex justify-between items-center gap-x-1.5 text-sm rounded-3xl text-white px-4"
-            icon="i-lucide-plus"
-          >
-            Add Person
-          </UButton>
-          <UButton
-            class="bg-white flex justify-center p-2 text-sm rounded-md hover:bg-white text-[#414651] font-semibold"
-          >
-            Maybe Later
-          </UButton>
+      <section class="family-list">
+        <div class="card-heading"><h2>Family</h2><NuxtLink to="/people" class="text-link">See all</NuxtLink></div>
+        <p v-if="!previewPeople.length">Family profiles will appear here as you add them.</p>
+        <div v-else class="people-row">
+          <button v-for="person in previewPeople" :key="person.id" type="button" class="person-summary"
+            @click="openPerson(person.id)">
+            <UAvatar :src="avatarFor(person)" :alt="person.name" size="lg" />
+            <span>{{ person.name }}</span>
+          </button>
         </div>
+      </section>
+
+      <div class="home-secondary">
+        <section class="home-card">
+          <h2>Coming up</h2>
+          <p v-if="!upcoming?.length">No birthdays or anniversaries in the next 60 days.</p>
+          <ul v-else class="activity-items">
+            <li v-for="event in upcoming" :key="event.id">
+              <button type="button" class="text-link" @click="openPerson(event.memberId)">{{ event.title }}</button>
+              <span>{{ event.type }} · {{ formatDate(event.eventDate) }}</span>
+            </li>
+          </ul>
+        </section>
+        <section class="home-card">
+          <div class="card-heading"><h2>Activity</h2><NuxtLink to="/activity" class="text-link">View all</NuxtLink></div>
+          <p v-if="!activity?.length">No activity recorded yet for this tree.</p>
+          <ul v-else class="activity-items">
+            <li v-for="entry in activity" :key="entry.id"><span>{{ entry.message }}</span><time>{{ formatDate(entry.createdAt) }}</time></li>
+          </ul>
+        </section>
       </div>
-    </div>
-
-    <add-person-dialog v-model:open="isOpen" />
+      <FamilyGuide v-model:open="guideOpen" :can-add-parent="canAddParent" @dismiss="markGuideSeen" @action="openAdd('Parent')" />
+      <nav aria-label="Family navigation" class="home-tabs">
+        <NuxtLink to="/dashboard" aria-current="page"><House :size="19" /> Home</NuxtLink>
+        <NuxtLink :to="treeLink"><Network :size="19" /> Tree</NuxtLink>
+        <button type="button" class="add-tab" aria-label="Add a person" :disabled="!canAdd" @click="openAdd()"><Plus :size="22" /></button>
+        <NuxtLink to="/memories"><Images :size="19" /> Memories</NuxtLink>
+        <NuxtLink to="/people"><UsersRound :size="19" /> People</NuxtLink>
+      </nav>
+      <AddPersonDialog v-model:open="addOpen" :relative-to="addTarget" :initial-relationship="initialRelationship"
+        @saved="refreshHomeUpdates" />
+      <PersonDetailsDialog v-model:open="personOpen" :person-id="personId" :tree-id="summary.tree.id"
+        :can-edit="!!graph?.permissions?.canEditOfficialRecords" :can-submit-changes="!!graph?.permissions?.canSubmitChanges"
+        :can-add-memory="graph?.role === 'owner'" show-edit-actions @add-relative="addFromProfile" />
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import TopHeaderButtons from "~/components/Dashboard/TopHeaderButtons.vue";
-import { ChevronsUpDown } from "lucide-vue-next";
-import TreeComponent from "~/components/TreeComponent.vue";
-import BreadCrumb from "~/components/Dashboard/BreadCrumb.vue";
-import UpcomingMilestoneItem from "~/components/UpcomingMilestoneItem.vue";
-import { ref, computed, onMounted, watch } from "vue";
-import { useRuntimeConfig } from "#app";
-import { treeApiFactory } from "~/features/dashboard/tree/api";
-import AddPersonDialog from "~/components/Dialogs/AddPersonDialog.vue";
-import type { ShareContext } from "~/utils/shareTemplates";
+import { computed, nextTick, ref, watch } from 'vue'
+import { ArrowUpRight as IconArrowUpRight, House, Images, Network, Plus, UsersRound } from 'lucide-vue-next'
+import TopHeaderButtons from '~/components/Dashboard/TopHeaderButtons.vue'
+import PersonDetailsDialog from '~/components/Dialogs/PersonDetailsDialog.vue'
+import AddPersonDialog from '~/components/Dialogs/AddPersonDialog.vue'
+import { treeApiFactory } from '~/features/dashboard/tree/api'
+import type { RelativeTarget, RelativeType, TreenNodeType } from '~/features/dashboard/tree/api/types'
+import { totemImage } from '~/utils/totemCatalog'
 
-const config = useRuntimeConfig();
-const apiBase = (config.public?.apiBase as string | undefined)?.replace(/\/$/, "") ?? "";
-
-const isOpen = ref<boolean>(false);
-const { data: summary } = treeApiFactory.queries.useDashboardSummary();
-const { mutateAsync: addPerson } = treeApiFactory.mutations.useAddPerson();
-
-const isAddPersonOpen = ref(false);
-const addError = ref("");
-const newPerson = ref({
-  firstName: "",
-  lastName: "",
-  relationType: "Parent" as const,
-  birthDate: "",
-});
-
-const activeTreeId = computed(
-  () => summary.value?.tree?.id ?? "a53e4a8a-c8c9-47cf-8b3c-ab57f745867b"
-);
-
-const formattedTreeDate = computed(() => {
-  const raw = summary.value?.tree?.createdAt;
-  if (!raw) return "Recently";
-  return new Date(raw).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-});
-
-interface ApiUpcomingEvent {
-  id: string;
-  memberId?: string | null;
-  personName?: string | null;
-  avatarUrl?: string | null;
-  type: "birthday" | "anniversary" | "milestone" | string;
-  title: string;
-  subtitle?: string | null;
-  eventDate: string;
-  daysUntil: number;
-  milestoneCount?: number | null;
-}
-
-export interface UpcomingMilestone {
-  id: string;
-  personId: string;
-  title: string;
-  eventLabel: string;
-  dateLabel: string;
-  daysUntil: number;
-  avatarUrl?: string | null;
-}
-
-const upcomingMilestones = ref<UpcomingMilestone[]>([]);
-const upcomingLoading = ref(false);
-
-function formatShortDayMonth(dateStr: string): string {
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) return dateStr;
-  return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
-
-function buildEventLabel(ev: ApiUpcomingEvent): string {
-  if (ev.type === "birthday") {
-    return ev.milestoneCount
-      ? `Birthday · Turning ${ev.milestoneCount}`
-      : "Birthday";
-  }
-
-  if (ev.type === "anniversary") {
-    return ev.milestoneCount
-      ? `Anniversary · ${ev.milestoneCount} ${ev.milestoneCount === 1 ? "year" : "years"}`
-      : "Anniversary";
-  }
-
-  return ev.subtitle || ev.type || "Milestone";
-}
-
-async function fetchUpcomingMilestones() {
-  upcomingLoading.value = true;
-  try {
-    const res = await fetch(`${apiBase}/api/dashboard/upcoming?days=60`, {
-      credentials: "include",
-    });
-
-    if (!res.ok) {
-      const error = await res.text();
-
-      console.error("Upcoming events API failed:", {
-        status: res.status,
-        error
-      });
-
-      upcomingMilestones.value = [];
-      return;
-    }
-
-    const raw = await res.json();
-    console.log("UPCOMING EVENTS RAW RESPONSE:", raw);
-    const list: ApiUpcomingEvent[] = Array.isArray(raw) ? raw : (raw?.items ?? raw?.events ?? []);
-
-    upcomingMilestones.value = list
-      .map((ev) => ({
-        id: ev.id,
-        personId: ev.memberId ?? ev.id,
-        title: ev.title || ev.personName || "Family member",
-        eventLabel: buildEventLabel(ev),
-        dateLabel: formatShortDayMonth(ev.eventDate),
-        daysUntil: ev.daysUntil,
-        avatarUrl: ev.avatarUrl ?? null,
-      }))
-      .sort((a, b) => a.daysUntil - b.daysUntil);
-  } catch (err) {
-    console.error("Failed to fetch upcoming milestones:", err);
-    upcomingMilestones.value = [];
-  } finally {
-    upcomingLoading.value = false;
+const route = useRoute()
+const { data: summary, isPending: summaryPending } = treeApiFactory.queries.useDashboardSummary()
+const { data: graph } = treeApiFactory.queries.useTree()
+const treeId = computed(() => summary.value?.tree?.id)
+const guideOpen = ref(false)
+const addOpen = ref(false)
+const personOpen = ref(false)
+const personId = ref<string | null>(null)
+const initialRelationship = ref<RelativeType>()
+const addTarget = ref<RelativeTarget>()
+const treeLink = { path: '/tree', query: { mode: 'tree' } }
+const metrics = computed(() => [
+  { label: 'People', value: summary.value?.tree?.memberCount ?? 0 },
+  { label: 'Generations', value: summary.value?.tree?.generationsCount ?? 0 },
+  { label: 'Memories', value: summary.value?.stats.memoriesCount ?? 0 },
+])
+const viewerNode = computed(() => graph.value?.nodes.find(node => node.id === graph.value?.viewerId)
+  ?? (graph.value?.role === 'owner' ? graph.value.nodes.find(node => node.data.isSelf) : undefined))
+function relativeTarget(node?: TreenNodeType): RelativeTarget | undefined {
+  if (!node) return
+  return {
+    id: node.id, name: fullName(node.data), gender: node.data.gender,
+    totemKey: node.data.totemKey, profileImageUrl: node.data.profileImageUrl,
+    motherId: node.data.motherId, fatherId: node.data.fatherId,
   }
 }
 
-const handleAddPerson = async () => {
-  addError.value = "";
-  try {
-    await addPerson({
-      firstName: newPerson.value.firstName,
-      lastName: newPerson.value.lastName,
-      relationType: newPerson.value.relationType,
-      birthDate: newPerson.value.birthDate || null,
-    });
-    newPerson.value = {
-      firstName: "",
-      lastName: "",
-      relationType: "Parent",
-      birthDate: "",
-    };
-    isAddPersonOpen.value = false;
-    await fetchUpcomingMilestones();
-  } catch (err: any) {
-    addError.value = err?.message || "Failed to add family member.";
+const viewer = computed(() => relativeTarget(viewerNode.value))
+const parentCount = computed(() => viewerNode.value?.data.parentIds?.length ?? 0)
+const canAdd = computed(() => !!viewer.value && !!graph.value?.permissions?.canEditOfficialRecords)
+const canAddParent = computed(() => canAdd.value && parentCount.value < 2)
+const nextBranch = computed(() => {
+  if (!canAddParent.value || !viewer.value) return undefined
+  const parent = graph.value?.nodes.find(person => person.id === viewerNode.value?.data.parentIds?.[0])
+  if (parent && !parent.data.spouseId) return {
+    target: relativeTarget(parent),
+    relationship: 'Partner' as const,
+    progress: 50,
+    title: 'Add that parent’s partner',
   }
-};
 
-interface DashboardActivityItem {
-  id: string;
-  type: string;
-  actorName: string;
-  message: string;
-  avatarUrl?: string | null;
-  targetId?: string | null;
-  createdAt: string;
-}
-
-const dashboardActivities = ref<DashboardActivityItem[]>([]);
-const activityPending = ref(false);
-
-function formatDateTime(value?: string | null): string {
-  if (!value) return "";
-  const normalized = /([zZ]|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`;
-  const date = new Date(normalized);
-  if (Number.isNaN(date.getTime())) return value;
-
-  return new Intl.DateTimeFormat("en-ZA", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
-}
-
-async function loadDashboardActivities() {
-  activityPending.value = true;
-  try {
-    const url = `${apiBase}/api/activity?treeId=${encodeURIComponent(activeTreeId.value)}&take=3`;
-    const res = await fetch(url, { credentials: "include" });
-    if (res.ok) {
-      dashboardActivities.value = await res.json();
-    }
-  } finally {
-    activityPending.value = false;
+  return {
+    target: viewer.value,
+    relationship: 'Parent' as const,
+    progress: parentCount.value ? 50 : 25,
+    title: parentCount.value ? 'Add your other parent' : 'Add your first parent',
   }
+})
+const previewPeople = computed(() => (graph.value?.nodes ?? []).slice(0, 8).map(node => ({
+  id: node.id, name: fullName(node.data), totemKey: node.data.totemKey, profileImageUrl: node.data.profileImageUrl,
+})))
+
+interface UpcomingEvent { id: string; memberId: string; title: string; type: string; eventDate: string }
+interface ActivityItem { id: string; message: string; createdAt: string }
+const { data: upcoming, refresh: refreshUpcoming } = useAsyncData('dashboard-upcoming-events', () => treeId.value
+  ? $fetch<UpcomingEvent[]>('/api/dashboard/upcoming?days=60') : Promise.resolve([]), { watch: [treeId], server: false })
+const { data: activity, refresh: refreshActivity } = useAsyncData('dashboard-recent-activity', () => treeId.value
+  ? $fetch<ActivityItem[]>('/api/activity', { query: { treeId: treeId.value, take: 3 } }) : Promise.resolve([]), { watch: [treeId], server: false })
+
+function fullName(person: { name: string; surname: string }) {
+  return [person.name, person.surname].filter(Boolean).join(' ') || 'Family member'
 }
 
-watch(activeTreeId, (newId, oldId) => {
-  if (newId && newId !== oldId) {
-    fetchUpcomingMilestones();
-    loadDashboardActivities();
+function avatarFor(person: RelativeTarget) {
+  return person.profileImageUrl || totemImage(person.totemKey)
+}
+
+function formatDate(value: string) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium' }).format(date)
+}
+
+function openPerson(id: string) {
+  if (!graph.value?.permissions?.canViewProfiles) return
+  personId.value = id
+  personOpen.value = true
+}
+
+async function openAdd(relationship?: RelativeType, target = viewer.value) {
+  if (!canAdd.value || !target) return
+  addTarget.value = target
+  initialRelationship.value = relationship
+  await nextTick()
+  addOpen.value = true
+}
+
+async function addFromProfile() {
+  const person = graph.value?.nodes.find(node => node.id === personId.value)
+  if (!person) return
+  personOpen.value = false
+  await openAdd(undefined, relativeTarget(person))
+}
+
+function refreshHomeUpdates() {
+  void refreshUpcoming()
+  void refreshActivity()
+}
+
+const guideKey = computed(() => summary.value?.user.id ? 'familyidee-welcome-' + summary.value.user.id : '')
+watch([guideKey, () => route.query.welcome], ([key, welcome]) => {
+  if (!key || welcome !== '1' || !import.meta.client) return
+  try { guideOpen.value = localStorage.getItem(key) !== 'seen' } catch { guideOpen.value = true }
+}, { immediate: true })
+
+async function markGuideSeen() {
+  if (guideKey.value) {
+    try { localStorage.setItem(guideKey.value, 'seen') } catch { /* storage is optional */ }
   }
-});
-
-onMounted(() => {
-  fetchUpcomingMilestones();
-  loadDashboardActivities();
-});
-
-const shareOpen = ref(false);
-const shareContext = ref<ShareContext>({});
-
-function openShareForMilestone(item: UpcomingMilestone) {
-  shareContext.value = {
-    personName: item.title,
-    eventLabel: item.eventLabel,
-    dateLabel: item.dateLabel,
-    daysUntil: item.daysUntil,
-  };
-  shareOpen.value = true;
-}
-
-const selectedPersonId = ref<string | null>(null);
-const drawerOpen = ref(false);
-
-function openPersonDrawer(personId: string) {
-  selectedPersonId.value = personId;
-  drawerOpen.value = true;
-}
-
-function handleMilestoneClick(item: UpcomingMilestone) {
-  openPersonDrawer(item.personId);
+  if (route.query.welcome) await navigateTo('/dashboard', { replace: true })
 }
 </script>
+
+<style scoped>
+.family-home { display: grid; gap: 1.1rem; color: var(--portal-ink); }
+.home-heading,.card-heading,.home-actions,.branch-card { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
+.home-heading h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.08; font-weight: 730; letter-spacing: -.04em; }
+.family-home h2 { font-size: 1.08rem; font-weight: 700; }
+.family-home p,.metric span,.activity-items time { font-size: .875rem; color: var(--portal-muted); }
+.home-actions { justify-content: flex-start; }
+.home-metrics,.people-row,.preview-people { display: flex; flex-wrap: wrap; gap: .75rem; }
+.home-card { padding: .95rem 1.15rem; border: 1px solid var(--portal-border); border-radius: .95rem; background: var(--portal-sidebar); }
+.metric { min-width: 6rem; display: grid; gap: .1rem; }
+.metric strong { font-size: 1.65rem; line-height: 1.1; }
+.tree-preview { display: grid; gap: 1.5rem; background: linear-gradient(var(--portal-hover),var(--portal-sidebar)); }
+.preview-people { justify-content: center; align-items: center; min-height: 6rem; }
+.open-tree { display: inline-flex; align-items: center; gap: .3rem; color: var(--portal-accent); font-size: .875rem; font-weight: 650; }
+.branch-card { justify-content: flex-start; }
+.branch-meter { display: grid; place-items: center; flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: conic-gradient(#b8431a var(--branch-progress), var(--portal-border) 0); }
+.branch-meter span { display: grid; place-items: center; width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; background: var(--portal-sidebar); font-size: .72rem; font-weight: 720; }
+.branch-card .accent-button { margin-inline-start: auto; }
+.accent-button { border-radius: 2rem; background: #b8431a; color: #fff; }
+.accent-button:hover { background: #8a2e0f; }
+.people-row { margin-top: .75rem; }
+.person-summary { display: grid; justify-items: center; gap: .35rem; max-width: 8.5rem; text-align: center; font-size: .85rem; }
+.home-secondary { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap: 1rem; }
+.activity-items { display: grid; gap: .55rem; padding-top: .65rem; font-size: .9rem; }
+.activity-items li { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
+.home-tabs { display: none; }
+@media (max-width: 720px) {
+  .family-home { padding-bottom: 4rem; }
+  .home-tabs { position: fixed; z-index: 30; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; gap: .3rem; min-height: 3.8rem; padding: .3rem .6rem calc(.3rem + env(safe-area-inset-bottom)); background: var(--portal-sidebar); border-top: 1px solid var(--portal-border); }
+  .home-tabs a { display: grid; place-items: center; gap: .2rem; padding: .35rem; color: var(--portal-muted); font-size: .72rem; font-weight: 650; }
+  .home-tabs a[aria-current='page'] { color: var(--portal-accent); }
+  .add-tab { display: grid; place-items: center; justify-self: center; width: 2.65rem; height: 2.65rem; border-radius: .8rem; background: #b8431a; color: white; }
+  .add-tab:disabled { opacity: .45; }
+}
+.text-link { color: var(--portal-accent); text-decoration: underline; }
+[data-portal-theme='heritage'] .home-heading h1 { font-family: Fraunces, Georgia, serif; }
+</style>

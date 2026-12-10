@@ -6,3 +6,5 @@ https://download.geonames.org/export/dump/ (downloaded 2026-12-09).
 
 This index retains populated places, normalizes names and selects coordinates
 for unambiguous matches. See scripts/generate-residence-places.py for generation.
+
+The companion place-suggestions index also uses admin1CodesASCII.txt for region names.
