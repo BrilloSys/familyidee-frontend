@@ -9,7 +9,7 @@
           </label>
           <div class="grid grid-cols-2 gap-2">
             <button
-              v-for="tpl in PRINT_TEMPLATES"
+              v-for="tpl in printTemplates"
               :key="tpl.id"
               type="button"
               class="text-left p-2.5 rounded border transition cursor-pointer"
@@ -130,6 +130,7 @@
 </template>
 
 <script setup lang="ts">
+import { useLookupOptions } from '~/composables/usePortalLookups'
 import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig, useToast } from '#imports'
 
@@ -207,19 +208,20 @@ const orientation = ref<OrientationOption>('Landscape')
 const rootPersonId = ref<string | null>(null)
 const generation = ref<number | null>(null)
 
-const paperSizeOptions = [
-  { label: 'A4', value: 'A4' },
-  { label: 'Letter', value: 'Letter' },
-  { label: 'A3', value: 'A3' }
-]
-
-const orientationOptions = [
-  { label: 'Landscape', value: 'Landscape' },
-  { label: 'Portrait', value: 'Portrait' }
-]
-
+const paperSizeOptions = useLookupOptions<PaperSizeOption>('print-paper-sizes', ['A4', 'Letter', 'A3'])
+const orientationOptions = useLookupOptions<OrientationOption>('print-orientations', ['Landscape', 'Portrait'])
+const templateChoices = useLookupOptions<PrintTemplateId>('print-templates', PRINT_TEMPLATES.map(t => ({ value: t.id, label: t.label })))
+const printTemplates = computed(() => templateChoices.value.flatMap(option => {
+  const template = PRINT_TEMPLATES.find(item => item.id === option.value)
+  return template ? [{ ...template, label: option.label }] : []
+}))
+watch([paperSizeOptions, orientationOptions, templateChoices], ([sizes, orientations, templates]) => {
+  if (sizes[0] && !sizes.some(item => item.value === paperSize.value)) paperSize.value = sizes[0].value
+  if (orientations[0] && !orientations.some(item => item.value === orientation.value)) orientation.value = orientations[0].value
+  if (templates[0] && !templates.some(item => item.value === selectedTemplateId.value)) selectedTemplateId.value = templates[0].value
+})
 const activeTemplate = computed(
-  () => PRINT_TEMPLATES.find((t) => t.id === selectedTemplateId.value) ?? PRINT_TEMPLATES[0]!
+  () => printTemplates.value.find((t) => t.id === selectedTemplateId.value) ?? PRINT_TEMPLATES[0]!
 )
 
 const peopleList = computed(() =>

@@ -59,7 +59,7 @@
                 <UAvatar v-if="fullName" :alt="fullName" size="sm" class="shrink-0" />
                 <div v-if="fullName" class="profile-text">
                     <p class="truncate text-sm font-semibold">{{ fullName }}</p>
-                    <p class="profile-email truncate text-xs">{{ summary?.user?.email }}</p>
+                    <p class="profile-email truncate text-xs">{{ summary?.user?.email ?? officeAccess?.user.email }}</p>
                 </div>
                 <UButton
                     icon="i-lucide-log-out"
@@ -77,17 +77,18 @@
 </template>
 
 <script setup lang="ts">
+import { useOfficeAccess } from '~/composables/useOfficeAccess'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
     ChartNoAxesColumn, House, Image, Mail, Menu, Network, PanelLeftClose,
-    PanelLeftOpen, Search, Settings, Sheet, Shield, Users2, Volleyball, X,
+    PanelLeftOpen, Search, Settings, Sheet, Shield, ShieldCheck, Users2, Volleyball, X,
 } from 'lucide-vue-next'
 import { navigateTo, useCookie, useRoute, useToast } from '#imports'
 import { useTreeSearch } from '~/composables/useTreeSearch'
 import { authApiFactory } from '~/features/auth/api'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
 
-const links = [
+const familyLinks = [
     { to: '/dashboard', label: 'Home', icon: House },
     { to: '/tree', label: 'My Tree', icon: Network },
     { to: '/people', label: 'People', icon: Users2 },
@@ -99,6 +100,11 @@ const links = [
     { to: '/support', label: 'Support', icon: Volleyball },
     { to: '/settings', label: 'Settings', icon: Settings },
 ]
+
+const { data: officeAccess } = useOfficeAccess()
+const links = computed(() => officeAccess.value?.permissions.length
+    ? [...familyLinks, { to: '/office-admin', label: 'Office Admin', icon: ShieldCheck }]
+    : familyLinks)
 
 const route = useRoute()
 const toast = useToast()
@@ -113,7 +119,8 @@ const searchField = ref<HTMLElement | null>(null)
 const { searchQuery } = useTreeSearch()
 const { data: summary } = treeApiFactory.queries.useDashboardSummary()
 const { mutateAsync: signOut, isPending: isLoggingOut } = authApiFactory.mutations.useLogout()
-const fullName = computed(() => [summary.value?.user?.firstName, summary.value?.user?.lastName].filter(Boolean).join(' '))
+const profile = computed(() => summary.value?.user ?? officeAccess.value?.user)
+const fullName = computed(() => [profile.value?.firstName, profile.value?.lastName].filter(Boolean).join(' '))
 
 function toggleMobileMenu() {
     mobileOpen.value = !mobileOpen.value

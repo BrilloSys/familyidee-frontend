@@ -304,12 +304,7 @@
                   v-model="ticket.category"
                   class="w-full h-10 rounded-md border border-[#E2D7BD] bg-[#FBF6EE] px-3 text-sm text-[#1F1A14] focus:outline-none focus:border-[#B8431A]"
                 >
-                  <option value="tree-building">Building &amp; Editing My Tree</option>
-                  <option value="invites-members">Invites, Roles &amp; Council Approvals</option>
-                  <option value="gedcom-export">GEDCOM Import &amp; Tree Export</option>
-                  <option value="memories-storage">Memories, Photos &amp; Storage</option>
-                  <option value="account-billing">Account, Login &amp; Privacy</option>
-                  <option value="bug-report">Report a Bug</option>
+                  <option v-for="option in supportCategories" :key="option.value" :value="option.value">{{ option.label }}</option>
                 </select>
               </div>
 
@@ -372,6 +367,16 @@
 </template>
 
 <script setup lang="ts">
+import { useLookupOptions } from '~/composables/usePortalLookups'
+const supportCategories = useLookupOptions('support-categories', [
+  { value: 'tree-building', label: 'Building & Editing My Tree' },
+  { value: 'invites-members', label: 'Invites, Roles & Council Approvals' },
+  { value: 'gedcom-export', label: 'GEDCOM Import & Tree Export' },
+  { value: 'memories-storage', label: 'Memories, Photos & Storage' },
+  { value: 'account-billing', label: 'Account, Login & Privacy' },
+  { value: 'bug-report', label: 'Report a Bug' },
+])
+
 import { ref, computed } from 'vue'
 import {
   Network,

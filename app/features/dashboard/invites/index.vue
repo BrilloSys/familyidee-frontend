@@ -177,7 +177,7 @@
         <!-- ROLE column -->
         <template #role-cell="{ row }">
           <p class="text-[#1F1A14] capitalize">
-            {{ row.original.role }}
+            {{ roleItems.find(role => role.value === row.original.role)?.label ?? row.original.role }}
           </p>
         </template>
 
@@ -280,6 +280,7 @@
 </template>
 
 <script setup lang="ts">
+import { useLookupOptions } from '~/composables/usePortalLookups'
 import { computed, ref, watch } from "vue";
 import { Bird } from "lucide-vue-next";
 import TopHeaderButtons from "~/components/Dashboard/TopHeaderButtons.vue";
@@ -367,11 +368,13 @@ const whatsappLinkHref = computed(() => {
   return /^https:\/\/wa\.me\//i.test(url) ? url : "";
 });
 
-const roleItems = [
-  { label: "Editor", value: "editor" },
-  { label: "Contributor", value: "contributor" },
-  { label: "Storyteller", value: "storyteller" },
-];
+const roleItems = useLookupOptions<RoleValue>('invitation-roles', [
+  { label: 'Editor', value: 'editor' }, { label: 'Contributor', value: 'contributor' },
+  { label: 'Storyteller', value: 'storyteller' },
+]);
+watch(roleItems, choices => {
+  if (!choices.some(role => role.value === selectedRole.value) && choices[0]) selectedRole.value = choices[0].value;
+}, { immediate: true });
 
 const roleDescriptions: Record<RoleValue, string> = {
   storyteller:
@@ -601,12 +604,10 @@ async function handleResend(row: MemberRow, channel: "email" | "whatsapp") {
 }
 
 async function handleEdit(row: MemberRow) {
-  const nextRoleMap: Record<string, RoleValue> = {
-    storyteller: "contributor",
-    contributor: "editor",
-    editor: "storyteller",
-  };
-  const nextRole = nextRoleMap[row.role.toLowerCase()] ?? "storyteller";
+  const options = roleItems.value;
+  const index = options.findIndex(role => role.value === row.role);
+  const nextRole = options[(index + 1) % options.length]?.value;
+  if (!nextRole || nextRole === row.role) return;
 
   clearFeedback();
   try {

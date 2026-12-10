@@ -238,7 +238,7 @@ import { useToast } from '#imports'
 const toast = useToast()
 
 const email = ref('')
-const otpValue = ref<(string | number)[]>([])
+const otpValue = ref<(number | undefined)[]>([])
 const newPassword = ref('')
 const confirmPassword = ref('')
 

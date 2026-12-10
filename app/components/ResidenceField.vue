@@ -31,7 +31,7 @@
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { residenceLabel, searchPlaces, type ResidenceValue } from '~/utils/residenceSearch'
 
-withDefaults(defineProps<{ label: string; placeholder?: string }>(), { placeholder: 'Search for a city or town' })
+const props = withDefaults(defineProps<{ label: string; placeholder?: string; builtInOnly?: boolean }>(), { placeholder: 'Search for a city or town' })
 const model = defineModel<ResidenceValue | null>({ required: true })
 const inputId = useId()
 const listId = inputId + '-places'
@@ -75,7 +75,7 @@ function onInput(event: Event) {
 
   timer = setTimeout(async () => {
     try {
-      const places = await searchPlaces(query.value)
+      const places = await suggestions(query.value)
       if (sequence !== version) return
       results.value = places
       if (!places.length) status.value = 'No matching places. You can enter a city and country manually.'
@@ -83,6 +83,20 @@ function onInput(event: Event) {
       if (sequence === version) status.value = 'Place suggestions are unavailable. You can enter the location manually.'
     }
   }, 180)
+}
+
+async function suggestions(text: string) {
+  if (props.builtInOnly) return searchPlaces(text)
+  const builtIn = await searchPlaces(text).catch(() => [])
+  try {
+    const managed = await $fetch<{ items: ResidenceValue[]; replacedPlaceIds: number[] }>('/api/lookups/places', {
+      query: { search: text, sourceIds: builtIn.flatMap(place => place.placeId ? [place.placeId] : []) },
+    })
+    const replaced = new Set(managed.replacedPlaceIds)
+    return [...managed.items, ...builtIn.filter(place => !place.placeId || !replaced.has(place.placeId))].slice(0, 12)
+  } catch {
+    return builtIn
+  }
 }
 
 function move(direction: number) {

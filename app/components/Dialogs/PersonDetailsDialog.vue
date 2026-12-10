@@ -467,7 +467,7 @@
                     <div class="grid grid-cols-2 gap-4">
                         <div>
                             <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Gender</label>
-                            <USelect v-model="form.gender" :items="['Male', 'Female', 'Other']" placeholder="Select" class="w-full" />
+                            <USelect v-model="form.gender" :items="profileGenders" placeholder="Select" class="w-full" />
                         </div>
                     </div>
                     <BirthDateFields v-model:date="form.birthDate" v-model:year="form.birthYear"
@@ -558,6 +558,7 @@
 </template>
 
 <script setup lang="ts">
+import { useLookupOptions } from '~/composables/usePortalLookups'
 import { birthDatePayload, emptyBirthDate, formatBirthDate } from '~/utils/birthDate'
 import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
@@ -763,7 +764,11 @@ const emptyForm = () => ({
 
 const form = ref(emptyForm())
 let originalBirth = emptyBirthDate()
-const royalStatuses = ['Unspecified', 'Yes', 'No']
+const royalStatuses = useLookupOptions<string>('royal-lineage', ['Unspecified', 'Yes', 'No'])
+const genderChoices = useLookupOptions('genders', ['Male', 'Female', 'Other'])
+const profileGenders = computed(() => genderChoices.value
+    .filter(option => ['Male', 'Female', 'Other'].includes(option.value))
+    .map(option => ({ label: option.label, value: option.value as Gender })))
 
 // Family relationships
 
@@ -785,18 +790,14 @@ const relationshipForm = ref({
     anniversaryDate: '',
 })
 
-const relationshipTypeItems = [
-    { label: 'Parent', value: 'Parent' },
-    { label: 'Child', value: 'Child' },
-    { label: 'Spouse', value: 'Spouse' },
-    { label: 'Sibling', value: 'Sibling' },
-]
-
-const lineageSideItems = [
+const linkTypes = ['Parent', 'Child', 'Spouse', 'Sibling']
+const relationshipOptions = useLookupOptions('relationships', linkTypes)
+const relationshipTypeItems = computed(() => relationshipOptions.value.filter(option => linkTypes.includes(option.value)))
+const lineageSideItems = useLookupOptions('lineage-sides', [
     { label: 'Maternal side', value: 'Maternal' },
     { label: 'Paternal side', value: 'Paternal' },
     { label: 'Neutral / Both sides', value: 'Neutral' },
-]
+])
 
 const isAnniversaryRelationship = computed(() =>
     relationshipForm.value.relationshipType === 'Spouse'
@@ -1042,7 +1043,7 @@ async function loadTotems(): Promise<void> {
             credentials: 'include',
         })
 
-        if (Array.isArray(response) && response.length > 0) {
+        if (Array.isArray(response)) {
             totems.value = response
         }
     } catch {

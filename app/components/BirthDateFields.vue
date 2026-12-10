@@ -14,6 +14,7 @@
 </template>
 
 <script setup lang="ts">
+import { useLookupOptions } from '~/composables/usePortalLookups'
 import type { BirthDateDisplay } from '~/utils/birthDate'
 
 const birthDate = defineModel<string>('date', { required: true })
@@ -22,9 +23,9 @@ const display = defineModel<BirthDateDisplay>('display', { required: true })
 
 const now = new Date()
 const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-const displayOptions: { label: string; value: BirthDateDisplay }[] = [
+const displayOptions = useLookupOptions<BirthDateDisplay>('birth-date-display', [
   { label: 'Full date', value: 'full' },
   { label: 'Month and year', value: 'month-year' },
   { label: 'Year only', value: 'year' },
-]
+])
 </script>

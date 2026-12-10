@@ -172,7 +172,7 @@
                             : 'bg-[#F5EEDF] text-[#6B5D43] hover:bg-[#EAE0C6]'"
                         @click="selectCategory(cat)"
                     >
-                        {{ cat }}
+                        {{ categoryOptions.find(option => option.value === cat)?.label ?? cat }}
                     </button>
                 </div>
             </div>
@@ -244,7 +244,7 @@
                     <div class="grid gap-3 sm:grid-cols-2">
                         <UFormField label="Category">
                             <USelect v-model="contribForm.category"
-                                :items="[{ label: 'Story', value: 'Story' }, { label: 'Tradition', value: 'Tradition' }, { label: 'Custom', value: 'Custom' }, { label: 'Praise audio', value: 'PraiseAudio' }]"
+                                :items="categoryOptions"
                                 value-key="value" class="w-full" />
                         </UFormField>
                         <UFormField label="Family member">
@@ -274,6 +274,7 @@
 </template>
 
 <script setup lang="ts">
+import { useLookupOptions } from '~/composables/usePortalLookups'
 import { computed, reactive, ref, useId, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useRuntimeConfig, useToast } from '#imports'
@@ -412,7 +413,10 @@ const canReviewChanges = ref(false)
 const canEditClan = computed(() => canEditOfficialRecords.value || canSubmitChanges.value)
 let overviewRequest: AbortController | undefined
 
-const categories = ['All', 'Story', 'Tradition', 'Custom', 'PraiseAudio']
+const categoryOptions = useLookupOptions<string>('clan-categories', [
+    'Story', 'Tradition', 'Custom', { label: 'Praise audio', value: 'PraiseAudio' },
+])
+const categories = computed(() => ['All', ...categoryOptions.value.map(option => option.value)])
 const selectedCategory = ref('All')
 
 const isLoading = ref(true)
@@ -446,7 +450,7 @@ const verifyingId = ref<string | null>(null)
 
 const contribForm = reactive({
     title: '',
-    category: 'Story',
+    category: categoryOptions.value[0]?.value ?? '',
     personId: undefined as string | undefined,
     content: '',
 })
@@ -613,7 +617,7 @@ async function createContribution(): Promise<void> {
         }
         void queryClient.invalidateQueries({ queryKey: ['activity', treeId] })
         contribForm.title = ''
-        contribForm.category = 'Story'
+        contribForm.category = categoryOptions.value[0]?.value ?? ''
         contribForm.personId = undefined
         contribForm.content = ''
         contribAudioFile.value = null
@@ -659,6 +663,11 @@ async function toggleVerify(item: ContributionItem): Promise<void> {
         verifyingId.value = null
     }
 }
+
+watch(categoryOptions, choices => {
+    if (!choices.some(option => option.value === contribForm.category))
+        contribForm.category = choices[0]?.value ?? ''
+})
 
 function selectCategory(cat: string): void {
     selectedCategory.value = cat

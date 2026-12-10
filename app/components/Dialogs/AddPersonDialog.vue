@@ -36,16 +36,16 @@
         </div>
 
         <UFormField label="Relationship" :required="!!relativeTo">
-          <USelectMenu v-if="relativeTo" v-model="form.relativeType" :items="relationships" placeholder="Choose a relationship" class="w-full" />
+          <USelectMenu v-if="relativeTo" v-model="form.relativeType" :items="relationships" value-key="value" placeholder="Choose a relationship" class="w-full" />
           <UInput v-else v-model="form.adminRelationship" placeholder="Enter the relationship" class="w-full" />
         </UFormField>
         <fieldset v-if="relativeTo && (form.relativeType === 'Parent' || (tab === 'existing' && form.relativeType && placeholderRole(form.relativeType) === 'Child'))" class="lineage-side">
           <legend>Family side</legend>
           <div class="choices">
-            <button v-for="side in sides" :key="side" type="button" class="chip"
-              :disabled="form.relativeType === 'Parent' && !!(side === 'Maternal' ? relativeTo.motherId : relativeTo.fatherId)"
-              :aria-pressed="form.lineageSide === side"
-              @click="form.lineageSide = form.lineageSide === side ? 'Neutral' : side">{{ side }}</button>
+            <button v-for="side in sides" :key="side.value" type="button" class="chip"
+              :disabled="form.relativeType === 'Parent' && !!(side.value === 'Maternal' ? relativeTo.motherId : relativeTo.fatherId)"
+              :aria-pressed="form.lineageSide === side.value"
+              @click="form.lineageSide = form.lineageSide === side.value ? 'Neutral' : side.value">{{ side.label }}</button>
           </div>
         </fieldset>
 
@@ -122,6 +122,7 @@
 </template>
 
 <script setup lang="ts">
+import { useLookupOptions } from '~/composables/usePortalLookups'
 import { computed, ref, useId, watch } from 'vue'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
 import type { RelativeTarget, RelativeType, RelationshipBond } from '~/features/dashboard/tree/api/types'
@@ -135,17 +136,23 @@ const props = defineProps<{ treeId?: string; relativeTo?: RelativeTarget; initia
 const emit = defineEmits<{ saved: [personId: string] }>()
 const formId = useId()
 const tab = ref<'new' | 'existing'>('new')
-const relationships: RelativeType[] = ['Parent', 'Mother', 'Father', 'Child', 'Son', 'Daughter',
+const relationshipTypes: RelativeType[] = ['Parent', 'Mother', 'Father', 'Child', 'Son', 'Daughter',
   'Sibling', 'Brother', 'Sister', 'Partner', 'Spouse', 'Husband', 'Wife']
-const sides = ['Maternal', 'Paternal'] as const
-const lifeOptions = ['Alive', 'Deceased']
+const relationshipOptions = useLookupOptions('relationships', relationshipTypes)
+const relationships = computed(() => relationshipOptions.value.filter(option => relationshipTypes.includes(option.value)))
+const sideOptions = useLookupOptions<'Neutral' | 'Maternal' | 'Paternal'>('lineage-sides', ['Maternal', 'Paternal'])
+const sides = computed(() => sideOptions.value.filter(option => option.value !== 'Neutral'))
+const lifeOptions = useLookupOptions<string>('life-status', ['Alive', 'Deceased'])
 type Gender = 'Unknown' | 'Female' | 'Male' | 'Other'
-const genders: Gender[] = ['Unknown', 'Female', 'Male', 'Other']
-const bonds: { label: string; value: RelationshipBond | null }[] = [
+const genders = useLookupOptions<Gender>('genders', ['Unknown', 'Female', 'Male', 'Other'])
+const bonds = useLookupOptions<RelationshipBond>('connections', [
   { label: 'By blood', value: 'blood' }, { label: 'Adopted', value: 'adopted' },
   { label: 'Carries maternal surname', value: 'maternal-name' }, { label: 'Prefer not to say', value: 'undisclosed' },
-]
-const royalOptions = [{ label: 'Unspecified', value: null }, { label: 'No', value: false }, { label: 'Yes', value: true }]
+])
+const royalChoices = useLookupOptions('royal-lineage', ['Unspecified', 'No', 'Yes'])
+const royalOptions = computed(() => royalChoices.value.map(option => ({
+  label: option.label, value: option.value === 'Unspecified' ? null : option.value === 'Yes',
+})))
 const totems = ref(builtInTotems)
 const error = ref('')
 const extra = ref(false)
@@ -196,7 +203,7 @@ watch(open, isOpen => {
   error.value = ''
 })
 
-function suggestedSide(type?: RelativeType): 'Neutral' | typeof sides[number] {
+function suggestedSide(type?: RelativeType): 'Neutral' | 'Maternal' | 'Paternal' {
   return type === 'Parent' && props.relativeTo?.motherId ? 'Paternal'
     : type === 'Parent' && props.relativeTo?.fatherId ? 'Maternal' : 'Neutral'
 }
@@ -205,8 +212,7 @@ watch(() => form.value.relativeType, type => { form.value.lineageSide = suggeste
 
 watch(showTotems, async visible => {
   if (!visible) return
-  const available = await $fetch<TotemChoice[]>('/api/totems').catch(() => [])
-  if (available.length) totems.value = available
+  totems.value = await $fetch<TotemChoice[]>('/api/totems').catch(() => builtInTotems)
 })
 
 function changeTab(next: 'new' | 'existing') {

@@ -1,97 +1,30 @@
 
 <template>
-  <div class="min-h-screen bg-[#F7F7F5] flex text-[#25231F]">
-    <!-- Sidebar -->
-    <aside class="w-64 bg-white border-r border-[#E9E6DF] min-h-screen flex flex-col shrink-0">
-      <div class="px-6 py-6 border-b border-[#E9E6DF]">
-        <div class="flex flex-col items-start gap-2">
-          <AppLogo />
-          <p class="text-xs text-[#8A8378]">Office Administration</p>
-        </div>
+  <div class="space-y-6 text-[var(--portal-ink)]">
+    <header class="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--portal-border)] pb-5">
+      <div>
+        <h1 class="text-2xl font-bold md:text-3xl">Office Admin</h1>
+        <p class="mt-1 text-sm text-[var(--portal-muted)]">Manage family records, accounts and reference data.</p>
       </div>
-
-      <div class="px-5 py-5">
-        <div class="bg-[#FFF3EC] rounded-lg p-3">
-          <div class="flex items-center gap-2">
-            <ShieldCheck class="w-5 h-5 text-[#E74B0C]" />
-            <span class="text-sm font-semibold">Super Admin</span>
-          </div>
-          <p class="text-xs text-[#8A8378] mt-1">Global platform access</p>
-        </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <AddFamilyTreeModal v-if="activeSection === 'trees' && office?.isSuperAdmin" @created="refreshCurrentSection" />
+        <UButton v-if="activeSection === 'overview' || activeSection === 'trees'" icon="i-lucide-refresh-cw"
+          variant="outline" color="neutral" :loading="isRefreshing" @click="refreshCurrentSection">Refresh</UButton>
       </div>
+    </header>
 
-      <nav class="px-3 flex-1">
-        <p class="px-3 mb-2 text-[10px] font-bold tracking-widest text-[#A49D91]">
-          WORKSPACE
-        </p>
-
-        <button
-          v-for="item in navigation"
-          :key="item.id"
-          @click="activeSection = item.id"
-          class="w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 text-sm transition"
-          :class="activeSection === item.id
-            ? 'bg-[#FFF0E8] text-[#D9470D] font-semibold'
-            : 'text-[#625D55] hover:bg-[#F7F6F3]'"
-        >
-          <component :is="item.icon" class="w-5 h-5" />
-          {{ item.label }}
-        </button>
+    <p v-if="officePending" role="status" class="text-sm text-[var(--portal-muted)]">Checking office access…</p>
+    <div v-else-if="!navigation.length" class="rounded-xl border border-[var(--portal-border)] bg-[var(--portal-hover)] p-6">
+      <p role="alert" class="text-sm">{{ officeError ? 'Office access could not be loaded.' : 'This account has no Office Admin permissions.' }}</p>
+      <UButton to="/dashboard" variant="ghost" color="neutral" class="mt-2">Family dashboard</UButton>
+    </div>
+    <template v-else>
+      <nav aria-label="Office sections" class="flex flex-wrap gap-2">
+        <UButton v-for="item in navigation" :key="item.id" :icon="item.icon"
+          :variant="activeSection === item.id ? 'soft' : 'ghost'" :color="activeSection === item.id ? 'primary' : 'neutral'"
+          :aria-current="activeSection === item.id ? 'page' : undefined" @click="activeSection = item.id">{{ item.label }}</UButton>
       </nav>
-
-      <div class="p-4 border-t border-[#E9E6DF]">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full bg-[#FCE4D8] flex items-center justify-center text-[#C9430C] font-bold">
-            {{ initials }}
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="text-sm font-semibold truncate">{{ displayName }}</p>
-            <p class="text-xs text-[#8A8378] truncate">{{ displayEmail }}</p>
-          </div>
-        </div>
-        <button
-          @click="goToDashboard"
-          class="mt-4 text-sm text-[#777168] hover:text-[#E74B0C] flex items-center gap-2"
-        >
-          <ArrowLeft class="w-4 h-4" />
-          Family dashboard
-        </button>
-      </div>
-    </aside>
-
-    <!-- Main content -->
-    <main class="flex-1 min-w-0">
-      <header class="h-[76px] bg-white border-b border-[#E9E6DF] px-8 flex items-center justify-between">
-        <div>
-          <p class="text-xs text-[#999186]">Family iDee / Office</p>
-          <h2 class="font-semibold text-lg">{{ activeTitle }}</h2>
-        </div>
-
-       <div class="flex items-center gap-3">
-  <AddFamilyTreeModal
-    v-if="activeSection === 'trees'"
-    @created="refreshCurrentSection"
-  />
-
-  <button
-    v-if="activeSection === 'overview' || activeSection === 'trees'"
-    @click="refreshCurrentSection"
-    :disabled="isRefreshing"
-    class="border border-[#DDD8CE] rounded-lg px-3 py-2 text-sm hover:bg-[#F7F6F3] disabled:opacity-50"
-  >
-    <span class="flex items-center gap-2">
-      <RefreshCw
-        class="w-4 h-4"
-        :class="{ 'animate-spin': isRefreshing }"
-      />
-      Refresh
-    </span>
-  </button>
-</div>
-      </header>
-
-      <div class="p-5 md:p-8 max-w-[1500px] mx-auto">
-
+      <div class="min-w-0">
         <!-- API error -->
         <div
           v-if="apiError"
@@ -116,21 +49,22 @@
         <section v-if="activeSection === 'overview'">
           <div class="mb-8">
             <h1 class="text-2xl font-bold">Office overview</h1>
-            <p class="text-sm text-[#817B71] mt-2">
+            <p class="text-sm text-[var(--portal-muted)] mt-2">
               Manage family trees, source documents and platform administration.
             </p>
           </div>
 
-          <div class="bg-white border border-[#EAE6DE] rounded-xl p-5 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl p-5 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h3 class="font-semibold">Welcome to Office Administration</h3>
-              <p class="text-sm text-[#817B71] mt-1">
+              <p class="text-sm text-[var(--portal-muted)] mt-1">
                 Your central workspace for managing Family iDee.
               </p>
             </div>
             <button
+              v-if="permitted('office.documents')"
               @click="activeSection = 'documents'"
-              class="bg-[#E74B0C] hover:bg-[#CF4209] text-white rounded-lg px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2"
+              class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-lg px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2"
             >
               <UploadCloud class="w-4 h-4" />
               Manage documents
@@ -141,24 +75,24 @@
             <div
               v-for="stat in stats"
               :key="stat.label"
-              class="bg-white border border-[#EAE6DE] rounded-xl p-5"
+              class="bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl p-5"
             >
               <div class="flex items-center justify-between">
-                <p class="text-sm text-[#817B71]">{{ stat.label }}</p>
-                <component :is="stat.icon" class="w-5 h-5 text-[#E74B0C]" />
+                <p class="text-sm text-[var(--portal-muted)]">{{ stat.label }}</p>
+                <component :is="stat.icon" class="w-5 h-5 text-[var(--portal-accent)]" />
               </div>
               <p class="text-3xl font-bold mt-4">
                 {{ isOverviewLoading ? '...' : formatNumber(stat.value) }}
               </p>
-              <p class="text-xs text-[#A49D91] mt-2">{{ stat.description }}</p>
+              <p class="text-xs text-[var(--portal-muted)] mt-2">{{ stat.description }}</p>
             </div>
           </div>
 
-          <div class="bg-white border border-[#EAE6DE] rounded-xl p-6 mb-6">
+          <div class="bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl p-6 mb-6">
             <div class="flex items-center justify-between mb-5">
               <div>
                 <h3 class="font-semibold">Platform summary</h3>
-                <p class="text-xs text-[#817B71] mt-1">
+                <p class="text-xs text-[var(--portal-muted)] mt-1">
                   Live figures from the Family iDee database.
                 </p>
               </div>
@@ -169,19 +103,19 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
               <div>
-                <p class="text-xs text-[#817B71]">Invitations</p>
+                <p class="text-xs text-[var(--portal-muted)]">Invitations</p>
                 <p class="text-xl font-bold mt-1">
                   {{ isOverviewLoading ? '...' : formatNumber(overview?.totalInvitations) }}
                 </p>
               </div>
               <div>
-                <p class="text-xs text-[#817B71]">Change requests</p>
+                <p class="text-xs text-[var(--portal-muted)]">Change requests</p>
                 <p class="text-xl font-bold mt-1">
                   {{ isOverviewLoading ? '...' : formatNumber(overview?.totalChangeRequests) }}
                 </p>
               </div>
               <div>
-                <p class="text-xs text-[#817B71]">Activity log entries</p>
+                <p class="text-xs text-[var(--portal-muted)]">Activity log entries</p>
                 <p class="text-xl font-bold mt-1">
                   {{ isOverviewLoading ? '...' : formatNumber(overview?.totalAuditLogs) }}
                 </p>
@@ -190,9 +124,9 @@
           </div>
 
           <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
-            <div class="xl:col-span-2 bg-white border border-[#EAE6DE] rounded-xl p-6">
+            <div class="xl:col-span-3 bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl p-6">
               <h3 class="font-semibold mb-2">Office workspace</h3>
-              <p class="text-xs text-[#817B71] mb-5">
+              <p class="text-xs text-[var(--portal-muted)] mb-5">
                 Access the main administration areas.
               </p>
 
@@ -201,34 +135,15 @@
                   v-for="item in quickActions"
                   :key="item.id"
                   @click="activeSection = item.id"
-                  class="border border-[#EAE6DE] rounded-xl p-4 text-left hover:border-[#E74B0C] hover:bg-[#FFFAF7] transition"
+                  class="border border-[var(--portal-border)] rounded-xl p-4 text-left hover:border-[#E74B0C] hover:bg-[#FFFAF7] transition"
                 >
-                  <component :is="item.icon" class="w-6 h-6 text-[#E74B0C] mb-3" />
+                  <component :is="item.icon" class="w-6 h-6 text-[var(--portal-accent)] mb-3" />
                   <p class="font-semibold text-sm">{{ item.label }}</p>
-                  <p class="text-xs text-[#817B71] mt-1">{{ item.description }}</p>
+                  <p class="text-xs text-[var(--portal-muted)] mt-1">{{ item.description }}</p>
                 </button>
               </div>
             </div>
 
-            <div class="bg-white border border-[#EAE6DE] rounded-xl p-6">
-              <h3 class="font-semibold">Office account</h3>
-              <div class="mt-5 flex items-center gap-3">
-                <div class="w-12 h-12 rounded-full bg-[#FCE4D8] flex items-center justify-center text-[#C9430C] font-bold">
-                  {{ initials }}
-                </div>
-                <div class="min-w-0">
-                  <p class="font-semibold text-sm">{{ displayName }}</p>
-                  <p class="text-xs text-[#817B71] truncate">{{ displayEmail }}</p>
-                </div>
-              </div>
-              <div class="mt-5 pt-4 border-t border-[#EEEAE3]">
-                <p class="text-xs text-[#817B71]">Account role</p>
-                <p class="font-semibold text-sm mt-1">Super Admin</p>
-                <p class="text-xs text-[#817B71] mt-3">
-                  Global administration privileges
-                </p>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -236,28 +151,26 @@
         <section v-else-if="activeSection === 'documents'">
           <div class="mb-6">
             <h1 class="text-2xl font-bold">Document management</h1>
-            <p class="text-sm text-[#817B71] mt-2">
+            <p class="text-sm text-[var(--portal-muted)] mt-2">
               Register source documents received from family tree suppliers.
             </p>
           </div>
 
-          <div class="bg-white border border-[#EAE6DE] rounded-xl p-6">
+          <div class="bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl p-6">
             <div class="flex items-center gap-3 mb-5">
-              <FileUp class="w-6 h-6 text-[#E74B0C]" />
+              <FileUp class="w-6 h-6 text-[var(--portal-accent)]" />
               <div>
                 <h3 class="font-semibold">Receive a family tree document</h3>
-                <p class="text-xs text-[#817B71]">
-                  Secure source document upload will be connected next.
-                </p>
+
               </div>
             </div>
 
-            <label class="border-2 border-dashed border-[#DED8CE] rounded-xl p-8 flex flex-col items-center text-center cursor-pointer hover:border-[#E74B0C] transition">
-              <UploadCloud class="w-10 h-10 text-[#E74B0C] mb-3" />
+            <label class="border-2 border-dashed border-[var(--portal-border)] rounded-xl p-8 flex flex-col items-center text-center cursor-pointer hover:border-[#E74B0C] transition">
+              <UploadCloud class="w-10 h-10 text-[var(--portal-accent)] mb-3" />
               <span class="font-semibold text-sm">
                 {{ selectedFile ? selectedFile.name : 'Choose a document' }}
               </span>
-              <span class="text-xs text-[#817B71] mt-2">
+              <span class="text-xs text-[var(--portal-muted)] mt-2">
                 PDF, Word document or image
               </span>
               <input
@@ -267,12 +180,16 @@
                 @change="selectFile"
               />
             </label>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+              <UFormField label="Document title"><UInput v-model="documentTitle" class="w-full" maxlength="200" /></UFormField>
+              <UFormField label="Document type"><USelect v-model="documentType" :items="documentTypes" class="w-full" placeholder="Choose a type" /></UFormField>
+            </div>
             <button
   type="button"
   @click="uploadDocument"
   :disabled="!selectedFile || isUploadingDocument"
-  class="mt-4 w-full rounded-xl bg-[#6B5D43] px-5 py-3 text-white font-semibold
-         hover:bg-[#554832] disabled:opacity-50 disabled:cursor-not-allowed
+  class="mt-4 w-full rounded-xl bg-[var(--portal-accent)] px-5 py-3 text-white font-semibold
+         hover:bg-[var(--portal-accent-hover)] disabled:opacity-50 disabled:cursor-not-allowed
          transition flex items-center justify-center gap-2"
 >
   <LoaderCircle
@@ -303,20 +220,20 @@
 </p>
 
             <div v-if="selectedFile" class="mt-4 flex items-center justify-between gap-3">
-              <p class="text-sm text-[#625D55]">{{ selectedFile.name }}</p>
+              <p class="text-sm text-[var(--portal-muted)]">{{ selectedFile.name }}</p>
               <button type="button" @click="selectedFile = null" class="text-sm text-red-600">
                 Remove
               </button>
             </div>
 
-          
+
 <div class="mt-6">
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
     <div>
-      <h3 class="text-base font-semibold text-[#25231F]">
+      <h3 class="text-base font-semibold text-[var(--portal-ink)]">
         Uploaded Documents
       </h3>
-      <p class="text-xs text-[#817B71] mt-1">
+      <p class="text-xs text-[var(--portal-muted)] mt-1">
         Documents securely received by the office
       </p>
     </div>
@@ -325,7 +242,7 @@
       type="button"
       @click="loadDocuments"
       :disabled="isDocumentsLoading"
-      class="inline-flex items-center gap-2 rounded-lg border border-[#E2D7BD] px-3 py-2 text-sm hover:bg-[#F5EEDF] disabled:opacity-50"
+      class="inline-flex items-center gap-2 rounded-lg border border-[var(--portal-border)] px-3 py-2 text-sm hover:bg-[var(--portal-hover)] disabled:opacity-50"
     >
       <RefreshCw
         class="w-4 h-4"
@@ -344,23 +261,23 @@
 
   <div
     v-if="isDocumentsLoading && documents.length === 0"
-    class="rounded-xl border border-[#E2D7BD] bg-white p-8 text-center"
+    class="rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-8 text-center"
   >
-    <LoaderCircle class="w-7 h-7 animate-spin mx-auto text-[#817B71]" />
-    <p class="text-sm text-[#817B71] mt-3">
+    <LoaderCircle class="w-7 h-7 animate-spin mx-auto text-[var(--portal-muted)]" />
+    <p class="text-sm text-[var(--portal-muted)] mt-3">
       Loading documents...
     </p>
   </div>
 
   <div
     v-else-if="documents.length === 0"
-    class="rounded-xl border border-dashed border-[#D8CBB2] bg-white p-8 text-center"
+    class="rounded-xl border border-dashed border-[var(--portal-border)] bg-[var(--portal-panel)] p-8 text-center"
   >
-    <FileUp class="w-9 h-9 mx-auto text-[#A69A83]" />
+    <FileUp class="w-9 h-9 mx-auto text-[var(--portal-muted)]" />
     <p class="text-sm font-semibold mt-3">
       No documents uploaded yet
     </p>
-    <p class="text-xs text-[#817B71] mt-1">
+    <p class="text-xs text-[var(--portal-muted)] mt-1">
       Documents you upload will appear here.
     </p>
   </div>
@@ -369,28 +286,28 @@
     <div
       v-for="document in documents"
       :key="document.id"
-      class="rounded-xl border border-[#E2D7BD] bg-white p-4"
+      class="rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-4"
     >
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="flex items-start gap-3 min-w-0">
-          <div class="rounded-lg bg-[#F5EEDF] p-3 shrink-0">
-            <FileUp class="w-5 h-5 text-[#6B5D43]" />
+          <div class="rounded-lg bg-[var(--portal-hover)] p-3 shrink-0">
+            <FileUp class="w-5 h-5 text-[var(--portal-muted)]" />
           </div>
 
           <div class="min-w-0">
-            <h4 class="font-semibold text-sm text-[#25231F] break-words">
+            <h4 class="font-semibold text-sm text-[var(--portal-ink)] break-words">
               {{ document.title }}
             </h4>
 
-            <p class="text-xs text-[#817B71] mt-1 break-all">
+            <p class="text-xs text-[var(--portal-muted)] mt-1 break-all">
               {{ document.originalFileName }}
             </p>
 
-            <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-[#817B71]">
+            <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-[var(--portal-muted)]">
               <span>{{ formatFileSize(document.fileSize) }}</span>
               <span>{{ formatDate(document.uploadedAt) }}</span>
               <span v-if="document.documentType">
-                {{ document.documentType }}
+                {{ documentTypes.find(type => type.value === document.documentType)?.label ?? document.documentType }}
               </span>
               <span v-if="document.supplierName">
                 {{ document.supplierName }}
@@ -400,17 +317,14 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <span
-            class="rounded-full bg-[#F5EEDF] px-3 py-1 text-xs font-medium text-[#6B5D43]"
-          >
-            {{ document.status }}
-          </span>
+          <USelect :model-value="document.status" :items="documentStatuses" size="sm" :aria-label="'Status for ' + document.title"
+            @update:model-value="updateDocumentStatus(document.id, $event)" />
 
           <button
             v-if="isPreviewable(document)"
             type="button"
             @click="previewOfficeDocument(document)"
-            class="rounded-lg border border-[#E2D7BD] px-3 py-2 text-xs font-semibold hover:bg-[#F5EEDF]"
+            class="rounded-lg border border-[var(--portal-border)] px-3 py-2 text-xs font-semibold hover:bg-[var(--portal-hover)]"
           >
             View
           </button>
@@ -418,7 +332,7 @@
           <button
             type="button"
             @click="downloadOfficeDocument(document)"
-            class="rounded-lg bg-[#6B5D43] px-3 py-2 text-xs font-semibold text-white hover:bg-[#554832]"
+            class="rounded-lg bg-[var(--portal-accent)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--portal-accent-hover)]"
           >
             Download
           </button>
@@ -435,7 +349,7 @@
     </div>
   </div>
 
-  <p class="text-xs text-[#817B71] mt-3">
+  <p class="text-xs text-[var(--portal-muted)] mt-3">
     {{ documentTotal }} document(s) recorded.
   </p>
 </div>
@@ -450,7 +364,7 @@
     </div>
     <p v-else-if="previewError" class="text-sm text-red-700" role="alert">{{ previewError }}</p>
     <iframe v-else-if="previewUrl && previewDocument?.contentType === 'application/pdf'"
-      :src="previewUrl" class="h-[min(64dvh,38rem)] w-full rounded-lg bg-white" title="Document preview" />
+      :src="previewUrl" class="h-[min(64dvh,38rem)] w-full rounded-lg bg-[var(--portal-panel)]" title="Document preview" />
     <img v-else-if="previewUrl && previewDocument?.contentType.startsWith('image/')"
       :src="previewUrl" :alt="previewDocument.title" class="mx-auto max-h-[64dvh] max-w-full object-contain" />
   </template>
@@ -475,7 +389,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
               <h1 class="text-2xl font-bold">Family trees</h1>
-              <p class="text-sm text-[#817B71] mt-2">
+              <p class="text-sm text-[var(--portal-muted)] mt-2">
                 Search and view all family trees across Family iDee.
               </p>
             </div>
@@ -485,16 +399,16 @@
               <input
                 v-model="treeSearch"
                 placeholder="Search family trees or owners"
-                class="border border-[#DDD8CE] rounded-lg pl-9 pr-3 py-2.5 text-sm w-full sm:w-72 outline-none focus:border-[#E74B0C]"
+                class="border border-[var(--portal-border)] rounded-lg pl-9 pr-3 py-2.5 text-sm w-full sm:w-72 outline-none focus:border-[#E74B0C]"
               />
             </div>
           </div>
 
-          <div class="bg-white border border-[#EAE6DE] rounded-xl overflow-hidden">
-            <div class="p-5 border-b border-[#EAE6DE] flex justify-between items-center">
+          <div class="bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl overflow-hidden">
+            <div class="p-5 border-b border-[var(--portal-border)] flex justify-between items-center">
               <div>
                 <h3 class="font-semibold">All family trees</h3>
-                <p class="text-xs text-[#817B71] mt-1">
+                <p class="text-xs text-[var(--portal-muted)] mt-1">
                   {{ treeTotal }} tree(s) found
                 </p>
               </div>
@@ -503,7 +417,7 @@
               </span>
             </div>
 
-            <div v-if="isTreesLoading" class="p-12 text-center text-sm text-[#817B71]">
+            <div v-if="isTreesLoading" class="p-12 text-center text-sm text-[var(--portal-muted)]">
               <LoaderCircle class="w-7 h-7 animate-spin mx-auto mb-3" />
               Loading family trees...
             </div>
@@ -511,7 +425,7 @@
             <div v-else-if="treesError" class="p-10 text-center">
               <AlertCircle class="w-8 h-8 text-red-500 mx-auto mb-3" />
               <p class="font-semibold text-sm">Could not load family trees</p>
-              <p class="text-sm text-[#817B71] mt-2">{{ treesError }}</p>
+              <p class="text-sm text-[var(--portal-muted)] mt-2">{{ treesError }}</p>
               <button @click="loadTrees" class="mt-4 text-sm text-[#D9470D] font-semibold">
                 Try again
               </button>
@@ -520,15 +434,15 @@
             <div v-else-if="trees.length === 0" class="p-12 text-center">
               <GitBranch class="w-10 h-10 text-[#C7BFB3] mx-auto mb-3" />
               <p class="font-semibold">No family trees found</p>
-              <p class="text-sm text-[#817B71] mt-2">
+              <p class="text-sm text-[var(--portal-muted)] mt-2">
                 Try another search term.
               </p>
             </div>
 
             <div v-else class="overflow-x-auto">
               <table class="w-full text-left">
-                <thead class="bg-[#FAF9F6] border-b border-[#EAE6DE]">
-                  <tr class="text-xs text-[#817B71]">
+                <thead class="bg-[var(--portal-hover)] border-b border-[var(--portal-border)]">
+                  <tr class="text-xs text-[var(--portal-muted)]">
                     <th class="px-5 py-4 font-semibold">Family tree</th>
                     <th class="px-5 py-4 font-semibold">Owner</th>
                     <th class="px-5 py-4 font-semibold">People</th>
@@ -540,23 +454,23 @@
                   <tr
                     v-for="tree in trees"
                     :key="tree.id"
-                    class="border-b border-[#F0EDE7] last:border-0 hover:bg-[#FFFCF8]"
+                    class="border-b border-[var(--portal-border)] last:border-0 hover:bg-[var(--portal-hover)]"
                   >
                     <td class="px-5 py-4">
                       <p class="font-semibold text-sm">{{ tree.name }}</p>
-                      <p v-if="tree.description" class="text-xs text-[#817B71] mt-1">
+                      <p v-if="tree.description" class="text-xs text-[var(--portal-muted)] mt-1">
                         {{ tree.description }}
                       </p>
-                      <p class="text-[10px] text-[#A49D91] mt-1">
+                      <p class="text-[10px] text-[var(--portal-muted)] mt-1">
                         {{ tree.id }}
                       </p>
                     </td>
-                    
+
                     <td class="px-5 py-4">
                       <p class="text-sm font-medium">
                         {{ tree.owner.firstName }} {{ tree.owner.lastName }}
                       </p>
-                      <p class="text-xs text-[#817B71] mt-1">
+                      <p class="text-xs text-[var(--portal-muted)] mt-1">
                         {{ tree.owner.email }}
                       </p>
                     </td>
@@ -566,14 +480,15 @@
                     <td class="px-5 py-4 text-sm font-semibold">
                       {{ tree.memberCount }}
                     </td>
-                    <td class="px-5 py-4 text-xs text-[#817B71]">
+                    <td class="px-5 py-4 text-xs text-[var(--portal-muted)]">
                       {{ formatDate(tree.createdAt) }}
                     </td>
                        <td class="px-5 py-4">
           <button
             type="button"
+            v-if="office?.isSuperAdmin"
             @click="openAddPersonDialog(tree)"
-            class="rounded-lg px-3 py-2 text-xs font-semibold bg-[#D9470D] text-white hover:bg-[#BD3D0B] whitespace-nowrap"
+            class="rounded-lg px-3 py-2 text-xs font-semibold bg-[var(--portal-accent)] text-white hover:bg-[var(--portal-accent-hover)] whitespace-nowrap"
           >
             + Add People
           </button>
@@ -583,79 +498,20 @@
               </table>
             </div>
 
-            <div class="px-5 py-4 bg-[#FAF9F6] border-t border-[#EAE6DE]">
-              <p class="text-xs text-[#817B71]">
+            <div class="px-5 py-4 bg-[var(--portal-hover)] border-t border-[var(--portal-border)]">
+              <p class="text-xs text-[var(--portal-muted)]">
                 These records are read-only at this stage. Tree ownership and member permissions remain unchanged.
               </p>
             </div>
           </div>
         </section>
 
-        <!-- Users -->
-        <section v-else-if="activeSection === 'users'">
-          <div class="mb-6">
-            <h1 class="text-2xl font-bold">Users and tree owners</h1>
-            <p class="text-sm text-[#817B71] mt-2">
-              View registered users, family tree owners and suppliers.
-            </p>
-          </div>
-          <div class="bg-white border border-[#EAE6DE] rounded-xl p-6">
-            <Users class="w-6 h-6 text-[#E74B0C] mb-4" />
-            <h3 class="font-semibold">Platform users</h3>
-            <p class="text-sm text-[#817B71] mt-2">
-              User listing and supplier management API still needs to be implemented.
-            </p>
-          </div>
-        </section>
-
-        <!-- Audit -->
-        <section v-else-if="activeSection === 'audit'">
-          <div class="mb-6">
-            <h1 class="text-2xl font-bold">Audit logs</h1>
-            <p class="text-sm text-[#817B71] mt-2">
-              Track administrative activity across the platform.
-            </p>
-          </div>
-          <div class="bg-white border border-[#EAE6DE] rounded-xl p-6">
-            <History class="w-6 h-6 text-[#E74B0C] mb-4" />
-            <h3 class="font-semibold">Office activity history</h3>
-            <p class="text-sm text-[#817B71] mt-2">
-              Global audit log listing and filtering still needs its own API.
-            </p>
-            <p class="text-xs text-[#817B71] mt-3">
-              The overview currently displays the total number of existing activity log entries.
-            </p>
-          </div>
-        </section>
-
-        <!-- Administrators -->
-        <section v-else-if="activeSection === 'admins'">
-          <div class="mb-6">
-            <h1 class="text-2xl font-bold">Office administrators</h1>
-            <p class="text-sm text-[#817B71] mt-2">
-              Manage the global Super Admin accounts.
-            </p>
-          </div>
-          <div class="bg-white border border-[#EAE6DE] rounded-xl p-6">
-            <div class="flex items-center gap-3">
-              <div class="w-11 h-11 rounded-full bg-[#FCE4D8] flex items-center justify-center text-[#C9430C] font-bold">
-                {{ initials }}
-              </div>
-              <div>
-                <p class="font-semibold text-sm">{{ displayName }}</p>
-                <p class="text-xs text-[#817B71]">{{ displayEmail }}</p>
-              </div>
-              <span class="ml-auto text-xs bg-success/10 text-success px-3 py-1.5 rounded-full">
-                Super Admin
-              </span>
-            </div>
-            <p class="text-sm text-[#817B71] mt-5">
-              Administrator listing and role management still needs a secure backend API.
-            </p>
-          </div>
-        </section>
+        <OfficeUsers v-else-if="activeSection === 'users' && office" :viewer-id="office.user.id" :is-super-admin="office.isSuperAdmin" />
+        <OfficeRoles v-else-if="activeSection === 'admins'" />
+        <OfficeCatalogs v-else-if="activeSection === 'catalogs'" />
+        <OfficeAudit v-else-if="activeSection === 'audit'" />
       </div>
-    </main>
+    </template>
   </div>
   <AddPersonDialog
   v-model:open="isAddPersonDialogOpen"
@@ -665,9 +521,10 @@
 
 
 <script setup lang="ts">
+import { useOfficeAccess } from '~/composables/useOfficeAccess'
+import { useLookupOptions } from '~/composables/usePortalLookups'
 import {
   computed,
-  onMounted,
   onUnmounted,
   ref,
   watch
@@ -675,25 +532,18 @@ import {
 
 import AddFamilyTreeModal from "~/components/AddFamilyTreeModal.vue";
 import AddPersonDialog from "~/components/Dialogs/AddPersonDialog.vue";
+import OfficeUsers from './OfficeUsers.vue'
+import OfficeRoles from './OfficeRoles.vue'
+import OfficeCatalogs from './OfficeCatalogs.vue'
+import OfficeAudit from './OfficeAudit.vue'
 
 import {
-  LayoutDashboard,
   FileUp,
   GitBranch,
   Users,
-  History,
-  ShieldCheck
+  History
 } from "lucide-vue-next";
 
-import {
-  definePageMeta,
-  useRouter,
-  useState
-} from "#imports";
-
-definePageMeta({
-  layout: false
-});
 
 // =====================================================
 // TYPES
@@ -755,14 +605,14 @@ interface DocumentsResponse {
 // CONFIGURATION
 // =====================================================
 
-const router = useRouter();
-const authUser = useState<any>("auth-user", () => null);
+const { data: office, isPending: officePending, error: officeError } = useOfficeAccess();
+const permitted = (permission: string) => office.value?.permissions.includes(permission) === true;
 
 // =====================================================
 // GENERAL DASHBOARD STATE
 // =====================================================
 
-const activeSection = ref("overview");
+const activeSection = ref("");
 
 const overview = ref<OverviewData | null>(null);
 
@@ -819,6 +669,8 @@ const selectedFile = ref<File | null>(null);
 const documentTitle = ref("");
 const documentDescription = ref("");
 const documentType = ref("");
+const documentTypes = useLookupOptions('document-types');
+const documentStatuses = useLookupOptions<string>('document-statuses', ['Pending', 'Processing', 'Processed', 'Archived']);
 const supplierName = ref("");
 const documentTreeId = ref("");
 
@@ -844,67 +696,22 @@ const isPreviewLoading = ref(false);
 // USER DETAILS
 // =====================================================
 
-const displayName = computed(() => {
-  const first = authUser.value?.firstName ?? "";
-  const last = authUser.value?.lastName ?? "";
+const navigation = computed(() => [
+  { id: 'overview', label: 'Overview', icon: 'i-lucide-layout-dashboard', permission: 'office.overview' },
+  { id: 'documents', label: 'Documents', icon: 'i-lucide-file-up', permission: 'office.documents' },
+  { id: 'trees', label: 'Family trees', icon: 'i-lucide-git-branch', permission: 'office.trees' },
+  { id: 'users', label: 'User accounts', icon: 'i-lucide-users', permission: 'office.users' },
+  { id: 'admins', label: 'Roles and permissions', icon: 'i-lucide-shield-check', permission: 'office.roles' },
+  { id: 'catalogs', label: 'Reference catalogs', icon: 'i-lucide-book-open', permission: 'office.lookups' },
+  { id: 'audit', label: 'Audit logs', icon: 'i-lucide-history', permission: 'office.audit' },
+].filter(item => permitted(item.permission)));
 
-  return `${first} ${last}`.trim() || "Office Administrator";
-});
-
-const displayEmail = computed(
-  () => authUser.value?.email || "Office account"
-);
-
-const initials = computed(() => {
-  const first = authUser.value?.firstName?.[0] ?? "F";
-  const last = authUser.value?.lastName?.[0] ?? "I";
-
-  return `${first}${last}`.toUpperCase();
-});
-
-// =====================================================
-// NAVIGATION
-// =====================================================
-
-const navigation = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "documents", label: "Document Management", icon: FileUp },
-  { id: "trees", label: "Family Trees", icon: GitBranch },
-  { id: "users", label: "Users & Tree Owners", icon: Users },
-  { id: "audit", label: "Audit Logs", icon: History },
-  { id: "admins", label: "Office Administrators", icon: ShieldCheck }
-];
-
-const quickActions = [
-  {
-    id: "documents",
-    label: "Document Management",
-    description: "Receive and process family tree documents.",
-    icon: FileUp
-  },
-  {
-    id: "trees",
-    label: "Family Tree Management",
-    description: "View and manage all platform trees.",
-    icon: GitBranch
-  },
-  {
-    id: "users",
-    label: "Users and Tree Owners",
-    description: "Manage suppliers and registered users.",
-    icon: Users
-  },
-  {
-    id: "audit",
-    label: "Audit Logs",
-    description: "Review office actions and activity.",
-    icon: History
-  }
-];
-
-// =====================================================
-// DASHBOARD COMPUTED VALUES
-// =====================================================
+const quickActions = computed(() => [
+  { id: 'documents', label: 'Documents', description: 'Upload and review family documents.', icon: FileUp, permission: 'office.documents' },
+  { id: 'trees', label: 'Family trees', description: 'View the platform’s registered trees.', icon: GitBranch, permission: 'office.trees' },
+  { id: 'users', label: 'User accounts', description: 'Manage registered accounts.', icon: Users, permission: 'office.users' },
+  { id: 'audit', label: 'Audit logs', description: 'Review changes made in Office Admin.', icon: History, permission: 'office.audit' },
+].filter(item => permitted(item.permission)));
 
 const stats = computed(() => [
   {
@@ -932,16 +739,6 @@ const stats = computed(() => [
     icon: Users
   }
 ]);
-
-const activeTitle = computed(() => {
-  return navigation.find(
-    item => item.id === activeSection.value
-  )?.label ?? "Office Administration";
-});
-
-// =====================================================
-// GENERAL HELPERS
-// =====================================================
 
 function formatNumber(value?: number) {
   return value == null
@@ -1462,14 +1259,6 @@ async function refreshCurrentSection() {
 // NAVIGATION ACTIONS
 // =====================================================
 
-function goToDashboard() {
-  router.push("/dashboard");
-}
-
-// =====================================================
-// SEARCH WATCHERS
-// =====================================================
-
 let treeSearchTimer: ReturnType<typeof setTimeout> | undefined;
 let documentSearchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -1518,13 +1307,10 @@ watch(activeSection, (section) => {
 // INITIAL LOAD
 // =====================================================
 
-onMounted(async () => {
-  await Promise.all([
-    loadOverview(),
-    loadTrees(),
-    loadDocuments()
-  ]);
-});
+watch(navigation, items => {
+  if (!items.some(item => item.id === activeSection.value))
+    activeSection.value = items[0]?.id ?? '';
+}, { immediate: true });
 
 // =====================================================
 // CLEANUP

@@ -79,6 +79,14 @@
                     </div>
                 </div>
 
+                <label v-if="policy" class="mb-4 flex items-start gap-2 text-sm text-[var(--portal-muted)]">
+                    <input v-model="acceptedTerms" type="checkbox" required class="mt-1" />
+                    <span>I have read and agree to the
+                        <a :href="policy.privacyUrl" target="_blank" rel="noopener noreferrer" class="underline">POPIA Notice</a>,
+                        <a :href="policy.termsUrl" target="_blank" rel="noopener noreferrer" class="underline">Terms of Service</a> and
+                        <a :href="policy.usageUrl" target="_blank" rel="noopener noreferrer" class="underline">Usage Policy</a>.
+                    </span>
+                </label>
                 <p v-if="errorMessage" class="text-sm text-red-600 mb-3">{{ errorMessage }}</p>
 
                 <UButton
@@ -170,8 +178,8 @@
                         <KeyRound color="#414651"/>
                     </div>
 
-                    <h1 class="text-3xl text-center text-[#181D27] font-semibold mb-2.5">Forgot password?</h1>
-                    <p class="text-[#535862] mb-10 text-center">No worries, we’ll send you reset instructions.</p>
+                    <h1 class="text-3xl text-center text-[#181D27] font-semibold mb-2.5">{{ settingUp ? 'Set up your account' : 'Forgot password?' }}</h1>
+                    <p class="text-[#535862] mb-10 text-center">{{ settingUp ? 'Verify your email address and choose a password.' : 'We’ll send you a password reset code.' }}</p>
 
                     <div class="mb-4">
                         <p class="text-sm 2xl:text-base">Email <span class="text-red-400">*</span></p>
@@ -213,8 +221,13 @@ import { useToast } from '#imports'
 
 const toast = useToast()
 
-const email = ref('')
-const otpValue = ref<(string | number)[]>([])
+const route = useRoute()
+const settingUp = computed(() => route.query.setup === '1')
+const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
+interface SetupPolicy { version: string; privacyUrl: string; termsUrl: string; usageUrl: string }
+const policy = ref<SetupPolicy | null>(null)
+const acceptedTerms = ref(false)
+const otpValue = ref<(number | undefined)[]>([])
 const newPassword = ref('')
 const confirmPassword = ref('')
 
@@ -232,7 +245,7 @@ const passwordsMatch = computed(
     () => newPassword.value.length > 0 && newPassword.value === confirmPassword.value
 )
 const canSubmitNewPassword = computed(
-    () => hasMinLength.value && hasSpecialChar.value && passwordsMatch.value
+    () => hasMinLength.value && hasSpecialChar.value && passwordsMatch.value && (!policy.value || acceptedTerms.value)
 )
 
 async function requestResetCode(isResend = false): Promise<void> {
@@ -272,7 +285,7 @@ async function submitOtp(): Promise<void> {
     errorMessage.value = ''
 
     try {
-        const response = await $fetch<{ valid: boolean; message: string }>(
+        const response = await $fetch<{ valid: boolean; message: string; policy?: SetupPolicy | null }>(
             '/api/auth/verify-reset-otp',
             {
                 method: 'POST',
@@ -284,6 +297,8 @@ async function submitOtp(): Promise<void> {
         )
 
         if (response.valid) {
+            policy.value = response.policy ?? null
+            acceptedTerms.value = false
             setNewPassword.value = true
             errorMessage.value = ''
             newPassword.value = ''
@@ -312,6 +327,8 @@ async function submitNewPassword(): Promise<void> {
                 email: email.value.trim(),
                 code: otpCode.value,
                 newPassword: newPassword.value,
+                acceptedTerms: acceptedTerms.value,
+                acceptedPolicyVersion: policy.value?.version,
             },
         })
         isPasswordReset.value = true

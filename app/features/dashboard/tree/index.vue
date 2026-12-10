@@ -16,8 +16,7 @@
         <label class="theme-choice">
           <span class="theme-swatch" aria-hidden="true"></span>
           <select v-model="theme" aria-label="Design theme">
-            <option value="familyid">Family iD</option>
-            <option value="heritage">Heritage</option>
+            <option v-for="option in themeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
           <Icon name="down" :size="12" />
         </label>
@@ -489,6 +488,9 @@
 </template>
 
 <script setup lang="ts">
+import { useLookupOptions } from '~/composables/usePortalLookups'
+const themeOptions = useLookupOptions('tree-themes', [{ value: 'familyid', label: 'Family iD' }, { value: 'heritage', label: 'Heritage' }])
+
 import { formatBirthDate } from '~/utils/birthDate'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRef, watch, type PropType } from 'vue'
 import { useState } from '#imports'

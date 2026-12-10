@@ -18,15 +18,24 @@
       <fieldset class="space-y-2">
         <legend>Tribe (optional)</legend>
         <div class="choices">
-          <button v-for="name in tribes" :key="name" type="button" class="chip" :aria-pressed="tribe === name"
-            @click="tribe = tribe === name ? '' : name">{{ name }}</button>
+          <button v-for="option in tribes" :key="option.value" type="button" class="chip" :aria-pressed="tribe === option.value"
+            @click="tribe = tribe === option.value ? '' : option.value">{{ option.label }}</button>
         </div>
       </fieldset>
-      <UFormField v-if="tribe === 'Other'" label="Tribe name">
+      <UFormField v-if="tribe === 'other'" label="Tribe name">
         <UInput v-model="otherTribe" :maxlength="120" class="w-full" />
       </UFormField>
+      <UFormField v-if="clanOptions.length" label="Choose a clan from the catalog">
+        <USelectMenu v-model="clanKey" :items="clanOptions" value-key="value" clear
+          class="w-full" placeholder="Find a clan or surname" />
+      </UFormField>
+      <details v-if="activeClan?.praiseLines.length" class="text-sm text-[var(--portal-muted)]">
+        <summary class="w-fit cursor-pointer font-semibold">Clan praises</summary>
+        <ul class="mt-2 space-y-1"><li v-for="(line, index) in activeClan.praiseLines" :key="index">{{ line }}</li></ul>
+      </details>
+      <p v-if="clansPending" class="text-sm text-[var(--portal-muted)]" role="status">Loading clans…</p>
       <div class="grid gap-3 sm:grid-cols-2">
-        <UFormField label="Clan name (optional)"><UInput v-model="clanName" :maxlength="120" class="w-full" /></UFormField>
+        <UFormField v-if="!clanKey" label="Clan name (optional)"><UInput v-model="clanName" :maxlength="120" class="w-full" /></UFormField>
         <UFormField label="Praise name (optional)"><UInput v-model="praiseName" :maxlength="250" class="w-full" /></UFormField>
       </div>
       <fieldset class="space-y-2">
@@ -47,7 +56,7 @@
       </div>
       <div class="form-actions">
         <UButton color="neutral" variant="ghost" type="button" @click="step = 2">Back</UButton>
-        <UButton v-if="!tribe && !clanName && !praiseName && !selectedTotem" type="button" color="neutral" variant="ghost" @click="step = 4">Skip for now</UButton>
+        <UButton v-if="!tribe && !clanKey && !clanName && !praiseName && !selectedTotem" type="button" color="neutral" variant="ghost" @click="step = 4">Skip for now</UButton>
         <UButton type="submit" class="primary">Continue</UButton>
       </div>
     </form>
@@ -69,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import { useLookupOptions } from '~/composables/usePortalLookups'
 import { birthDatePayload, type BirthDateDisplay } from '~/utils/birthDate'
 import { computed, onMounted, ref } from 'vue'
 import { clearLeafDraft, emptyLeaf, readLeafDraft, saveLeafDraft } from './draft'
@@ -90,7 +100,12 @@ interface OnboardingStatus {
   birthplace?: ResidenceValue | null
 }
 
-const tribes = ['Zulu', 'Xhosa', 'Sotho', 'Pedi / Northern Sotho', 'Tswana', 'Ndebele', 'Swati', 'Xistonga / Tsonga', 'Venda', 'Other']
+const tribes = useLookupOptions('tribes', [
+  { label: 'Zulu', value: 'zulu' }, { label: 'Xhosa', value: 'xhosa' }, { label: 'Sotho', value: 'sotho' },
+  { label: 'Pedi / Northern Sotho', value: 'pedi' }, { label: 'Tswana', value: 'tswana' }, { label: 'Ndebele', value: 'ndebele' },
+  { label: 'Swati', value: 'swati' }, { label: 'Xitsonga / Tsonga', value: 'tsonga' }, { label: 'Venda', value: 'venda' },
+  { label: 'Other', value: 'other' },
+])
 const route = useRoute()
 const step = useState('registration-step', () => 2)
 step.value = 2
@@ -106,12 +121,52 @@ const requestStatus = ref('')
 const sendingRequest = ref(false)
 const account = ref<OnboardingStatus>()
 const leaf = ref(emptyLeaf())
+interface ClanChoice {
+  clanKey: string
+  clanName: string
+  displayLabel: string
+  aliases: string[]
+  praiseLines: string[]
+  leadPraise?: string | null
+  totemKey?: string | null
+}
+
 const tribe = ref('')
+const clanKey = ref<string>()
+const clans = ref<ClanChoice[]>([])
+const clansPending = ref(false)
+const activeClan = computed(() => clans.value.find(clan => clan.clanKey === clanKey.value))
+const clanOptions = computed(() => clans.value.map(clan => ({
+  label: [clan.displayLabel, clan.aliases.filter(alias => alias !== clan.displayLabel).slice(0, 3).join(', ')].filter(Boolean).join(' · '),
+  value: clan.clanKey,
+})))
+
+watch(tribe, async (value, _, onCleanup) => {
+  clanKey.value = undefined
+  clans.value = []
+  clansPending.value = false
+  if (!value || value === 'other') return
+  const request = new AbortController()
+  onCleanup(() => request.abort())
+  clansPending.value = true
+  try {
+    const available = await $fetch<ClanChoice[]>('/api/lookups/clans', { query: { tribe: value }, signal: request.signal })
+    if (!request.signal.aborted) clans.value = available
+  } catch {
+    // Allow families to enter a clan by name if the catalog is unavailable.
+  } finally {
+    if (!request.signal.aborted) clansPending.value = false
+  }
+})
+watch(activeClan, clan => {
+  if (clan?.totemKey && !selectedTotem.value)
+    selectedTotem.value = totems.value.find(totem => totem.vernac.toLowerCase() === clan.totemKey)
+})
 const otherTribe = ref('')
 const clanName = ref('')
 const praiseName = ref('')
 const selectedTotem = ref<TotemChoice>()
-const identity = computed(() => [clanName.value.trim(), selectedTotem.value?.englishName].filter(Boolean).join(' · '))
+const identity = computed(() => [activeClan.value?.clanName ?? clanName.value.trim(), selectedTotem.value?.englishName].filter(Boolean).join(' · '))
 
 async function load() {
   loading.value = true
@@ -136,8 +191,7 @@ async function load() {
       birthDateDisplay: status.birthDate ? status.birthDateDisplay ?? 'full' : 'full',
     }
     if (draft && route.query.step === 'heritage') step.value = 3
-    const catalogue = await $fetch<TotemChoice[]>('/api/totems').catch(() => [])
-    if (catalogue.length) totems.value = catalogue
+    totems.value = await $fetch<TotemChoice[]>('/api/totems').catch(() => builtInTotems)
   } catch (exception) {
     if ((exception as { status?: number }).status === 401) {
       await navigateTo('/auth/login', { replace: true })
@@ -193,7 +247,8 @@ async function finish() {
         additionalName: leaf.value.additionalName.trim() || null,
         bornIn: residenceLabel(leaf.value.birthplace) || null, birthplace: leaf.value.birthplace,
         ...birthDatePayload(leaf.value),
-        tribe: (tribe.value === 'Other' ? otherTribe.value.trim() : tribe.value) || null,
+        tribe: (tribe.value === 'other' ? otherTribe.value.trim() : tribe.value) || null,
+        clanReferenceKey: clanKey.value || null,
         clanName: clanName.value.trim() || null, praiseName: praiseName.value.trim() || null,
         totemId: selectedTotem.value?.id ?? null, totemKey: selectedTotem.value?.vernac ?? null,
       },

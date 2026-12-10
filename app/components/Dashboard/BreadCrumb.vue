@@ -4,7 +4,6 @@
     :ui="{
       link: 'text-xs',
       separatorIcon: 'w-3 h-3',
-      active: 'text-default',
     }"
     class="mb-5"
   >
@@ -20,7 +19,6 @@
 
 <script setup lang="ts">
 import type { BreadcrumbItem } from "@nuxt/ui";
-import type { active } from "d3";
 import { ref } from "vue";
 import { useRoute } from "vue-router";
 
