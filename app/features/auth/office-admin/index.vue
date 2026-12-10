@@ -7,6 +7,7 @@
         <p class="mt-1 text-sm text-[var(--portal-muted)]">{{ office?.isConsultant ? 'Manage the family trees you create or are assigned.' : 'Manage family records, accounts and reference data.' }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <ImportFamilyTreeModal v-if="(activeSection === 'trees' && canManageTrees) || (activeSection === 'overview' && consultantOverview)" />
         <AddFamilyTreeModal v-if="(activeSection === 'trees' && canManageTrees) || (activeSection === 'overview' && consultantOverview)"
           @created="refreshCurrentSection" />
         <UButton v-if="activeSection === 'overview' || activeSection === 'trees'" icon="i-lucide-refresh-cw"
@@ -499,6 +500,7 @@ import {
 } from "vue";
 
 import AddFamilyTreeModal from "~/components/AddFamilyTreeModal.vue";
+import ImportFamilyTreeModal from './ImportFamilyTreeModal.vue'
 import OfficeUsers from './OfficeUsers.vue'
 import OfficeRoles from './OfficeRoles.vue'
 import OfficeCatalogs from './OfficeCatalogs.vue'

@@ -11,7 +11,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   app: {
     head: {
-      link: [{ rel: 'icon', type: 'image/png', href: '/images/familyidee-badge.png' }],
+      link: [{ rel: 'icon', type: 'image/x-icon', sizes: '16x16 32x32 48x48', href: '/favicon.ico?v=2' }],
     },
   },
   devtools: { enabled: true },
