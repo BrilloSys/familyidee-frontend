@@ -1,18 +1,43 @@
 <template>
-  <section class="space-y-5">
+  <section v-if="isLookup && !group" class="space-y-5">
+    <div>
+      <h2 ref="heading" tabindex="-1" class="text-xl font-bold">Lookups</h2>
+      <p class="mt-1 text-sm text-[var(--portal-muted)]">Choose the portal dropdown or list you want to manage.</p>
+    </div>
+    <p v-if="groupsPending" role="status" class="text-sm text-[var(--portal-muted)]">Loading lookup groups…</p>
+    <div v-else-if="groupsError" class="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-4">
+      <p role="alert" class="text-sm">Couldn’t load the lookup groups.</p>
+      <UButton size="sm" variant="outline" color="neutral" :loading="groupsFetching" @click="reloadGroups()">Try again</UButton>
+    </div>
+    <ul v-else aria-label="Lookup groups" class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <li v-for="item in groups" :key="item.key" class="min-w-0">
+        <NuxtLink :to="{ query: { section: 'lookups', lookup: item.key } }"
+          class="flex h-full min-h-12 items-center justify-between gap-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-panel)] px-3.5 py-2.5 text-sm font-semibold transition hover:border-[var(--portal-accent)] hover:bg-[var(--portal-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]">
+          {{ item.label }}
+          <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-[var(--portal-muted)]" aria-hidden="true" />
+        </NuxtLink>
+      </li>
+    </ul>
+  </section>
+
+  <section v-else class="space-y-5">
+    <UButton v-if="isLookup" :to="{ query: { section: 'lookups' } }" :active="false"
+      variant="ghost" color="neutral" icon="i-lucide-arrow-left" class="-ml-2">All lookups</UButton>
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 class="text-xl font-bold">Reference catalogs</h2>
-        <p class="mt-1 text-sm text-[var(--portal-muted)]">Manage the values people can choose throughout Family iDee.</p>
+        <h2 ref="heading" tabindex="-1" class="text-xl font-bold">{{ group?.label ?? 'Reference catalogs' }}</h2>
+        <p class="mt-1 text-sm text-[var(--portal-muted)]">
+          {{ isLookup ? 'Edit labels, set the display order and manage option availability.' : 'Manage clans and praises, totems, kinship terms and place suggestions.' }}
+        </p>
       </div>
       <UButton v-if="canCreate" icon="i-lucide-plus" class="rounded-full" @click="edit()">Add {{ recordName }}</UButton>
     </div>
     <div class="flex flex-wrap gap-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-hover)] p-4">
-      <USelect v-model="kind" :items="catalogs" aria-label="Reference catalog" class="w-full sm:w-52" />
-      <USelect v-if="kind === 'options'" v-model="group" :items="groupOptions" aria-label="Lookup group" class="w-full sm:w-56" />
+      <USelect v-if="!isLookup" v-model="catalog" :items="catalogs" aria-label="Reference catalog" class="w-full sm:w-52" />
       <USelect v-if="kind === 'clans'" v-model="tribeFilter" :items="[{ label: 'All tribes', value: '' }, ...tribes]"
         aria-label="Filter by tribe" class="w-full sm:w-52" />
-      <UInput v-model="search" icon="i-lucide-search" aria-label="Search catalog" placeholder="Search records…" class="w-full sm:flex-1" />
+      <UInput v-model="search" icon="i-lucide-search" :aria-label="isLookup ? 'Search options' : 'Search catalog'"
+        :placeholder="isLookup ? 'Search options…' : 'Search records…'" class="w-full sm:flex-1" />
     </div>
     <p v-if="kind === 'places'" class="text-sm text-[var(--portal-muted)]">
       To edit a place from the built-in directory, select it when adding a place.
@@ -20,16 +45,16 @@
     <p v-if="loadError" role="alert" class="text-sm text-red-700">{{ loadError }}</p>
 
     <div class="overflow-x-auto rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)]">
-      <table class="w-full min-w-[32rem] text-left text-sm">
+      <table class="w-full text-left text-sm" :class="isLookup ? 'min-w-[18rem]' : 'min-w-[32rem]'">
         <thead class="bg-[var(--portal-hover)] text-[var(--portal-muted)]">
-          <tr><th class="p-3">Name</th><th class="p-3">Details</th><th class="p-3">Status</th><th class="p-3"><span class="sr-only">Actions</span></th></tr>
+          <tr><th class="p-3">Name</th><th class="p-3">{{ isLookup ? 'Value' : 'Details' }}</th><th class="p-3">Status</th><th class="p-3"><span class="sr-only">Actions</span></th></tr>
         </thead>
         <tbody class="divide-y divide-[var(--portal-border)]">
           <tr v-if="pending"><td colspan="4" class="p-4" role="status">Loading records…</td></tr>
           <tr v-else-if="!visibleRows.length"><td colspan="4" class="p-4 text-[var(--portal-muted)]">No records found.</td></tr>
           <tr v-for="row in visibleRows" v-else :key="keyOf(row)">
             <td class="p-3 font-semibold">{{ rowName(row) }}</td>
-            <td class="p-3 text-[var(--portal-muted)]">{{ rowDetails(row) }}</td>
+            <td class="p-3 text-[var(--portal-muted)]" :class="{ 'wrap-anywhere': isLookup }">{{ rowDetails(row) }}</td>
             <td class="p-3"><UBadge :color="row.isActive ? 'primary' : 'neutral'" variant="soft">{{ row.isActive ? 'Active' : 'Archived' }}</UBadge></td>
             <td class="p-3 text-right"><UButton color="neutral" variant="outline" size="sm"
               :aria-label="'Edit ' + rowName(row)" @click="edit(row)">Edit</UButton></td>
@@ -97,13 +122,15 @@
 </template>
 
 <script setup lang="ts">
-import { useQueryClient } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useLookupOptions, type LookupChoice } from '~/composables/usePortalLookups'
 import type { ResidenceValue } from '~/utils/residenceSearch'
 import { officeError, type OfficePage } from './manage'
 
-type Kind = 'options' | 'clans' | 'totems' | 'kinship-terms' | 'places'
+type Catalog = 'clans' | 'totems' | 'kinship-terms' | 'places'
+type Kind = Catalog | 'options'
 type Row = Record<string, unknown> & { id?: string; clanKey?: string; value?: string; isActive?: boolean }
+interface LookupGroup { key: string; label: string; allowsCustomValues: boolean }
 interface Field {
   key: string
   label: string
@@ -116,21 +143,31 @@ interface Field {
 interface Alias { alias: string; aliasType: string; sortOrder: number }
 interface PraiseLine { praiseLine: string; sortOrder: number }
 
+const props = defineProps<{ mode: 'lookups' | 'catalogs' }>()
+const route = useRoute()
 const root = '/api/office-admin/catalogs'
 const queryClient = useQueryClient()
-const kind = ref<Kind>('clans')
-const group = ref('tribes')
+const isLookup = computed(() => props.mode === 'lookups')
+const catalog = ref<Catalog>('clans')
+const kind = computed<Kind>(() => isLookup.value ? 'options' : catalog.value)
 const tribeFilter = ref('')
-const groups = ref<{ key: string; label: string; allowsCustomValues: boolean }[]>([])
-const groupOptions = computed(() => groups.value.map(item => ({ value: item.key, label: item.label })))
-const catalogs: LookupChoice<Kind>[] = [
+const heading = ref<HTMLElement | null>(null)
+const {
+  data: groups, isPending: groupsPending, isFetching: groupsFetching, error: groupsError, refetch: reloadGroups,
+} = useQuery({
+  queryKey: ['office-lookup-groups'],
+  queryFn: () => $fetch<LookupGroup[]>(`${root}/options`),
+  enabled: computed(() => import.meta.client && isLookup.value),
+  retry: false,
+})
+const group = computed(() => isLookup.value ? groups.value?.find(item => item.key === route.query.lookup) : undefined)
+const catalogs: LookupChoice<Catalog>[] = [
   { value: 'clans', label: 'Clans and praises' }, { value: 'totems', label: 'Totems' },
   { value: 'kinship-terms', label: 'Kinship dictionary' }, { value: 'places', label: 'Place suggestions' },
-  { value: 'options', label: 'Portal dropdowns' },
 ]
 const names: Record<Kind, string> = { clans: 'clan', totems: 'totem', 'kinship-terms': 'term', places: 'place', options: 'option' }
 const recordName = computed(() => names[kind.value])
-const canCreate = computed(() => kind.value !== 'options' || groups.value.some(item => item.key === group.value && item.allowsCustomValues))
+const canCreate = computed(() => !isLookup.value || group.value?.allowsCustomValues === true)
 const tribes = useLookupOptions('tribes')
 const languages = useLookupOptions('kinship-languages')
 const sides = useLookupOptions('lineage-sides')
@@ -192,6 +229,7 @@ const clanFlags = [
   { key: 'allowUserRequests', label: 'Allow user requests' },
 ]
 const search = ref('')
+const catalogSearch = computed(() => isLookup.value ? '' : search.value.trim())
 const page = ref(1)
 const take = 25
 const total = ref(0)
@@ -199,8 +237,11 @@ const rows = ref<Row[]>([])
 const pending = ref(true)
 const loadError = ref('')
 let request: AbortController | undefined
-const base = computed(() => kind.value === 'options' ? `${root}/options/${group.value}` : `${root}/${kind.value}`)
-const visibleRows = computed(() => kind.value !== 'options' ? rows.value : rows.value.filter(row =>
+const base = computed(() => {
+  if (!isLookup.value) return `${root}/${catalog.value}`
+  return group.value ? `${root}/options/${encodeURIComponent(group.value.key)}` : null
+})
+const visibleRows = computed(() => !isLookup.value ? rows.value : rows.value.filter(row =>
   `${row.label} ${row.value}`.toLowerCase().includes(search.value.trim().toLowerCase())))
 const editorOpen = ref(false)
 const saving = ref(false)
@@ -229,18 +270,20 @@ function rowDetails(row: Row) {
 
 async function load() {
   request?.abort()
+  const endpoint = base.value
+  if (!endpoint) return
   const current = new AbortController()
   request = current
   pending.value = true
   loadError.value = ''
   try {
-    if (kind.value === 'options') {
-      const data = await $fetch<Row[]>(base.value, { signal: current.signal })
+    if (isLookup.value) {
+      const data = await $fetch<Row[]>(endpoint, { signal: current.signal })
       if (!current.signal.aborted) rows.value = data
     } else {
-      const data = await $fetch<OfficePage<Row>>(base.value, {
+      const data = await $fetch<OfficePage<Row>>(endpoint, {
         signal: current.signal, query: {
-          search: search.value.trim(), tribe: kind.value === 'clans' ? tribeFilter.value : undefined, skip: (page.value - 1) * take, take,
+          search: catalogSearch.value, tribe: kind.value === 'clans' ? tribeFilter.value : undefined, skip: (page.value - 1) * take, take,
         },
       })
       if (!current.signal.aborted) {
@@ -281,12 +324,13 @@ function applySource(place: ResidenceValue | null) {
 }
 
 async function mutate(method: 'POST' | 'PUT' | 'DELETE') {
-  if (saving.value) return
+  const endpoint = base.value
+  if (!endpoint || saving.value) return
   saving.value = true
   formError.value = ''
   try {
     const body = { ...draft.value, aliases: aliases.value, praiseLines: praiseLines.value }
-    const path = editing.value ? `${base.value}/${encodeURIComponent(keyOf(editing.value))}` : base.value
+    const path = editing.value ? `${endpoint}/${encodeURIComponent(keyOf(editing.value))}` : endpoint
     await $fetch(path, method === 'DELETE' ? { method } : { method, body })
     editorOpen.value = false
     await queryClient.invalidateQueries({ queryKey: ['portal-lookups'] })
@@ -301,15 +345,19 @@ async function mutate(method: 'POST' | 'PUT' | 'DELETE') {
 function save() { void mutate(editing.value ? 'PUT' : 'POST') }
 function archive() { void mutate('DELETE') }
 
-watch([kind, group, tribeFilter, search], () => {
+watch(base, () => {
+  search.value = ''
+  rows.value = []
+  total.value = 0
+  editorOpen.value = false
+})
+watch([base, tribeFilter, catalogSearch], () => {
   if (page.value !== 1) page.value = 1
   else void load()
-})
+}, { immediate: true })
 watch(page, load)
-onMounted(async () => {
-  try { groups.value = await $fetch<typeof groups.value>(`${root}/options`) }
-  catch (failure) { loadError.value = officeError(failure) }
-  await load()
-})
+watch(() => route.query.lookup, () => {
+  if (isLookup.value) heading.value?.focus()
+}, { flush: 'post' })
 onBeforeUnmount(() => request?.abort())
 </script>

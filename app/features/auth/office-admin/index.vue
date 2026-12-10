@@ -14,20 +14,33 @@
     </header>
 
     <p v-if="officePending" role="status" class="text-sm text-[var(--portal-muted)]">Checking office access…</p>
-    <div v-else-if="!navigation.length" class="rounded-xl border border-[var(--portal-border)] bg-[var(--portal-hover)] p-6">
-      <p role="alert" class="text-sm">{{ officeError ? 'Office access could not be loaded.' : 'This account has no Office Admin permissions.' }}</p>
-      <UButton to="/dashboard" variant="ghost" color="neutral" class="mt-2">Family dashboard</UButton>
+    <div v-else-if="officeError || !navigation.length" class="max-w-2xl rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-6">
+      <h2 class="text-xl font-semibold">{{ signInRequired ? 'Sign in to Office Admin' : 'Office Admin access' }}</h2>
+      <p v-if="signInRequired" class="mt-2 text-sm text-[var(--portal-muted)]">Sign in with your Office Admin account.</p>
+      <p v-else-if="officeError" role="alert" class="mt-2 text-sm">Couldn’t check Office Admin access. Try again to reload your permissions.</p>
+      <p v-else-if="office" class="mt-2 text-sm text-[var(--portal-muted)]">
+        You’re signed in as <strong class="break-all text-[var(--portal-ink)]">{{ office.user.email }}</strong>.
+        A Super Admin can assign an Office Admin role to this account.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <UButton v-if="signInRequired" to="/auth/login" icon="i-lucide-log-in">Sign in</UButton>
+        <UButton v-else variant="outline" color="neutral" icon="i-lucide-refresh-cw" :loading="officeFetching" @click="reloadOfficeAccess()">
+          Check access again
+        </UButton>
+        <UButton to="/dashboard" variant="ghost" color="neutral">Family dashboard</UButton>
+      </div>
     </div>
     <template v-else>
-      <nav aria-label="Office sections" class="flex flex-wrap gap-2">
+      <nav aria-label="Office sections" class="flex flex-wrap gap-1.5 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-2">
         <UButton v-for="item in navigation" :key="item.id" :icon="item.icon"
+          :to="{ query: { section: item.id } }" :active="activeSection === item.id"
           :variant="activeSection === item.id ? 'soft' : 'ghost'" :color="activeSection === item.id ? 'primary' : 'neutral'"
-          :aria-current="activeSection === item.id ? 'page' : undefined" @click="activeSection = item.id">{{ item.label }}</UButton>
+          :aria-current="activeSection === item.id ? 'page' : undefined" class="min-h-10">{{ item.label }}</UButton>
       </nav>
       <div class="min-w-0">
         <!-- API error -->
         <div
-          v-if="apiError"
+          v-if="activeSection === 'overview' && apiError"
           class="mb-6 bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700"
         >
           <div class="flex items-start gap-2">
@@ -45,31 +58,24 @@
           </div>
         </div>
 
-        <!-- Overview -->
-        <section v-if="activeSection === 'overview'">
-          <div class="mb-8">
-            <h1 class="text-2xl font-bold">Office overview</h1>
-            <p class="text-sm text-[var(--portal-muted)] mt-2">
-              Manage family trees, source documents and platform administration.
-            </p>
-          </div>
+        <section v-if="!activeSection" class="rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-6">
+          <h2 class="text-xl font-semibold">{{ requestedSection?.label }}</h2>
+          <p class="mt-2 text-sm text-[var(--portal-muted)]">This section requires permission from a Super Admin.</p>
+        </section>
+        <section v-else-if="activeSection === 'overview'">
+          <h2 class="mb-4 text-xl font-bold">Office overview</h2>
 
-          <div class="bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl p-5 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h3 class="font-semibold">Welcome to Office Administration</h3>
-              <p class="text-sm text-[var(--portal-muted)] mt-1">
-                Your central workspace for managing Family iDee.
-              </p>
-            </div>
-            <button
-              v-if="permitted('office.documents')"
-              @click="activeSection = 'documents'"
-              class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-lg px-5 py-3 text-sm font-semibold flex items-center justify-center gap-2"
-            >
-              <UploadCloud class="w-4 h-4" />
-              Manage documents
-            </button>
-          </div>
+          <nav v-if="quickActions.length" aria-label="Office workspace" class="mb-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <NuxtLink v-for="item in quickActions" :key="item.id" :to="{ query: { section: item.id } }"
+              class="flex min-w-0 items-start gap-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-4 transition hover:border-[var(--portal-accent)] hover:bg-[var(--portal-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]">
+              <UIcon :name="item.icon" class="mt-0.5 size-5 shrink-0 text-[var(--portal-accent)]" aria-hidden="true" />
+              <div class="min-w-0">
+                <p class="font-semibold text-sm">{{ item.label }}</p>
+                <p class="mt-1 text-xs text-[var(--portal-muted)]">{{ item.description }}</p>
+              </div>
+              <UIcon name="i-lucide-chevron-right" class="ml-auto size-4 shrink-0 text-[var(--portal-muted)]" aria-hidden="true" />
+            </NuxtLink>
+          </nav>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
             <div
@@ -96,9 +102,6 @@
                   Live figures from the Family iDee database.
                 </p>
               </div>
-              <span class="text-xs text-success bg-success/10 px-3 py-1.5 rounded-full">
-                Live data
-              </span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
@@ -123,28 +126,6 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
-            <div class="xl:col-span-3 bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl p-6">
-              <h3 class="font-semibold mb-2">Office workspace</h3>
-              <p class="text-xs text-[var(--portal-muted)] mb-5">
-                Access the main administration areas.
-              </p>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  v-for="item in quickActions"
-                  :key="item.id"
-                  @click="activeSection = item.id"
-                  class="border border-[var(--portal-border)] rounded-xl p-4 text-left hover:border-[#E74B0C] hover:bg-[#FFFAF7] transition"
-                >
-                  <component :is="item.icon" class="w-6 h-6 text-[var(--portal-accent)] mb-3" />
-                  <p class="font-semibold text-sm">{{ item.label }}</p>
-                  <p class="text-xs text-[var(--portal-muted)] mt-1">{{ item.description }}</p>
-                </button>
-              </div>
-            </div>
-
-          </div>
         </section>
 
         <!-- Documents -->
@@ -507,8 +488,8 @@
         </section>
 
         <OfficeUsers v-else-if="activeSection === 'users' && office" :viewer-id="office.user.id" :is-super-admin="office.isSuperAdmin" />
-        <OfficeRoles v-else-if="activeSection === 'admins'" />
-        <OfficeCatalogs v-else-if="activeSection === 'catalogs'" />
+        <OfficeRoles v-else-if="activeSection === 'roles'" />
+        <OfficeCatalogs v-else-if="activeSection === 'lookups' || activeSection === 'catalogs'" :key="activeSection" :mode="activeSection" />
         <OfficeAudit v-else-if="activeSection === 'audit'" />
       </div>
     </template>
@@ -540,8 +521,7 @@ import OfficeAudit from './OfficeAudit.vue'
 import {
   FileUp,
   GitBranch,
-  Users,
-  History
+  Users
 } from "lucide-vue-next";
 
 
@@ -605,14 +585,16 @@ interface DocumentsResponse {
 // CONFIGURATION
 // =====================================================
 
-const { data: office, isPending: officePending, error: officeError } = useOfficeAccess();
+const route = useRoute();
+const {
+  data: office, isPending: officePending, isFetching: officeFetching, error: officeError, refetch: reloadOfficeAccess,
+} = useOfficeAccess();
+const signInRequired = computed(() => (officeError.value as { statusCode?: number } | null)?.statusCode === 401);
 const permitted = (permission: string) => office.value?.permissions.includes(permission) === true;
 
 // =====================================================
 // GENERAL DASHBOARD STATE
 // =====================================================
-
-const activeSection = ref("");
 
 const overview = ref<OverviewData | null>(null);
 
@@ -696,22 +678,25 @@ const isPreviewLoading = ref(false);
 // USER DETAILS
 // =====================================================
 
-const navigation = computed(() => [
+const sections = [
   { id: 'overview', label: 'Overview', icon: 'i-lucide-layout-dashboard', permission: 'office.overview' },
-  { id: 'documents', label: 'Documents', icon: 'i-lucide-file-up', permission: 'office.documents' },
-  { id: 'trees', label: 'Family trees', icon: 'i-lucide-git-branch', permission: 'office.trees' },
-  { id: 'users', label: 'User accounts', icon: 'i-lucide-users', permission: 'office.users' },
-  { id: 'admins', label: 'Roles and permissions', icon: 'i-lucide-shield-check', permission: 'office.roles' },
-  { id: 'catalogs', label: 'Reference catalogs', icon: 'i-lucide-book-open', permission: 'office.lookups' },
-  { id: 'audit', label: 'Audit logs', icon: 'i-lucide-history', permission: 'office.audit' },
-].filter(item => permitted(item.permission)));
-
-const quickActions = computed(() => [
-  { id: 'documents', label: 'Documents', description: 'Upload and review family documents.', icon: FileUp, permission: 'office.documents' },
-  { id: 'trees', label: 'Family trees', description: 'View the platform’s registered trees.', icon: GitBranch, permission: 'office.trees' },
-  { id: 'users', label: 'User accounts', description: 'Manage registered accounts.', icon: Users, permission: 'office.users' },
-  { id: 'audit', label: 'Audit logs', description: 'Review changes made in Office Admin.', icon: History, permission: 'office.audit' },
-].filter(item => permitted(item.permission)));
+  { id: 'users', label: 'User accounts', description: 'Create accounts, edit profiles and manage access.', icon: 'i-lucide-users', permission: 'office.users' },
+  { id: 'roles', label: 'Roles and permissions', description: 'Create roles and set what each role can do.', icon: 'i-lucide-shield-check', permission: 'office.roles' },
+  { id: 'lookups', label: 'Lookups', description: 'Manage dropdowns and other choices across the portal.', icon: 'i-lucide-list-filter', permission: 'office.lookups' },
+  { id: 'catalogs', label: 'Reference catalogs', description: 'Manage clans and praises, totems, kinship terms and places.', icon: 'i-lucide-book-open', permission: 'office.lookups' },
+  { id: 'trees', label: 'Family trees', description: 'View the platform’s registered trees.', icon: 'i-lucide-git-branch', permission: 'office.trees' },
+  { id: 'documents', label: 'Documents', description: 'Upload and review family documents.', icon: 'i-lucide-file-up', permission: 'office.documents' },
+  { id: 'audit', label: 'Audit logs', description: 'Review changes made in Office Admin.', icon: 'i-lucide-history', permission: 'office.audit' },
+] as const;
+const navigation = computed(() => sections.filter(item => permitted(item.permission)));
+const requestedSection = computed(() => sections.find(item => item.id === route.query.section));
+const activeSection = computed(() => {
+  const requested = requestedSection.value;
+  return requested
+    ? navigation.value.find(item => item.id === requested.id)?.id
+    : navigation.value[0]?.id;
+});
+const quickActions = computed(() => navigation.value.filter(item => item.id !== 'overview'));
 
 const stats = computed(() => [
   {
@@ -1301,15 +1286,6 @@ watch(activeSection, (section) => {
   if (section === "overview" && !overview.value) {
     loadOverview();
   }
-});
-
-// =====================================================
-// INITIAL LOAD
-// =====================================================
-
-watch(navigation, items => {
-  if (!items.some(item => item.id === activeSection.value))
-    activeSection.value = items[0]?.id ?? '';
 }, { immediate: true });
 
 // =====================================================

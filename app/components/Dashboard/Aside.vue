@@ -103,7 +103,7 @@ const familyLinks = [
 
 const { data: officeAccess } = useOfficeAccess()
 const links = computed(() => officeAccess.value?.permissions.length
-    ? [...familyLinks, { to: '/office-admin', label: 'Office Admin', icon: ShieldCheck }]
+    ? [{ to: '/office-admin', label: 'Office Admin', icon: ShieldCheck }, ...familyLinks]
     : familyLinks)
 
 const route = useRoute()
