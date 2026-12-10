@@ -4,7 +4,11 @@
     <button type="button" class="skip" @click="content?.focus()">Skip to the explorer</button>
     <header class="mast">
       <div class="mast-inner">
-        <NuxtLink v-if="!embeddedInPortal" class="brand" to="/dashboard" aria-label="Family iDee dashboard">
+        <NuxtLink v-if="officeTreeId" :to="{ path: '/office-admin', query: { section: 'trees' } }"
+          class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--brand)] hover:bg-[var(--hover)]">
+          <ArrowLeft :size="16" aria-hidden="true" /> Family trees
+        </NuxtLink>
+        <NuxtLink v-else-if="!embeddedInPortal" class="brand" to="/dashboard" aria-label="Family iDee dashboard">
           <AppLogo decorative />
         </NuxtLink>
         <nav class="main-nav" aria-label="Explorer views">
@@ -26,7 +30,7 @@
     <main ref="content" class="explorer-content" tabindex="-1">
       <section v-if="isPending" class="empty" role="status">
         <h1>Family explorer</h1>
-        <p>Loading your family records…</p>
+        <p>Loading family records…</p>
       </section>
       <section v-else-if="isError" class="empty" role="alert">
         <h1>Family explorer</h1>
@@ -36,8 +40,9 @@
       </section>
       <section v-else-if="!people.length" class="empty">
         <h1>{{ archive?.name || 'Family explorer' }}</h1>
-        <p>Add someone to your family tree to start exploring.</p>
-        <NuxtLink class="solid" to="/people">Open People</NuxtLink>
+        <p>Add a person to start exploring this tree.</p>
+        <UButton v-if="officeTreeId && canEditRecords" class="dialog-primary" @click="openStandalonePerson">Add a person</UButton>
+        <NuxtLink v-else-if="!officeTreeId" class="solid" to="/people">Open People</NuxtLink>
       </section>
 
       <template v-else>
@@ -128,6 +133,9 @@
               <p v-if="editingTree" role="status">
                 {{ canEditRecords ? 'Click a person to view their details and editing options.' : 'Click a person to view their details and propose changes.' }}
               </p>
+              <UButton v-if="officeTreeId && editingTree && canEditRecords" size="sm" variant="outline" @click="openStandalonePerson">
+                <Plus :size="15" aria-hidden="true" /> Add a person
+              </UButton>
             </div>
             <div v-show="legendOpen" class="bond-legend">
               <span><i class="key-parent"></i>Parent and child</span>
@@ -476,10 +484,11 @@
       </template>
     </AppDialog>
     <PersonDetailsDialog v-model:open="profileOpen" :person-id="profilePersonId"
-      :tree-id="archive?.treeId ?? null" :can-edit="editingTree && canEditRecords"
+      :tree-id="archive?.treeId ?? null" :office-tree-id="officeTreeId" :can-edit="editingTree && canEditRecords"
       :can-submit-changes="editingTree && canSubmitChanges" :can-add-memory="canAddMemory"
       show-edit-actions @add-relative="openAddRelative" />
-    <AddPersonDialog v-model:open="relativeOpen" :relative-to="relativeTarget" :initial-relationship="initialRelationship" />
+    <AddPersonDialog v-model:open="relativeOpen" :tree-id="officeTreeId" :relative-to="relativeTarget"
+      :initial-relationship="initialRelationship" />
     <div class="sr" aria-live="polite">
       <template v-if="selected">Selected {{ fullName(selected) }}<template v-if="selectedPlace">, {{ selectedPlace.name }}</template>.</template>
     </div>
@@ -495,7 +504,7 @@ import { formatBirthDate } from '~/utils/birthDate'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRef, watch, type PropType } from 'vue'
 import { useState } from '#imports'
 import {
-  BookOpen, ChevronDown, ChevronRight, Clock, Eye, Flag, Focus, Globe, Hand, Layers3, Link2, LocateFixed,
+  ArrowLeft, BookOpen, ChevronDown, ChevronRight, Clock, Eye, Flag, Focus, Globe, Hand, Layers3, Link2, LocateFixed,
   MapPin, Minus, Network, PanelRight, Pencil, Plus, RotateCcw, Route, Search, UserRound, Users, X,
 } from 'lucide-vue-next'
 import { geoInterpolate } from 'd3'
@@ -508,7 +517,12 @@ import { explorerViews, treeModes } from './dashboard-tree.meta'
 import { useTreeSearch } from '~/composables/useTreeSearch'
 import { filterByWildcard } from '~/utils/wildcardSearch'
 
-const props = withDefaults(defineProps<{ initialMode?: TreeMode; illustrative?: boolean; embeddedInPortal?: boolean }>(), {
+const props = withDefaults(defineProps<{
+  initialMode?: TreeMode
+  illustrative?: boolean
+  embeddedInPortal?: boolean
+  officeTreeId?: string
+}>(), {
   initialMode: 'linked',
   illustrative: false,
   embeddedInPortal: false,
@@ -529,7 +543,8 @@ const view = ref<ExplorerView>('linked')
 const mode = ref<TreeMode>(props.initialMode)
 watch(() => props.initialMode, next => { mode.value = next })
 
-const { searchQuery: query } = useTreeSearch()
+const { searchQuery } = useTreeSearch()
+const query = props.officeTreeId ? ref('') : searchQuery
 const branch = ref('all')
 const generation = ref<number | 'all'>('all')
 const placeQuery = ref('')
@@ -543,7 +558,7 @@ const selectedPlaceId = ref<string | null>(null)
 const recordId = ref<string | null>(null)
 const profilePersonId = ref<string | null>(null)
 const profileOpen = ref(false)
-const interactionMode = ref<'view' | 'edit'>('view')
+const interactionMode = ref<'view' | 'edit'>(props.officeTreeId ? 'edit' : 'view')
 const relativeOpen = ref(false)
 const relativeTarget = ref<RelativeTarget>()
 const initialRelationship = ref<RelativeType>()
@@ -551,11 +566,13 @@ const content = ref<HTMLElement | null>(null)
 const recordOpen = ref(false)
 const camera = reactive({ lat: 10, lon: 16, zoom: 1 })
 
-const { data: archive, isPending, isError, error, refetch } = treeApiFactory.queries.useExplorer(toRef(props, 'illustrative'))
+const officeTreeId = toRef(props, 'officeTreeId')
+const { data: archive, isPending, isError, error, refetch } = treeApiFactory.queries.useExplorer(toRef(props, 'illustrative'), officeTreeId)
 const errorStatus = computed(() => (error.value as { status?: number } | null)?.status)
 const loadError = computed(() => {
   if (errorStatus.value === 401) return 'Sign in to view your family records.'
   if (errorStatus.value === 403) return 'Your account does not have permission to view this tree.'
+  if (errorStatus.value === 404) return 'This family tree is unavailable.'
   return 'We couldn’t load the family tree. Please try again.'
 })
 
@@ -574,7 +591,7 @@ const canEditRecords = computed(() => !!permissions.value?.canEditOfficialRecord
 const canSubmitChanges = computed(() => !!permissions.value?.canSubmitChanges)
 const canAddMemory = computed(() => editingTree.value && archive.value?.role === 'owner')
 const canSwitchEditMode = computed(() => canEditRecords.value || canSubmitChanges.value)
-const { data: recordDetails, isPending: recordPending, isError: recordError } = treeApiFactory.queries.usePerson(liveRecordId)
+const { data: recordDetails, isPending: recordPending, isError: recordError } = treeApiFactory.queries.usePerson(liveRecordId, officeTreeId)
 const generations = computed(() => [...new Set(people.value.map(person => person.generation))].sort((a, b) => a - b))
 const branches = computed(() => [...new Set(people.value.map(person => person.branch))])
 const countries = computed(() => [...new Set(places.value.map(place => place.country).filter(Boolean))].sort())
@@ -584,7 +601,7 @@ const showLocationDetails = computed(() => view.value === 'atlas' || (view.value
 const editingTree = computed(() => canSwitchEditMode.value && showTree.value && interactionMode.value === 'edit')
 
 watch(() => archive.value?.treeId, () => {
-  interactionMode.value = 'view'
+  interactionMode.value = props.officeTreeId ? 'edit' : 'view'
   profileOpen.value = false
 })
 watch(canViewProfiles, allowed => { if (!allowed) profileOpen.value = false })
@@ -873,6 +890,13 @@ function chooseRelative(person: ExplorerPerson) {
 async function openAddRelative() {
   const target = peopleById.value.get(profilePersonId.value ?? '')
   if (target) await openRelativeFor(target)
+}
+
+function openStandalonePerson() {
+  if (!props.officeTreeId || !canEditRecords.value) return
+  relativeTarget.value = undefined
+  initialRelationship.value = undefined
+  relativeOpen.value = true
 }
 
 async function openRelativeFor(target: ExplorerPerson, relationship?: RelativeType) {

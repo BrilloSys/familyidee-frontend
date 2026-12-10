@@ -49,8 +49,8 @@
                 <nav v-if="officeMode && officeSections.length" aria-label="Office sections" class="menu-links">
                     <ULink v-for="item in officeSections" :key="item.id"
                         :to="{ path: '/office-admin', query: { section: item.id } }" raw
-                        :active="route.path === '/office-admin' && activeSection === item.id"
-                        :aria-current="route.path === '/office-admin' && activeSection === item.id ? 'page' : undefined"
+                        :active="isOfficeWorkspace && activeSection === item.id"
+                        :aria-current="isOfficeWorkspace && activeSection === item.id ? 'page' : undefined"
                         active-class="menu-link-active" class="menu-link" :title="item.label" :aria-label="item.label"
                         @click="closeMobileMenu()">
                         <component :is="item.icon" :size="19" aria-hidden="true" />
@@ -116,7 +116,8 @@ const route = useRoute()
 const {
     access: { data: officeAccess, isPending: officePending }, navigation: officeSections, activeSection,
 } = useOfficeNavigation()
-const officeMode = computed(() => route.path === '/office-admin' || officeSections.value.length > 0)
+const isOfficeWorkspace = computed(() => route.meta.officeWorkspace === true)
+const officeMode = computed(() => isOfficeWorkspace.value || officeSections.value.length > 0)
 const brandLink = computed(() => officeMode.value ? '/office-admin' : '/dashboard')
 const brandLabel = computed(() => officeMode.value ? 'Office Admin' : 'Family iDee dashboard')
 const toast = useToast()

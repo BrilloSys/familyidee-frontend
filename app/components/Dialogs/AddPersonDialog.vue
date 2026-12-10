@@ -123,7 +123,7 @@
 
 <script setup lang="ts">
 import { useLookupOptions } from '~/composables/usePortalLookups'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, toRef, useId, watch } from 'vue'
 import { treeApiFactory } from '~/features/dashboard/tree/api'
 import type { RelativeTarget, RelativeType, RelationshipBond } from '~/features/dashboard/tree/api/types'
 import { completeResidence, type ResidenceValue } from '~/utils/residenceSearch'
@@ -159,8 +159,11 @@ const extra = ref(false)
 const showTotems = ref(false)
 const form = ref(newForm())
 const { mutateAsync: addPerson, isPending: adding } = treeApiFactory.mutations.useAddPerson()
-const { mutateAsync: linkPerson, isPending: linking } = treeApiFactory.mutations.useCreateRelationship()
-const { data: people, isPending: peopleLoading } = treeApiFactory.queries.usePeople(computed(() => open.value && tab.value === 'existing'))
+const treeId = toRef(props, 'treeId')
+const { mutateAsync: linkPerson, isPending: linking } = treeApiFactory.mutations.useCreateRelationship(treeId)
+const { data: people, isPending: peopleLoading } = treeApiFactory.queries.usePeople(
+  computed(() => open.value && tab.value === 'existing'), treeId,
+)
 const pending = computed(() => adding.value || linking.value)
 const impliedGender: Partial<Record<RelativeType, 'Female' | 'Male'>> = {
   Mother: 'Female', Daughter: 'Female', Sister: 'Female', Wife: 'Female',
@@ -212,7 +215,7 @@ watch(() => form.value.relativeType, type => { form.value.lineageSide = suggeste
 
 watch(showTotems, async visible => {
   if (!visible) return
-  totems.value = await $fetch<TotemChoice[]>('/api/totems').catch(() => builtInTotems)
+  totems.value = await $fetch<TotemChoice[]>('/api/totems', { query: { treeId: props.treeId } }).catch(() => builtInTotems)
 })
 
 function changeTab(next: 'new' | 'existing') {

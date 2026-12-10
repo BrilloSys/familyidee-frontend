@@ -354,7 +354,7 @@
             <div>
               <h1 class="text-2xl font-bold">Family trees</h1>
               <p class="text-sm text-[var(--portal-muted)] mt-2">
-                Search and view all family trees across Family iDee.
+                Search by family tree or owner.
               </p>
             </div>
 
@@ -376,9 +376,6 @@
                   {{ treeTotal }} tree(s) found
                 </p>
               </div>
-              <span class="text-xs text-success bg-success/10 px-3 py-1.5 rounded-full">
-                Platform-wide access
-              </span>
             </div>
 
             <div v-if="isTreesLoading" class="p-12 text-center text-sm text-[var(--portal-muted)]">
@@ -412,6 +409,7 @@
                     <th class="px-5 py-4 font-semibold">People</th>
                     <th class="px-5 py-4 font-semibold">Members</th>
                     <th class="px-5 py-4 font-semibold">Created</th>
+                    <th v-if="office?.isSuperAdmin" class="px-5 py-4"><span class="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -447,26 +445,16 @@
                     <td class="px-5 py-4 text-xs text-[var(--portal-muted)]">
                       {{ formatDate(tree.createdAt) }}
                     </td>
-                       <td class="px-5 py-4">
-          <button
-            type="button"
-            v-if="office?.isSuperAdmin"
-            @click="openAddPersonDialog(tree)"
-            class="rounded-lg px-3 py-2 text-xs font-semibold bg-[var(--portal-accent)] text-white hover:bg-[var(--portal-accent-hover)] whitespace-nowrap"
-          >
-            + Add People
-          </button>
-        </td>
+                    <td v-if="office?.isSuperAdmin" class="px-5 py-4 text-right">
+                      <UButton :to="'/office-admin/trees/' + tree.id" size="sm" class="whitespace-nowrap">
+                        Edit tree
+                      </UButton>
+                    </td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
-            <div class="px-5 py-4 bg-[var(--portal-hover)] border-t border-[var(--portal-border)]">
-              <p class="text-xs text-[var(--portal-muted)]">
-                These records are read-only at this stage. Tree ownership and member permissions remain unchanged.
-              </p>
-            </div>
           </div>
         </section>
 
@@ -478,10 +466,6 @@
       </div>
     </template>
   </div>
-  <AddPersonDialog
-  v-model:open="isAddPersonDialogOpen"
-  :tree-id="selectedTreeForPeople?.id"
-/>
 </template>
 
 
@@ -495,7 +479,6 @@ import {
 } from "vue";
 
 import AddFamilyTreeModal from "~/components/AddFamilyTreeModal.vue";
-import AddPersonDialog from "~/components/Dialogs/AddPersonDialog.vue";
 import OfficeUsers from './OfficeUsers.vue'
 import OfficeRoles from './OfficeRoles.vue'
 import OfficeCatalogs from './OfficeCatalogs.vue'
@@ -591,34 +574,6 @@ const isRefreshing = ref(false);
 
 const apiError = ref("");
 const treesError = ref("");
-
-// =====================================================
-// SUPPLIER TREE PERSON CAPTURE
-// =====================================================
-
-// The selected supplier tree whose people are being captured.
-const selectedTreeForPeople = ref<FamilyTree | null>(null);
-
-// Controls the existing Add Person dialog.
-const isAddPersonDialogOpen = ref(false);
-
-function openAddPersonDialog(tree: FamilyTree) {
-  selectedTreeForPeople.value = tree;
-  isAddPersonDialogOpen.value = true;
-}
-
-// Refresh tree counts and overview when the dialog closes.
-// This also handles a successful person addition.
-watch(isAddPersonDialogOpen, async (isOpen, wasOpen) => {
-  if (wasOpen && !isOpen) {
-    await Promise.all([
-      loadTrees(),
-      loadOverview()
-    ]);
-
-    selectedTreeForPeople.value = null;
-  }
-});
 
 // =====================================================
 // DOCUMENT MANAGEMENT STATE

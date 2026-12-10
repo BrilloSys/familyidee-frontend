@@ -14,13 +14,18 @@ import type {
   CreateRelationshipPayload,
 } from './types'
 
-const fetchTree = () =>
-  useWretch('base').url('/api/tree?includeLocations=true').get().json<TreeResponse>()
+function scopedTreeUrl(path: string, treeId?: string) {
+  if (!treeId) return path
+  return path + (path.includes('?') ? '&' : '?') + 'treeId=' + encodeURIComponent(treeId)
+}
+
+const fetchTree = (treeId?: string) =>
+  useWretch('base').url(scopedTreeUrl('/api/tree?includeLocations=true', treeId)).get().json<TreeResponse>()
 
 const useTree = () =>
   useQuery({
     queryKey: ['tree'],
-    queryFn: fetchTree,
+    queryFn: () => fetchTree(),
     enabled: import.meta.client,
     retry: false,
   })
@@ -34,19 +39,20 @@ const useDashboardSummary = () =>
     retry: false,
   })
 
-const usePeople = (active?: Ref<boolean>) =>
+const usePeople = (active?: Ref<boolean>, treeId?: Ref<string | undefined>) =>
   useQuery({
-    queryKey: ['people'],
-    queryFn: () => useWretch('base').url('/api/tree/people').get().json<PersonListItem[]>(),
+    queryKey: computed(() => ['people', treeId?.value] as const),
+    queryFn: ({ queryKey: [, selectedTreeId] }) =>
+      useWretch('base').url(scopedTreeUrl('/api/tree/people', selectedTreeId)).get().json<PersonListItem[]>(),
     enabled: computed(() => import.meta.client && (active?.value ?? true)),
     retry: false,
   })
 
-const usePerson = (id: Ref<string | null>) =>
+const usePerson = (id: Ref<string | null>, treeId?: Ref<string | undefined>) =>
   useQuery({
-    queryKey: computed(() => ['person', id.value] as const),
-    queryFn: ({ queryKey: [, personId] }) =>
-      useWretch('base').url(`/api/tree/people/${personId}`).get().json<PersonDetail>(),
+    queryKey: computed(() => ['person', id.value, treeId?.value] as const),
+    queryFn: ({ queryKey: [, personId, selectedTreeId] }) =>
+      useWretch('base').url(scopedTreeUrl(`/api/tree/people/${personId}`, selectedTreeId)).get().json<PersonDetail>(),
     enabled: computed(() => !!id.value && import.meta.client),
     retry: false,
   })
@@ -69,11 +75,11 @@ const useAddPerson = () => {
   })
 }
 
-const useUpdatePerson = () => {
+const useUpdatePerson = (treeId?: Ref<string | undefined>) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, ...body }: UpdatePersonPayload & { id: string }) =>
-      useWretch('base').url(`/api/tree/people/${id}`).json(body).put().json<PersonDetail>(),
+      useWretch('base').url(scopedTreeUrl(`/api/tree/people/${id}`, treeId?.value)).json(body).put().json<PersonDetail>(),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['person', vars.id] })
       queryClient.invalidateQueries({ queryKey: ['people'] })
@@ -84,11 +90,11 @@ const useUpdatePerson = () => {
   })
 }
 
-const useCreateRelationship = () => {
+const useCreateRelationship = (treeId?: Ref<string | undefined>) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: CreateRelationshipPayload) =>
-      useWretch('base').url('/api/tree/relationships').json(payload).post().json<{ id: string }>(),
+      useWretch('base').url(scopedTreeUrl('/api/tree/relationships', treeId?.value)).json(payload).post().json<{ id: string }>(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tree'] })
       queryClient.invalidateQueries({ queryKey: ['people'] })
@@ -227,17 +233,20 @@ function getIllustrativeArchive() {
   }, true)
 }
 
-const useExplorer = (illustrative: Ref<boolean>) =>
+const useExplorer = (illustrative: Ref<boolean>, treeId?: Ref<string | undefined>) =>
   useQuery({
-    queryKey: computed(() => ['tree', 'explorer', illustrative.value] as const),
-    queryFn: async ({ queryKey: [, , useIllustration] }): Promise<ExplorerArchive> => {
+    queryKey: computed(() => ['tree', 'explorer', illustrative.value, treeId?.value] as const),
+    queryFn: async ({ queryKey: [, , useIllustration, selectedTreeId] }): Promise<ExplorerArchive> => {
       if (useIllustration) return getIllustrativeArchive()
       try {
-        return withResidenceCoordinates(toExplorerArchive(await fetchTree()))
+        const tree = await fetchTree(selectedTreeId)
+        if (selectedTreeId && tree.treeId?.toLowerCase() !== selectedTreeId.toLowerCase())
+          throw Object.assign(new Error('This family tree is unavailable.'), { status: 404 })
+        return withResidenceCoordinates(toExplorerArchive(tree))
       } catch (error) {
         const status = (error as { status?: number })?.status
         // The tree endpoint returns 404 for an account without an accessible tree.
-        if (status === 404) return toExplorerArchive({ nodes: [], edges: [] })
+        if (status === 404 && !selectedTreeId) return toExplorerArchive({ nodes: [], edges: [] })
         throw error
       }
     },

@@ -18,7 +18,7 @@ export function useOfficeNavigation() {
   const navigation = computed(() => sections.filter(item =>
     access.data.value?.permissions.includes(item.permission) ||
     (item.id === 'users' && access.data.value?.canImpersonate === true)))
-  const requestedSection = computed(() => sections.find(item => item.id === route.query.section))
+  const requestedSection = computed(() => sections.find(item => item.id === (route.meta.officeSection ?? route.query.section)))
   const activeSection = computed(() => {
     const requested = requestedSection.value
     return requested

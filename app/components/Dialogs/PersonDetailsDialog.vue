@@ -676,6 +676,7 @@ const props = withDefaults(
     defineProps<{
         personId: string | null
         treeId: string | null
+        officeTreeId?: string
         canEdit?: boolean
         canSubmitChanges?: boolean
         showEditActions?: boolean
@@ -695,14 +696,15 @@ const canMakeChanges = computed(() =>
 
 const toast = useToast()
 const queryClient = useQueryClient()
+const officeTreeId = toRef(props, 'officeTreeId')
 
 const { data: person, isPending, isError } =
-    treeApiFactory.queries.usePerson(toRef(props, 'personId'))
+    treeApiFactory.queries.usePerson(toRef(props, 'personId'), officeTreeId)
 
 const { mutateAsync: updatePerson, isPending: isSaving } =
-    treeApiFactory.mutations.useUpdatePerson()
+    treeApiFactory.mutations.useUpdatePerson(officeTreeId)
 
-const { mutateAsync: createRelationship } = treeApiFactory.mutations.useCreateRelationship()
+const { mutateAsync: createRelationship } = treeApiFactory.mutations.useCreateRelationship(officeTreeId)
 
 const editing = ref(false)
 const saveError = ref('')
@@ -846,11 +848,11 @@ async function loadRelationships(targetPersonId: string | null): Promise<void> {
         const [relationships, people] = await Promise.all([
             $fetch<PersonRelationshipItem[]>(
                 `/api/tree/people/${targetPersonId}/relationships`,
-                { credentials: 'include' }
+                { credentials: 'include', query: { treeId: props.officeTreeId } }
             ),
             $fetch<TreePersonOption[]>(
                 '/api/tree/people',
-                { credentials: 'include' }
+                { credentials: 'include', query: { treeId: props.officeTreeId } }
             ),
         ])
 
@@ -1041,6 +1043,7 @@ async function loadTotems(): Promise<void> {
     try {
         const response = await $fetch<TotemOption[]>('/api/totems', {
             credentials: 'include',
+            query: { treeId: props.officeTreeId },
         })
 
         if (Array.isArray(response)) {
@@ -1067,6 +1070,7 @@ async function createCustomTotem(): Promise<void> {
         const created = await $fetch<TotemOption>('/api/totems', {
             method: 'POST',
             credentials: 'include',
+            query: { treeId: props.officeTreeId },
             body: {
                 vernacularName: vernac,
                 englishName,

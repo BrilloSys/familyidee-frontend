@@ -6,6 +6,7 @@
 import OfficeAdminPage from '~/features/auth/office-admin/index.vue'
 
 definePageMeta({
-  layout: 'dashboard'
+  layout: 'dashboard',
+  officeWorkspace: true,
 })
 </script>
