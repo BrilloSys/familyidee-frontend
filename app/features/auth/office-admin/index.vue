@@ -162,7 +162,7 @@
                   Live figures from the Family iDee database.
                 </p>
               </div>
-              <span class="text-xs text-[#527B55] bg-[#EDF6ED] px-3 py-1.5 rounded-full">
+              <span class="text-xs text-success bg-success/10 px-3 py-1.5 rounded-full">
                 Live data
               </span>
             </div>
@@ -297,7 +297,7 @@
 
 <p
   v-if="uploadSuccess"
-  class="mt-3 text-sm text-green-700"
+  class="mt-3 text-sm text-success"
 >
   {{ uploadSuccess }}
 </p>
@@ -498,7 +498,7 @@
                   {{ treeTotal }} tree(s) found
                 </p>
               </div>
-              <span class="text-xs text-[#527B55] bg-[#EDF6ED] px-3 py-1.5 rounded-full">
+              <span class="text-xs text-success bg-success/10 px-3 py-1.5 rounded-full">
                 Platform-wide access
               </span>
             </div>
@@ -645,7 +645,7 @@
                 <p class="font-semibold text-sm">{{ displayName }}</p>
                 <p class="text-xs text-[#817B71]">{{ displayEmail }}</p>
               </div>
-              <span class="ml-auto text-xs bg-[#EDF6ED] text-[#527B55] px-3 py-1.5 rounded-full">
+              <span class="ml-auto text-xs bg-success/10 text-success px-3 py-1.5 rounded-full">
                 Super Admin
               </span>
             </div>

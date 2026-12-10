@@ -1,17 +1,17 @@
 <template>
   <section class="signup">
     <template v-if="step === 1">
-      <h1 class="welcome">Carry your people <em>forward.</em></h1>
-      <p>Start a private family tree and keep the names, places and stories your family wants to pass on.</p>
+      <h1 class="auth-title auth-title-welcome">Carry your people <em>forward.</em></h1>
+      <p class="auth-intro">Start a private family tree and keep the names, places and stories your family wants to pass on.</p>
       <div class="actions">
-        <UButton class="primary" @click="step = 2">Begin your tree</UButton>
+        <UButton class="auth-primary" @click="step = 2">Begin your tree</UButton>
         <UButton color="neutral" variant="ghost" @click="showTour = true">Take a quick tour</UButton>
       </div>
       <FamilyGuide v-model:open="showTour" preview @action="step = 2" />
     </template>
     <template v-else>
-      <h1>{{ invitedEmail ? 'Join your family tree' : 'What should we put on the first leaf?' }}</h1>
-      <p>{{ invitedEmail ? 'Use the email address on your approved family invitation.' : 'Use the name your family knows you by.' }}</p>
+      <h1 class="auth-title">{{ invitedEmail ? 'Join your family tree' : 'What should we put on the first leaf?' }}</h1>
+      <p class="auth-intro">{{ invitedEmail ? 'Use the email address on your approved family invitation.' : 'Use the name your family knows you by.' }}</p>
       <div v-if="policy" class="consent">
         <input id="signup-consent" v-model="accepted" type="checkbox" />
         <label for="signup-consent">I have read and agree to the
@@ -31,7 +31,8 @@
           <UInput v-model="password" required :type="showPassword ? 'text' : 'password'" :minlength="8"
             autocomplete="new-password" class="w-full">
             <template #trailing>
-              <button type="button" class="show-password" @click="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
+              <button type="button" class="auth-link text-xs font-semibold" :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                @click="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
             </template>
           </UInput>
         </UFormField>
@@ -41,7 +42,7 @@
         <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
         <div class="actions">
           <UButton v-if="!invitedEmail" color="neutral" variant="ghost" type="button" @click="back">Back</UButton>
-          <UButton type="submit" class="primary" :loading="pending" :disabled="pending || consentRequired || policyPending">Continue with email</UButton>
+          <UButton type="submit" class="auth-primary" :loading="pending" :disabled="pending || consentRequired || policyPending">Continue with email</UButton>
         </div>
       </form>
     </template>
@@ -120,14 +121,8 @@ async function register() {
 </script>
 
 <style scoped>
-.signup h1 { font-weight: 750; font-size: clamp(1.75rem, 3vw, 2.6rem); line-height: 1.1; letter-spacing: -.045em; }
-.signup h1.welcome { font-size: clamp(2.4rem, 5vw, 4.45rem); max-width: 11ch; }
-.welcome em { color: var(--registration-accent, #b8431a); }
-.signup > p { margin: .75rem 0 1.55rem; line-height: 1.55; color: #5c4b36; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding-top: .5rem; }
-.primary { border-radius: 2rem; padding: .65rem 1.15rem; color: #fff; background: #b8431a; }
-.primary:hover { background: #8a2e0f; }
 .consent { display: flex; gap: .6rem; align-items: flex-start; margin-bottom: .85rem; font-size: .875rem; }
-.consent input { accent-color: #b8431a; margin-top: .25rem; }
-.consent a, .show-password { color: #9e380f; text-decoration: underline; }
+.consent input { accent-color: var(--registration-accent); margin-top: .25rem; }
+.consent a { color: var(--color-terracotta-700); text-decoration: underline; }
 </style>

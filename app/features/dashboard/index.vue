@@ -227,11 +227,11 @@ async function markGuideSeen() {
 .preview-people { justify-content: center; align-items: center; min-height: 6rem; }
 .open-tree { display: inline-flex; align-items: center; gap: .3rem; color: var(--portal-accent); font-size: .875rem; font-weight: 650; }
 .branch-card { justify-content: flex-start; }
-.branch-meter { display: grid; place-items: center; flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: conic-gradient(#b8431a var(--branch-progress), var(--portal-border) 0); }
+.branch-meter { display: grid; place-items: center; flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: conic-gradient(var(--portal-accent) var(--branch-progress), var(--portal-border) 0); }
 .branch-meter span { display: grid; place-items: center; width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; background: var(--portal-sidebar); font-size: .72rem; font-weight: 720; }
 .branch-card .accent-button { margin-inline-start: auto; }
-.accent-button { border-radius: 2rem; background: #b8431a; color: #fff; }
-.accent-button:hover { background: #8a2e0f; }
+.accent-button { border-radius: 2rem; background: var(--portal-accent); color: #fff; }
+.accent-button:hover { background: var(--portal-accent-hover); }
 .people-row { margin-top: .75rem; }
 .person-summary { display: grid; justify-items: center; gap: .35rem; max-width: 8.5rem; text-align: center; font-size: .85rem; }
 .home-secondary { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap: 1rem; }
@@ -243,7 +243,7 @@ async function markGuideSeen() {
   .home-tabs { position: fixed; z-index: 30; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; gap: .3rem; min-height: 3.8rem; padding: .3rem .6rem calc(.3rem + env(safe-area-inset-bottom)); background: var(--portal-sidebar); border-top: 1px solid var(--portal-border); }
   .home-tabs a { display: grid; place-items: center; gap: .2rem; padding: .35rem; color: var(--portal-muted); font-size: .72rem; font-weight: 650; }
   .home-tabs a[aria-current='page'] { color: var(--portal-accent); }
-  .add-tab { display: grid; place-items: center; justify-self: center; width: 2.65rem; height: 2.65rem; border-radius: .8rem; background: #b8431a; color: white; }
+  .add-tab { display: grid; place-items: center; justify-self: center; width: 2.65rem; height: 2.65rem; border-radius: .8rem; background: var(--portal-accent); color: white; }
   .add-tab:disabled { opacity: .45; }
 }
 .text-link { color: var(--portal-accent); text-decoration: underline; }

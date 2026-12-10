@@ -1,94 +1,39 @@
-
 <template>
-  <div class="flex justify-between items-center h-screen p-5">
-    <div class="h-full w-full md:w-3/5 relative flex items-center justify-center">
-      <NuxtLink to="/" class="absolute top-5 left-5 flex justify-start gap-x-2">
-        <ArrowLeft color="#535862" />
-        <span class="text-[#535862]">Back</span>
-      </NuxtLink>
+  <section>
+    <h1 class="auth-title">Welcome back</h1>
+    <p class="auth-intro">Sign in to open your family tree.</p>
 
-      <div class="w-full md:w-2/3 px-5 md:px-16 2xl:px-36 flex flex-col items-center justify-center">
-        <AppLogo class="mb-8" />
+    <SocialSignInButtons mode="login" separator />
 
-        <h1 class="text-3xl font-semibold mb-5 text-center text-[#181D27]">
-          Welcome back
-        </h1>
+    <form class="space-y-3" @submit.prevent="signIn">
+      <UFormField label="Email" required>
+        <UInput v-model="email" required type="email" autocomplete="username" class="w-full" />
+      </UFormField>
 
-        <p class="text-[#535862] mb-7.5 text-center">
-          Welcome back! Please enter your details.
-        </p>
+      <UFormField label="Password" required>
+        <UInput v-model="password" required :type="showPassword ? 'text' : 'password'"
+          autocomplete="current-password" class="w-full">
+          <template #trailing>
+            <button type="button" class="auth-link text-xs font-semibold" :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              @click="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
+          </template>
+        </UInput>
+      </UFormField>
 
-        <form @submit.prevent="signIn" class="flex flex-col gap-5 w-full">
-          <div class="w-full">
-            <label for="email" class="text-[#414651]">Email</label>
-            <UInput
-              id="email"
-              v-model="email"
-              type="email"
-              placeholder="Enter your email"
-              size="xl"
-              class="w-full"
-              required
-            />
-          </div>
-
-          <div class="w-full">
-            <label for="password" class="text-[#414651]">Password</label>
-            <UInput
-              id="password"
-              v-model="password"
-              type="password"
-              placeholder="Enter your password"
-              size="xl"
-              class="w-full"
-              required
-            />
-          </div>
-
-          <div class="flex justify-between items-center mt-2 w-full">
-            <UCheckbox v-model="rememberMe" label="Remember for 30 days" />
-
-            <NuxtLink to="/auth/forgot-password" class="text-sm md:text-base">
-              Forgot password
-            </NuxtLink>
-          </div>
-
-          <p v-if="errorMessage" class="text-sm text-red-600">
-            {{ errorMessage }}
-          </p>
-
-          <UButton
-            type="submit"
-            :loading="isLoading"
-            :disabled="isLoading || !email.trim() || !password"
-            class="bg-[#E74B0C] w-full rounded-md hover:bg-[#cf4209] text-white p-3 md:p-2 px-5 flex justify-center items-center mt-2.5"
-          >
-            Sign in
-          </UButton>
-        </form>
-
-        <SocialSignInButtons mode="login" class="mt-3" />
-
-        <p class="my-5 text-[#535862]">
-          Don't have an account?
-          <NuxtLink to="/auth/signup" class="text-[#E74B0C] hover:underline">
-            Sign up
-          </NuxtLink>
-        </p>
+      <div class="flex flex-wrap items-center justify-between gap-2 py-2">
+        <UCheckbox v-model="rememberMe" label="Remember for 30 days" />
+        <NuxtLink to="/auth/forgot-password" class="auth-link text-sm font-medium">Forgot password</NuxtLink>
       </div>
-    </div>
 
-    <div class="rounded-md hidden md:block h-full w-2/5">
-      <img
-        src="/images/login.jpg"
-        class="w-full rounded-xl h-full object-cover"
-      />
-    </div>
-  </div>
+      <p v-if="errorMessage" role="alert" class="text-sm text-error">{{ errorMessage }}</p>
+
+      <UButton type="submit" :loading="isLoading" :disabled="isLoading || !email.trim() || !password"
+        class="auth-primary">Sign in</UButton>
+    </form>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft } from "lucide-vue-next";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useState, useToast } from "#imports";
@@ -99,6 +44,7 @@ const toast = useToast();
 
 const email = ref("");
 const password = ref("");
+const showPassword = ref(false);
 const rememberMe = ref(true);
 const isLoading = ref(false);
 const errorMessage = ref("");

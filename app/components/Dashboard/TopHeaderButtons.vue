@@ -2,14 +2,14 @@
     <div class="w-full lg:w-auto flex flex-wrap justify-start lg:justify-end items-center gap-2">
         <UButton
             @click="isExportModalOpen = true"
-            class="bg-[#FBF6EE] text-xs sm:text-sm inline-flex items-center justify-center gap-x-1.5 rounded-3xl px-3 sm:px-4 py-2 border hover:bg-white border-[#C8B98F] text-[#1F1A14] cursor-pointer whitespace-nowrap"
+            class="bg-[var(--portal-panel)] text-xs sm:text-sm inline-flex items-center justify-center gap-x-1.5 rounded-3xl px-3 sm:px-4 py-2 border hover:bg-white border-[var(--portal-border-strong)] text-[var(--portal-ink)] cursor-pointer whitespace-nowrap"
             icon="i-lucide-upload"
         >
             Export
         </UButton>
 
         <UButton
-            class="bg-[#FBF6EE] text-xs sm:text-sm inline-flex items-center justify-center gap-x-1.5 rounded-3xl px-3 sm:px-4 py-2 border hover:bg-white border-[#C8B98F] text-[#1F1A14] cursor-pointer whitespace-nowrap"
+            class="bg-[var(--portal-panel)] text-xs sm:text-sm inline-flex items-center justify-center gap-x-1.5 rounded-3xl px-3 sm:px-4 py-2 border hover:bg-white border-[var(--portal-border-strong)] text-[var(--portal-ink)] cursor-pointer whitespace-nowrap"
             icon="i-lucide-upload"
         >
             Import GEDCOM
@@ -18,7 +18,7 @@
         <UButton
             v-if="!hideAdd && relativeTarget && graph?.permissions?.canEditOfficialRecords"
             @click="isOpen = true"
-            class="bg-[#B8431A] text-xs sm:text-sm inline-flex items-center justify-center gap-x-1.5 rounded-3xl px-3 sm:px-4 py-2 text-white cursor-pointer whitespace-nowrap"
+            class="bg-[var(--portal-accent)] text-xs sm:text-sm inline-flex items-center justify-center gap-x-1.5 rounded-3xl px-3 sm:px-4 py-2 text-white cursor-pointer whitespace-nowrap"
             icon="i-lucide-plus"
         >
             Add Person

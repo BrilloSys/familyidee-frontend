@@ -6,6 +6,20 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
+@theme static {
+  --color-terracotta-50: #fff4ed;
+  --color-terracotta-100: #ffeadc;
+  --color-terracotta-200: #f4d0bb;
+  --color-terracotta-300: #eaae8f;
+  --color-terracotta-400: #d67a53;
+  --color-terracotta-500: #b43f16;
+  --color-terracotta-600: #a33612;
+  --color-terracotta-700: #8a2e0f;
+  --color-terracotta-800: #6b2f0e;
+  --color-terracotta-900: #54280f;
+  --color-terracotta-950: #311806;
+}
+
 @theme {
   --font-serif: "Fraunces", "Plus Jakarta Sans", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -25,6 +39,49 @@
   --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces", "Plus Jakarta Sans", serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --portal-page: #fff;
+  --portal-panel: #fff;
+  --portal-sidebar: #fff;
+  --portal-border: #eae3d8;
+  --portal-border-strong: #d7cbb6;
+  --portal-hover: #f7f4ef;
+  --portal-active: #ffede5;
+  --portal-ink: #1a1206;
+  --portal-muted: #5c4b36;
+  --portal-brand: var(--color-terracotta-800);
+  --portal-accent: var(--color-terracotta-500);
+  --portal-accent-hover: var(--color-terracotta-700);
+}
+
+[data-portal-theme='heritage'],
+.family-dialog-heritage {
+  --portal-page: #fbf6ee;
+  --portal-panel: #fffcf6;
+  --portal-sidebar: #f4ebd5;
+  --portal-border: #e2d7bd;
+  --portal-border-strong: #c8b98f;
+  --portal-hover: #f5eedf;
+  --portal-active: #f5dfce;
+  --portal-ink: #1f1a14;
+  --portal-muted: #6b5d43;
+  --portal-brand: #5a2308;
+  --portal-accent: var(--color-terracotta-700);
+  --portal-accent-hover: var(--color-terracotta-900);
+}
+
+[data-portal-theme],
+.family-dialog,
+.registration-layout {
+  --ui-bg: var(--portal-panel);
+  --ui-bg-muted: var(--portal-hover);
+  --ui-bg-elevated: var(--portal-panel);
+  --ui-bg-accented: var(--portal-active);
+  --ui-text: var(--portal-ink);
+  --ui-text-highlighted: var(--portal-ink);
+  --ui-text-muted: var(--portal-muted);
+  --ui-border: var(--portal-border);
+  --ui-border-muted: var(--portal-border);
+  --ui-border-accented: var(--portal-border-strong);
 }
 
 body {
@@ -60,4 +117,4 @@ h1, h2, h3, h4, h5, h6 {
 
 .thin-scroll::-webkit-scrollbar-thumb:hover {
   background: #D5D7DA;
-} 
+}

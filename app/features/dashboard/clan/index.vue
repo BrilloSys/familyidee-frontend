@@ -18,7 +18,9 @@
                     Refresh
                 </UButton>
                 <UButton
+                    v-if="canSubmitStories"
                     type="button"
+                    :disabled="isLoading"
                     class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-4 cursor-pointer"
                     @click="contributionModalOpen = true"
                 >
@@ -41,7 +43,7 @@
                 </span>
             </div>
 
-            <form class="space-y-4" @submit.prevent="saveClan">
+            <form v-if="canEditClan" class="space-y-4" @submit.prevent="saveClan">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Clan Name *</label>
@@ -74,10 +76,11 @@
 
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div class="space-y-1.5">
-                        <label class="block text-[10.5px] text-[#6B5D43] uppercase">
+                        <label v-if="canEditOfficialRecords" class="block text-[10.5px] text-[#6B5D43] uppercase">
                             Praise Audio (MP3, WAV, OGG, M4A, WebM — max 15 MB)
                         </label>
                         <input
+                            v-if="canEditOfficialRecords"
                             type="file"
                             accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm"
                             class="text-xs"
@@ -96,19 +99,20 @@
                         :loading="isSavingClan"
                         class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-5 cursor-pointer"
                     >
-                        Save clan details
+                        {{ canEditOfficialRecords ? 'Save clan details' : 'Propose clan changes' }}
                     </UButton>
                 </div>
 
                 <p v-if="clanError" class="text-xs text-red-600">{{ clanError }}</p>
             </form>
+            <p v-else-if="!isLoading && !loadError" class="text-sm text-[var(--portal-muted)]">Clan details are unavailable.</p>
         </section>
 
         <!-- Member Clan & Totem Assignments -->
         <section class="bg-[#FFFCF6] border border-[#E2D7BD] rounded-xl p-5 space-y-4">
             <div>
                 <h2 class="text-base font-semibold">Member Clan &amp; Totem Assignments</h2>
-                <p class="text-xs text-[#6B5D43]">Assign a totem or vernacular/English totem name to each family member.</p>
+                <p v-if="canEditClan" class="text-xs text-[#6B5D43]">Assign or suggest a totem for a family member.</p>
             </div>
 
             <div v-if="!members.length" class="text-xs text-[#9B8B6A]">
@@ -129,7 +133,7 @@
                         </p>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div v-if="canEditClan" class="flex items-center gap-2">
                         <UInput
                             v-model="memberTotemDrafts[member.id]"
                             placeholder="Totem (e.g. ndlovu)"
@@ -142,7 +146,7 @@
                             :loading="savingMemberId === member.id"
                             @click="assignMember(member.id)"
                         >
-                            Assign
+                            {{ canEditOfficialRecords ? 'Assign' : 'Suggest' }}
                         </UButton>
                     </div>
                 </div>
@@ -193,7 +197,7 @@
                         <span
                             class="text-[10.5px] px-2 py-0.5 rounded-full font-medium"
                             :class="item.isVerified
-                                ? 'bg-emerald-100 text-emerald-800'
+                                ? 'bg-success/10 text-success'
                                 : 'bg-[#EAE0C6] text-[#6B5D43]'"
                         >
                             {{ item.isVerified ? 'Verified' : 'Unverified' }}
@@ -217,6 +221,7 @@
                             {{ item.personName ? ` • ${item.personName}` : '' }}
                         </span>
                         <button
+                            v-if="canReviewChanges"
                             type="button"
                             class="text-[#1F1A14] hover:text-[#B8431A] font-medium cursor-pointer"
                             :disabled="verifyingId === item.id"
@@ -233,7 +238,7 @@
             <template #body>
                 <form :id="contributionFormId" class="space-y-4" @submit.prevent="createContribution">
                     <UFormField label="Title" required>
-                        <UInput v-model="contribForm.title" required class="w-full" />
+                        <UInput v-model="contribForm.title" :maxlength="180" required class="w-full" />
                     </UFormField>
 
                     <div class="grid gap-3 sm:grid-cols-2">
@@ -269,7 +274,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
+import { computed, reactive, ref, useId, watch } from 'vue'
+import { useQueryClient } from '@tanstack/vue-query'
 import { useRuntimeConfig, useToast } from '#imports'
 import { treeApiFactory } from '../tree/api'
 
@@ -283,42 +289,16 @@ interface TotemOption {
 
 const totems = ref<TotemOption[]>([])
 
-async function loadTotems(): Promise<void> {
-    totems.value = await $fetch<TotemOption[]>('/api/totems', {
-        credentials: 'include',
-    })
-}
-
-async function createCustomTotem(payload: {
-    vernacularName: string
-    englishName?: string
-    meaning?: string
-}): Promise<TotemOption> {
-    const created = await $fetch<TotemOption>('/api/totems', {
-        method: 'POST',
-        credentials: 'include',
-        body: {
-            vernacularName: payload.vernacularName.trim(),
-            englishName: payload.englishName?.trim() || null,
-            meaning: payload.meaning?.trim() || null,
-        },
-    })
-
-    if (!totems.value.some((t) => t.id === created.id)) {
-        totems.value.push(created)
-    }
-
-    return created
-}
-
 async function assignMember(personId: string): Promise<void> {
+    if (!canEditClan.value || !overviewTreeId.value || savingMemberId.value) return
     savingMemberId.value = personId
     const rawTotem = memberTotemDrafts[personId]?.trim() || ''
 
     try {
         let resolvedTotem: string | null = rawTotem || null
 
-        if (rawTotem) {
+        if (rawTotem && canEditOfficialRecords.value) {
+            if (!totems.value.length) totems.value = await $fetch<TotemOption[]>('/api/totems')
             const existsInList = totems.value.some(
                 (t) =>
                     t.vernac.toLowerCase() === rawTotem.toLowerCase() ||
@@ -340,18 +320,22 @@ async function assignMember(personId: string): Promise<void> {
             }
         }
 
-        const updated = await $fetch<{ id: string; totem: string | null }>(`/api/clan/members/${personId}`, {
+        const response = await $fetch.raw<{ totem: string | null }>(`/api/clan/members/${personId}`, {
             method: 'PUT',
             credentials: 'include',
             body: {
-                treeId: activeTreeId.value,
+                treeId: overviewTreeId.value,
                 clanId: clanId.value,
                 totem: resolvedTotem,
             },
         })
 
+        if (response.status === 202) {
+            toast.add({ title: 'Totem suggestion submitted', color: 'success' })
+            return
+        }
         members.value = members.value.map((m) =>
-            m.id === personId ? { ...m, clanId: clanId.value, totem: updated.totem } : m
+            m.id === personId ? { ...m, clanId: clanId.value, totem: response._data?.totem ?? null } : m
         )
         toast.add({ title: 'Member totem updated', color: 'success' })
     } catch (err: any) {
@@ -405,20 +389,33 @@ interface ContributionItem {
 }
 
 interface ClanOverviewResponse {
-    clan: ClanInfo
+    treeId: string
+    clan: ClanInfo | null
+    canEditOfficialRecords: boolean
+    canSubmitChanges: boolean
+    canSubmitStories: boolean
+    canReviewChanges: boolean
     members: ClanMemberItem[]
     contributions: ContributionItem[]
 }
 
 const toast = useToast()
 const config = useRuntimeConfig()
-const { data: summary } = treeApiFactory.queries.useDashboardSummary()
-const activeTreeId = computed<string | null>(() => summary.value?.tree?.id ?? null)
+const { data: summary, isPending: summaryPending } = treeApiFactory.queries.useDashboardSummary()
+const activeTreeId = computed(() => summary.value?.tree?.id)
+const queryClient = useQueryClient()
+const overviewTreeId = ref<string | null>(null)
+const canEditOfficialRecords = ref(false)
+const canSubmitChanges = ref(false)
+const canSubmitStories = ref(false)
+const canReviewChanges = ref(false)
+const canEditClan = computed(() => canEditOfficialRecords.value || canSubmitChanges.value)
+let overviewRequest: AbortController | undefined
 
 const categories = ['All', 'Story', 'Tradition', 'Custom', 'PraiseAudio']
 const selectedCategory = ref('All')
 
-const isLoading = ref(false)
+const isLoading = ref(true)
 const loadError = ref('')
 const clanId = ref<string | null>(null)
 const clanUpdatedAt = ref<string | null>(null)
@@ -488,6 +485,9 @@ function onContribAudioChange(e: Event): void {
 }
 
 async function loadOverview(): Promise<void> {
+    overviewRequest?.abort()
+    const request = new AbortController()
+    overviewRequest = request
     isLoading.value = true
     loadError.value = ''
     try {
@@ -502,17 +502,25 @@ async function loadOverview(): Promise<void> {
         const res = await $fetch<ClanOverviewResponse>('/api/clan', {
             query,
             credentials: 'include',
+            signal: request.signal,
         })
+        if (request.signal.aborted) return
 
-        clanId.value = res.clan.id
-        clanUpdatedAt.value = res.clan.updatedAt
-        clanForm.name = res.clan.name
-        clanForm.primaryTotem = res.clan.primaryTotem ?? ''
-        clanForm.secondaryTotems = res.clan.secondaryTotems ?? ''
-        clanForm.origin = res.clan.origin ?? ''
-        clanForm.history = res.clan.history ?? ''
-        clanForm.praises = res.clan.praises ?? ''
-        clanForm.praiseAudioUrl = res.clan.praiseAudioUrl ?? null
+        overviewTreeId.value = res.treeId
+        canEditOfficialRecords.value = res.canEditOfficialRecords
+        canSubmitChanges.value = res.canSubmitChanges
+        canSubmitStories.value = res.canSubmitStories
+        canReviewChanges.value = res.canReviewChanges
+
+        clanId.value = res.clan?.id ?? null
+        clanUpdatedAt.value = res.clan?.updatedAt ?? null
+        clanForm.name = res.clan?.name ?? ''
+        clanForm.primaryTotem = res.clan?.primaryTotem ?? ''
+        clanForm.secondaryTotems = res.clan?.secondaryTotems ?? ''
+        clanForm.origin = res.clan?.origin ?? ''
+        clanForm.history = res.clan?.history ?? ''
+        clanForm.praises = res.clan?.praises ?? ''
+        clanForm.praiseAudioUrl = res.clan?.praiseAudioUrl ?? null
 
         members.value = res.members ?? []
         for (const m of members.value) {
@@ -521,24 +529,26 @@ async function loadOverview(): Promise<void> {
 
         contributions.value = res.contributions ?? []
     } catch (err: any) {
-        loadError.value = err?.data?.message ?? err?.message ?? 'Could not load clan overview.'
+        if (!request.signal.aborted) {
+            loadError.value = err?.data?.message ?? 'Could not load clan overview.'
+        }
     } finally {
-        isLoading.value = false
+        if (!request.signal.aborted) isLoading.value = false
     }
 }
 
 async function saveClan(): Promise<void> {
-    if (!clanForm.name.trim()) return
+    if (!canEditClan.value || !overviewTreeId.value || !clanForm.name.trim() || isSavingClan.value) return
     isSavingClan.value = true
     clanError.value = ''
 
     try {
-        if (praiseAudioFile.value) {
+        if (canEditOfficialRecords.value && praiseAudioFile.value) {
             const fd = new FormData()
             fd.append('file', praiseAudioFile.value)
             const audioRes = await $fetch<{ praiseAudioUrl: string }>('/api/clan/praise-audio', {
                 method: 'POST',
-                query: activeTreeId.value ? { treeId: activeTreeId.value } : undefined,
+                query: { treeId: overviewTreeId.value },
                 credentials: 'include',
                 body: fd,
             })
@@ -546,11 +556,11 @@ async function saveClan(): Promise<void> {
             praiseAudioFile.value = null
         }
 
-        const updated = await $fetch<ClanInfo>('/api/clan', {
+        const response = await $fetch.raw<ClanInfo>('/api/clan', {
             method: 'PUT',
             credentials: 'include',
             body: {
-                treeId: activeTreeId.value,
+                treeId: overviewTreeId.value,
                 name: clanForm.name.trim(),
                 primaryTotem: clanForm.primaryTotem.trim() || null,
                 secondaryTotems: clanForm.secondaryTotems.trim() || null,
@@ -561,8 +571,13 @@ async function saveClan(): Promise<void> {
             },
         })
 
-        clanUpdatedAt.value = updated.updatedAt
-        toast.add({ title: 'Clan details saved', color: 'success' })
+        if (response.status === 202) {
+            toast.add({ title: 'Clan changes submitted', color: 'success' })
+        } else {
+            clanId.value = response._data?.id ?? clanId.value
+            clanUpdatedAt.value = response._data?.updatedAt ?? null
+            toast.add({ title: 'Clan details saved', color: 'success' })
+        }
     } catch (err: any) {
         clanError.value = err?.data?.message ?? err?.message ?? 'Could not save clan details.'
     } finally {
@@ -571,7 +586,8 @@ async function saveClan(): Promise<void> {
 }
 
 async function createContribution(): Promise<void> {
-    if (!contribForm.title.trim()) return
+    const treeId = overviewTreeId.value
+    if (!canSubmitStories.value || !treeId || !contribForm.title.trim() || isSavingContrib.value) return
     isSavingContrib.value = true
     contribError.value = ''
 
@@ -581,7 +597,7 @@ async function createContribution(): Promise<void> {
         fd.append('Category', contribForm.category)
         if (contribForm.content.trim()) fd.append('Content', contribForm.content.trim())
         if (contribForm.personId) fd.append('PersonId', contribForm.personId)
-        if (activeTreeId.value) fd.append('TreeId', activeTreeId.value)
+        fd.append('TreeId', treeId)
         if (contribAudioFile.value) fd.append('AudioFile', contribAudioFile.value)
 
         const created = await $fetch<ContributionItem>('/api/clan/contributions', {
@@ -590,7 +606,12 @@ async function createContribution(): Promise<void> {
             body: fd,
         })
 
-        contributions.value.unshift(created)
+        if (selectedCategory.value === 'All' || selectedCategory.value === created.category) {
+            contributions.value.unshift(created)
+        } else {
+            selectCategory(created.category)
+        }
+        void queryClient.invalidateQueries({ queryKey: ['activity', treeId] })
         contribForm.title = ''
         contribForm.category = 'Story'
         contribForm.personId = undefined
@@ -606,6 +627,8 @@ async function createContribution(): Promise<void> {
 }
 
 async function toggleVerify(item: ContributionItem): Promise<void> {
+    const treeId = overviewTreeId.value
+    if (!canReviewChanges.value || !treeId || verifyingId.value) return
     verifyingId.value = item.id
     const nextVerified = !item.isVerified
     try {
@@ -613,11 +636,12 @@ async function toggleVerify(item: ContributionItem): Promise<void> {
             method: 'PATCH',
             query: {
                 verified: String(nextVerified),
-                ...(activeTreeId.value ? { treeId: activeTreeId.value } : {}),
+                treeId,
             },
             credentials: 'include',
         })
 
+        void queryClient.invalidateQueries({ queryKey: ['activity', treeId] })
         contributions.value = contributions.value.map((c) =>
             c.id === item.id ? { ...c, isVerified: nextVerified } : c
         )
@@ -641,13 +665,15 @@ function selectCategory(cat: string): void {
     loadOverview()
 }
 
-watch(activeTreeId, (id, prev) => {
-    if (id && id !== prev) {
-        loadOverview()
+watch([summaryPending, activeTreeId], ([pending, id], [, previousId]) => {
+    if (id !== previousId) {
+        overviewTreeId.value = null
+        canEditOfficialRecords.value = false
+        canSubmitChanges.value = false
+        canSubmitStories.value = false
+        canReviewChanges.value = false
+        contributionModalOpen.value = false
     }
-})
-
-onMounted(() => {
-    loadOverview()
-})
+    if (!pending) void loadOverview()
+}, { immediate: true })
 </script>

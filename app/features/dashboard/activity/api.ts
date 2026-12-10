@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/vue-query'
 import { computed, type Ref } from 'vue'
 
 export interface ActivityItem {
@@ -33,14 +33,5 @@ export function useRecentActivity(treeId: TreeId) {
     queryKey: computed(() => ['activity', treeId.value, 'recent'] as const),
     enabled: computed(() => import.meta.client && !!treeId.value),
     queryFn: ({ queryKey: [, id], signal }) => fetchActivity(id, 3, 0, signal),
-  })
-}
-
-export function useAddActivity() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (body: { treeId: string; type: string; message: string }) =>
-      $fetch<ActivityItem>('/api/activity', { method: 'POST', body }),
-    onSuccess: (_entry, { treeId }) => queryClient.invalidateQueries({ queryKey: ['activity', treeId] }),
   })
 }

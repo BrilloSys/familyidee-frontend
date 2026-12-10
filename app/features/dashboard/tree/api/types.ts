@@ -1,3 +1,4 @@
+import type { BirthDateDisplay, VisibleBirthDate } from '~/utils/birthDate'
 import type { ResidenceValue } from '~/utils/residenceSearch'
 
 export type TreeMode = 'linked' | 'tree' | 'earth'
@@ -31,7 +32,7 @@ export interface TreeLocation {
   type: 1 | 2 | 'Current' | 'Historical' | ResidenceKind
 }
 
-export type PersonNodeType = {
+export type PersonNodeType = VisibleBirthDate & {
     name: string
     surname: string
     yearOfBirth: string
@@ -94,7 +95,7 @@ export interface ExplorerPlace {
   approximate?: boolean
 }
 
-export interface ExplorerPerson {
+export interface ExplorerPerson extends VisibleBirthDate {
   id: string
   firstName: string
   lastName: string
@@ -149,6 +150,7 @@ export interface CreatePersonPayload {
   parentId?: string | null
   birthDate?: string | null
   birthYear?: number | null
+  birthDateDisplay?: BirthDateDisplay | null
   isLiving?: boolean
   race?: string | null
   isRoyalLineage?: boolean | null
@@ -170,7 +172,7 @@ export interface AddPersonResponse {
   lastName: string
   message: string
 }
-export interface PersonListItem {
+export interface PersonListItem extends VisibleBirthDate {
   id: string
   firstName: string
   lastName: string
@@ -185,13 +187,15 @@ export interface PersonListItem {
   relationLabel: string | null
 }
 
-export interface PersonDetail {
+export interface PersonDetail extends VisibleBirthDate {
   id: string
   firstName: string
   lastName: string
   gender: string | null
-  birthDate: string | null
-  birthYear?: number | null
+  recordedBirthDate?: string | null
+  relationKey?: string | null
+  lineageSide?: string | null
+  totemKey?: string | null
   race?: string | null
   isRoyalLineage?: boolean | null
   additionalName?: string | null
@@ -224,6 +228,7 @@ export interface UpdatePersonPayload {
   birthDate?: string | null
   deathDate?: string | null
   isLiving: boolean
+  birthDateDisplay?: BirthDateDisplay | null
   biography?: string | null
   totemKey?: string | null
   birthYear?: number | null

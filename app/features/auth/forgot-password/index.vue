@@ -60,20 +60,20 @@
                 <div class="opacity-90 space-y-1 my-5 text-sm">
                     <div
                         class="flex justify-start items-center gap-x-2"
-                        :class="hasMinLength ? 'text-emerald-600' : 'text-[#535862]'"
+                        :class="hasMinLength ? 'text-success' : 'text-[#535862]'"
                     >
                         <CircleCheck :size="18" /> <span>Must be at least 8 characters</span>
                     </div>
                     <div
                         class="flex justify-start items-center gap-x-2"
-                        :class="hasSpecialChar ? 'text-emerald-600' : 'text-[#535862]'"
+                        :class="hasSpecialChar ? 'text-success' : 'text-[#535862]'"
                     >
                         <CircleCheck :size="18" /> <span>Must contain one special character</span>
                     </div>
                     <div
                         v-if="confirmPassword.length > 0"
                         class="flex justify-start items-center gap-x-2"
-                        :class="passwordsMatch ? 'text-emerald-600' : 'text-red-500'"
+                        :class="passwordsMatch ? 'text-success' : 'text-red-500'"
                     >
                         <CircleCheck :size="18" /> <span>Passwords must match</span>
                     </div>

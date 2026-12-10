@@ -38,10 +38,11 @@
 
         <div class="w-full lg:w-3/12">
           <label class="text-xs font-semibold text-[#1F1A14]">
-            Email (optional for WhatsApp)
+            Email address
           </label>
           <UInput
             v-model="inviteEmail"
+            aria-label="Email address"
             type="email"
             placeholder="name@familyid.co.za"
             class="w-full mt-1"
@@ -78,6 +79,7 @@
           <UButton
             type="submit"
             :loading="isSending"
+            :disabled="summaryPending || isSendingWhatsApp"
             class="bg-[#B8431A] hover:bg-[#9E3714] flex-1 flex justify-center items-center gap-x-2 text-xs rounded-3xl text-white cursor-pointer"
             icon="i-lucide-plus"
           >
@@ -89,6 +91,7 @@
             variant="outline"
             color="neutral"
             :loading="isSendingWhatsApp"
+            :disabled="summaryPending || isSending"
             class="flex-1 flex justify-center items-center gap-x-1.5 text-xs rounded-3xl border-[#C8B98F] text-[#1F1A14] hover:bg-[#F5EEDF] cursor-pointer"
             icon="i-lucide-message-circle"
             @click="handleSendWhatsAppInvite"
@@ -98,17 +101,18 @@
         </div>
       </div>
 
-      <p v-if="feedbackMessage" class="text-xs mt-2 text-[#5A2308] font-medium">
+      <p v-if="feedbackMessage" role="status" class="text-xs mt-2 text-[#5A2308] font-medium">
         {{ feedbackMessage }}
         <a
-          v-if="devLinkHref"
-          :href="devLinkHref"
+          v-if="shareLinkHref"
+          :href="shareLinkHref"
           target="_blank"
           rel="noopener noreferrer"
           class="underline ml-1 text-[#B8431A] hover:text-[#9E3714]"
         >
-          Open invite link
+          {{ shareLinkLabel }}
         </a>
+        <button v-if="shareLinkHref" type="button" class="ml-2 underline" @click="copyShareLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
         <button
           v-if="whatsappLinkHref"
           type="button"
@@ -141,6 +145,7 @@
         </UBadge>
       </div>
 
+      <p v-if="membersError" class="px-4 pb-3 text-sm text-red-700" role="alert">{{ membersError }}</p>
       <UTable
         :data="tableData"
         :columns="columns"
@@ -209,24 +214,29 @@
         <template #actions-cell="{ row }">
           <div v-if="!row.original.isOwner" class="flex items-center gap-2">
             <UButton
-              v-if="row.original.status?.toLowerCase() === 'pending'"
+              v-if="canResend(row.original) && row.original.hasWhatsApp"
               icon="i-lucide-message-circle"
               size="xs"
               color="neutral"
               variant="outline"
               title="Share invite via WhatsApp"
-              @click="handleWhatsAppResend(row.original)"
+              aria-label="Share invite via WhatsApp"
+              :disabled="!!resendId"
+              @click="handleResend(row.original, 'whatsapp')"
               :ui="{ base: 'p-2' }"
             />
 
             <UButton
-              v-if="row.original.status?.toLowerCase() === 'pending' && row.original.person.email"
+              v-if="canResend(row.original) && row.original.person.email"
               icon="i-lucide-send"
               size="xs"
               color="neutral"
               variant="outline"
-              title="Resend email invite"
-              @click="handleResend(row.original)"
+              title="Resend email"
+              :aria-label="row.original.status === 'approved_pending_registration' ? 'Resend registration email' : 'Resend email invite'"
+              :loading="resendId === row.original.id"
+              :disabled="!!resendId && resendId !== row.original.id"
+              @click="handleResend(row.original, 'email')"
               :ui="{ base: 'p-2' }"
             />
 
@@ -270,11 +280,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { Bird } from "lucide-vue-next";
 import TopHeaderButtons from "~/components/Dashboard/TopHeaderButtons.vue";
 import BreadCrumb from "~/components/Dashboard/BreadCrumb.vue";
 import { useRuntimeConfig } from "#app";
+import { treeApiFactory } from "~/features/dashboard/tree/api";
 
 type RoleValue = "editor" | "contributor" | "storyteller";
 type Status =
@@ -288,6 +299,7 @@ interface ApiMember {
   id: string;
   name: string;
   email?: string | null;
+  hasWhatsApp?: boolean;
   role: string;
   status: string;
   isOwner: boolean;
@@ -298,6 +310,7 @@ interface ApiMember {
 
 interface MemberRow {
   id: string;
+  hasWhatsApp: boolean;
   isOwner: boolean;
   person: {
     name: string;
@@ -316,6 +329,8 @@ interface InviteActionResponse {
   whatsappUrl?: string | null;
   devAcceptUrl?: string | null;
   registerUrl?: string | null;
+  acceptUrl?: string | null;
+  emailSent?: boolean;
   status?: string;
 }
 
@@ -323,6 +338,9 @@ interface InviteActionResponse {
 const config = useRuntimeConfig();
 const apiBase = (config.public?.apiBase as string | undefined)?.replace(/\/$/, "") ?? "";
 
+const { data: summary, isPending: summaryPending } = treeApiFactory.queries.useDashboardSummary();
+const treeId = computed(() => summary.value?.tree?.id);
+const memberQuery = computed(() => ({ treeId: treeId.value }));
 const inviteName = ref("");
 const inviteEmail = ref("");
 const selectedRole = ref<RoleValue>("storyteller");
@@ -330,13 +348,18 @@ const isSending = ref(false);
 const isSendingWhatsApp = ref(false);
 const isLoadingMembers = ref(false);
 const feedbackMessage = ref("");
-const devAcceptUrl = ref("");
+const shareUrl = ref("");
+const shareLinkLabel = ref("");
+const copied = ref(false);
+const membersError = ref("");
+const resendId = ref<string | null>(null);
 const whatsappUrl = ref("");
 const approvingId = ref<string | null>(null);
 
-const devLinkHref = computed(() => {
-  const url = devAcceptUrl.value.trim();
-  return /^https?:\/\//i.test(url) ? url : "";
+const shareLinkHref = computed(() => {
+  const url = shareUrl.value.trim();
+  if (/^https?:\/\//i.test(url)) return url;
+  return /^\/(?:invite\/[A-Za-z0-9_-]+$|auth\/signup\?)/.test(url) ? url : "";
 });
 
 const whatsappLinkHref = computed(() => {
@@ -407,6 +430,7 @@ function mapMemberToRow(member: ApiMember, index: number): MemberRow {
   const cleanEmail = (member.email ?? "").trim();
   return {
     id: member.id,
+    hasWhatsApp: !!member.hasWhatsApp,
     isOwner: member.isOwner,
     person: {
       name: member.name || cleanEmail || "Family Member",
@@ -422,49 +446,62 @@ function mapMemberToRow(member: ApiMember, index: number): MemberRow {
 
 async function fetchMembers() {
   isLoadingMembers.value = true;
+  membersError.value = "";
   try {
     const data = await $fetch<ApiMember[]>(`${apiBase}/api/invites/members`, {
+      query: memberQuery.value,
       credentials: "include",
     });
     tableData.value = (data ?? []).map(mapMemberToRow);
   } catch (err: any) {
-    feedbackMessage.value =
-      err?.data?.message ?? "Could not load family members.";
+    tableData.value = [];
+    membersError.value = err?.data?.message ?? "Could not load family members.";
   } finally {
     isLoadingMembers.value = false;
   }
 }
 
+function clearFeedback() {
+  feedbackMessage.value = "";
+  shareUrl.value = "";
+  whatsappUrl.value = "";
+  copied.value = false;
+}
+
+function showDelivery(response: InviteActionResponse) {
+  feedbackMessage.value = response.message ?? "";
+  shareUrl.value = response.registerUrl ?? response.acceptUrl ?? response.devAcceptUrl ?? "";
+  shareLinkLabel.value = response.registerUrl ? "Open registration link" : "Open invitation link";
+  whatsappUrl.value = response.whatsappUrl ?? "";
+}
+
+async function copyShareLink() {
+  try {
+    await navigator.clipboard.writeText(new URL(shareLinkHref.value, window.location.origin).href);
+    copied.value = true;
+  } catch {
+    feedbackMessage.value = "Open the link to copy it from the address bar.";
+  }
+}
+
+function canResend(row: MemberRow) {
+  return row.status === "pending" || row.status === "approved_pending_registration";
+}
+
 async function handleApproveMember(row: MemberRow) {
   approvingId.value = row.id;
-  feedbackMessage.value = "";
-  devAcceptUrl.value = "";
-  whatsappUrl.value = "";
+  clearFeedback();
 
   try {
-    const res = await $fetch<InviteActionResponse>(
-      `${apiBase}/api/invites/members/${row.id}/approve`,
-      {
-        method: "POST",
-        credentials: "include",
-      }
-    );
-
-    feedbackMessage.value =
-      res?.message ?? `Approved ${row.person.name}.`;
-
-    if (res?.whatsappUrl) {
-      whatsappUrl.value = res.whatsappUrl;
-      openWhatsApp(res.whatsappUrl);
-    } else if (res?.registerUrl) {
-      feedbackMessage.value +=
-        ` Registration link: ${res.registerUrl}`;
-    }
-
+    const result = await $fetch<InviteActionResponse>(`${apiBase}/api/invites/members/${row.id}/approve`, {
+      method: "POST",
+      query: memberQuery.value,
+      credentials: "include",
+    });
+    showDelivery(result);
     await fetchMembers();
   } catch (err: any) {
-    feedbackMessage.value =
-      err?.data?.message ?? "Failed to approve member.";
+    feedbackMessage.value = err?.data?.message ?? "Failed to approve member.";
   } finally {
     approvingId.value = null;
   }
@@ -491,6 +528,7 @@ async function createInviteRequest(channel: "email" | "whatsapp") {
     `${apiBase}/api/invites`,
     {
       method: "POST",
+      query: memberQuery.value,
       credentials: "include",
       body: {
         name: cleanName || undefined,
@@ -506,14 +544,7 @@ async function createInviteRequest(channel: "email" | "whatsapp") {
   inviteEmail.value = "";
   invitePhoneNumber.value = "";
 
-  devAcceptUrl.value = res?.devAcceptUrl ?? "";
-  whatsappUrl.value = res?.whatsappUrl ?? "";
-
-  feedbackMessage.value =
-    res?.message ??
-    (channel === "whatsapp"
-      ? "WhatsApp invitation link ready."
-      : "Invitation sent.");
+  showDelivery(res);
 
   if (channel === "whatsapp" && res?.whatsappUrl) {
     openWhatsApp(res.whatsappUrl);
@@ -525,9 +556,7 @@ async function createInviteRequest(channel: "email" | "whatsapp") {
 
 async function handleSendInvite() {
   isSending.value = true;
-  feedbackMessage.value = "";
-  devAcceptUrl.value = "";
-  whatsappUrl.value = "";
+  clearFeedback();
   try {
     await createInviteRequest("email");
   } catch (err: any) {
@@ -540,9 +569,7 @@ async function handleSendInvite() {
 
 async function handleSendWhatsAppInvite() {
   isSendingWhatsApp.value = true;
-  feedbackMessage.value = "";
-  devAcceptUrl.value = "";
-  whatsappUrl.value = "";
+  clearFeedback();
   try {
     await createInviteRequest("whatsapp");
   } catch (err: any) {
@@ -553,56 +580,23 @@ async function handleSendWhatsAppInvite() {
   }
 }
 
-async function handleResend(row: MemberRow) {
-  if (!row.person.email) {
-    await handleWhatsAppResend(row);
-    return;
-  }
-
-  feedbackMessage.value = "";
-  devAcceptUrl.value = "";
-  whatsappUrl.value = "";
+async function handleResend(row: MemberRow, channel: "email" | "whatsapp") {
+  if (resendId.value) return;
+  resendId.value = row.id;
+  clearFeedback();
   try {
-    const res = await $fetch<InviteActionResponse>(
-      `${apiBase}/api/invites/members/${row.id}/resend`,
-      {
-        method: "POST",
-        credentials: "include",
-      }
-    );
-    devAcceptUrl.value = res?.devAcceptUrl ?? "";
-    whatsappUrl.value = res?.whatsappUrl ?? "";
-    feedbackMessage.value = res?.message ?? `Resent invite to ${row.person.email}.`;
+    const result = await $fetch<InviteActionResponse>(`${apiBase}/api/invites/members/${row.id}/resend`, {
+      method: "POST",
+      query: { ...memberQuery.value, channel },
+      credentials: "include",
+    });
+    showDelivery(result);
+    if (channel === "whatsapp") openWhatsApp(result.whatsappUrl);
     await fetchMembers();
   } catch (err: any) {
-    feedbackMessage.value =
-      err?.data?.message ?? "Could not resend invite.";
-  }
-}
-
-async function handleWhatsAppResend(row: MemberRow) {
-  feedbackMessage.value = "";
-  devAcceptUrl.value = "";
-  whatsappUrl.value = "";
-  try {
-    const res = await $fetch<InviteActionResponse>(
-      `${apiBase}/api/invites/members/${row.id}/resend`,
-      {
-        method: "POST",
-        credentials: "include",
-      }
-    );
-    devAcceptUrl.value = res?.devAcceptUrl ?? "";
-    whatsappUrl.value = res?.whatsappUrl ?? "";
-    feedbackMessage.value =
-      res?.message ?? `Prepared WhatsApp invite for ${row.person.name}.`;
-    if (res?.whatsappUrl) {
-      openWhatsApp(res.whatsappUrl);
-    }
-    await fetchMembers();
-  } catch (err: any) {
-    feedbackMessage.value =
-      err?.data?.message ?? "Could not prepare WhatsApp invite.";
+    feedbackMessage.value = err?.data?.message ?? "Could not resend the invitation.";
+  } finally {
+    resendId.value = null;
   }
 }
 
@@ -614,10 +608,11 @@ async function handleEdit(row: MemberRow) {
   };
   const nextRole = nextRoleMap[row.role.toLowerCase()] ?? "storyteller";
 
-  feedbackMessage.value = "";
+  clearFeedback();
   try {
     await $fetch(`${apiBase}/api/invites/members/${row.id}`, {
       method: "PUT",
+      query: memberQuery.value,
       credentials: "include",
       body: { role: nextRole },
     });
@@ -630,10 +625,11 @@ async function handleEdit(row: MemberRow) {
 }
 
 async function handleDelete(row: MemberRow) {
-  feedbackMessage.value = "";
+  clearFeedback();
   try {
     await $fetch(`${apiBase}/api/invites/members/${row.id}`, {
       method: "DELETE",
+      query: memberQuery.value,
       credentials: "include",
     });
     feedbackMessage.value = `Removed ${row.person.name}.`;
@@ -644,7 +640,7 @@ async function handleDelete(row: MemberRow) {
   }
 }
 const invitePhoneNumber = ref("");
-onMounted(() => {
-  fetchMembers();
-});
+watch([summaryPending, treeId], ([pending]) => {
+  if (!pending) void fetchMembers();
+}, { immediate: true });
 </script>

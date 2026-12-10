@@ -226,8 +226,8 @@
                       Monday – Friday, 08:00 – 17:00 SAST
                     </p>
                     <div class="mt-1.5 inline-flex items-center gap-1.5">
-                      <span class="h-2 w-2 rounded-full bg-emerald-600" />
-                      <span class="text-[11px] font-medium text-emerald-800">
+                      <span class="h-2 w-2 rounded-full bg-success" />
+                      <span class="text-[11px] font-medium text-success">
                         All systems operational
                       </span>
                     </div>
@@ -342,7 +342,7 @@
 
             <div
               v-if="ticketSubmitted"
-              class="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs sm:text-sm text-emerald-900"
+              class="rounded-lg border border-success/25 bg-success/10 px-4 py-3 text-xs sm:text-sm text-success"
             >
               Your support request has been received. We will follow up via email shortly.
             </div>

@@ -7,5 +7,5 @@ import pageMeta from '~/features/auth/login/login.meta'
 import page from '~/features/auth/login/index.vue'
 
 
-definePageMeta({...pageMeta})
+definePageMeta({ ...pageMeta, layout: 'onboarding', authMode: 'login' })
 </script>

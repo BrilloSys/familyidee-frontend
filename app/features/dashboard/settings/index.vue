@@ -20,7 +20,7 @@
             :items="items" 
             variant="link" 
             :ui="{ 
-                trigger: 'px-5 text-sm font-semibold text-[#667085] cursor-pointer data-[state=active]:text-[#095C37]',
+                trigger: 'px-5 text-sm font-semibold text-[#667085] cursor-pointer data-[state=active]:text-primary',
                 indicator: 'bg-[#D92D20]'
             }" 
             class="gap-7 text-xs font-semibold"
@@ -36,6 +36,8 @@
                         <UInput icon="i-lucide-mail" size="md" variant="outline" placeholder="Search..." class="w-full"/>
                     </UFormField>
                 </UForm>
+
+                <KinshipLanguageSelect show-description class="mt-6 max-w-sm" />
 
                 <USeparator class="my-10"/>
 
@@ -95,7 +97,7 @@
                 {{ passwordError }}
             </p>
 
-            <p v-if="passwordSuccess" class="text-sm text-green-600">
+            <p v-if="passwordSuccess" class="text-sm text-success">
                 {{ passwordSuccess }}
             </p>
 

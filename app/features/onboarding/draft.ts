@@ -1,15 +1,16 @@
 import type { ResidenceValue } from '~/utils/residenceSearch'
 
-export interface FirstLeafDraft {
+import { emptyBirthDate, type BirthDateDraft } from '~/utils/birthDate'
+
+export interface FirstLeafDraft extends BirthDateDraft {
   firstName: string
   lastName: string
   additionalName: string
-  birthYear: string
   birthplace: ResidenceValue | null
 }
 
 export function emptyLeaf(): FirstLeafDraft {
-  return { firstName: '', lastName: '', additionalName: '', birthYear: '', birthplace: null }
+  return { ...emptyBirthDate(), firstName: '', lastName: '', additionalName: '', birthplace: null }
 }
 
 const draftKey = 'familyidee-first-leaf'
@@ -25,7 +26,7 @@ export function saveLeafDraft(email: string, leaf: FirstLeafDraft) {
 export function readLeafDraft(email: string): FirstLeafDraft | null {
   try {
     const draft = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null')
-    return draft?.email === email.trim().toLowerCase() && draft.expires > Date.now() ? draft.leaf : null
+    return draft?.email === email.trim().toLowerCase() && draft.expires > Date.now() ? { ...emptyLeaf(), ...draft.leaf } : null
   } catch {
     return null
   }

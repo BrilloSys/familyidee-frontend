@@ -1,5 +1,3 @@
-import { computed, ref } from 'vue'
-
 export type LineageSideKey = 'Neutral' | 'Paternal' | 'Maternal'
 
 export interface KinshipLanguage {
@@ -18,18 +16,9 @@ export interface KinshipTermDto {
   culturalMeaning?: string | null
 }
 
-const STORAGE_KEY = 'family_idee_preferred_lang'
-
-const selectedLanguageCode = ref<string>(
-  (typeof window !== 'undefined' && localStorage.getItem(STORAGE_KEY)) || 'zu'
-)
-const languages = ref<KinshipLanguage[]>([
-  { languageCode: 'zu', languageName: 'isiZulu' },
-  { languageCode: 'sn', languageName: 'Shona' },
-])
-const terms = ref<KinshipTermDto[]>([])
-const loading = ref(false)
-const savingPreference = ref(false)
+interface LanguagePreference {
+  preferredLanguageCode: string
+}
 
 function normalizeSide(side: KinshipTermDto['side']): LineageSideKey {
   if (side === 1 || side === 'Paternal') return 'Paternal'
@@ -38,99 +27,42 @@ function normalizeSide(side: KinshipTermDto['side']): LineageSideKey {
 }
 
 export function useIndigenousLanguage() {
-  const activeLanguage = computed(
-    () =>
-      languages.value.find(
-        (l) => l.languageCode.toLowerCase() === selectedLanguageCode.value.toLowerCase()
-      ) ?? { languageCode: selectedLanguageCode.value, languageName: selectedLanguageCode.value }
-  )
+  const selectedLanguageCode = useState('kinship-language', () => 'en')
+  const languages = useState<KinshipLanguage[]>('kinship-languages', () => [])
+  const terms = useState<KinshipTermDto[]>('kinship-terms', () => [])
 
-  async function fetchLanguages(): Promise<void> {
-    try {
-      const data = await $fetch<KinshipLanguage[]>('/api/kinship/languages', {
-        credentials: 'include',
-      })
-      if (Array.isArray(data) && data.length > 0) {
-        languages.value = data
-      }
-    } catch {
-      // Keep fallback list if offline or endpoint not yet reached
-    }
+  async function loadTerms(code: string) {
+    const result = await $fetch<KinshipTermDto[]>('/api/kinship/terms', { query: { lang: code } })
+    if (selectedLanguageCode.value === code) terms.value = result
   }
 
-  async function fetchTerms(lang?: string): Promise<void> {
-    loading.value = true
-    try {
-      const targetLang = (lang ?? selectedLanguageCode.value).trim()
-      const data = await $fetch<KinshipTermDto[]>('/api/kinship/terms', {
-        credentials: 'include',
-        query: targetLang ? { lang: targetLang } : undefined,
-      })
-      if (Array.isArray(data)) {
-        terms.value = data
-      }
-    } finally {
-      loading.value = false
-    }
+  async function loadLanguage() {
+    const [available, preference] = await Promise.all([
+      $fetch<KinshipLanguage[]>('/api/kinship/languages'),
+      $fetch<LanguagePreference>('/api/kinship/preference'),
+    ])
+    languages.value = available
+    selectedLanguageCode.value = preference.preferredLanguageCode
+    await loadTerms(preference.preferredLanguageCode)
   }
 
-  async function selectLanguage(code: string, persist = true): Promise<void> {
-    const normalized = code.trim().toLowerCase()
-    if (!normalized) return
-
-    selectedLanguageCode.value = normalized
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, normalized)
-    }
-
-    await fetchTerms(normalized)
-
-    if (!persist) return
-
-    savingPreference.value = true
-    try {
-      await $fetch('/api/kinship/preference', {
-        method: 'PUT',
-        credentials: 'include',
-        body: { preferredLanguageCode: normalized },
-      })
-    } finally {
-      savingPreference.value = false
-    }
+  async function selectLanguage(code: string) {
+    const preference = await $fetch<LanguagePreference>('/api/kinship/preference', {
+      method: 'PUT',
+      body: { preferredLanguageCode: code },
+    })
+    selectedLanguageCode.value = preference.preferredLanguageCode
   }
 
-  function findTerm(
-    relationKey: string,
-    side: LineageSideKey = 'Neutral',
-    lang: string = selectedLanguageCode.value
-  ): KinshipTermDto | null {
-    const langLower = lang.toLowerCase()
-    const keyLower = relationKey.toLowerCase()
-
-    const matching = terms.value.filter(
-      (t) =>
-        t.languageCode.toLowerCase() === langLower &&
-        t.relationKey.toLowerCase() === keyLower
+  function findTerm(relationKey: string, side: LineageSideKey = 'Neutral'): KinshipTermDto | null {
+    const key = relationKey.trim().toLowerCase()
+    const matching = terms.value.filter(term =>
+      term.languageCode === selectedLanguageCode.value && term.relationKey.toLowerCase() === key,
     )
-
-    return (
-      matching.find((t) => normalizeSide(t.side) === side) ??
-      matching.find((t) => normalizeSide(t.side) === 'Neutral') ??
-      matching[0] ??
-      null
-    )
+    return matching.find(term => normalizeSide(term.side) === side)
+      ?? matching.find(term => normalizeSide(term.side) === 'Neutral')
+      ?? null
   }
 
-  return {
-    selectedLanguageCode,
-    activeLanguage,
-    languages,
-    terms,
-    loading,
-    savingPreference,
-    fetchLanguages,
-    fetchTerms,
-    selectLanguage,
-    findTerm,
-  }
+  return { selectedLanguageCode, languages, loadLanguage, loadTerms, selectLanguage, findTerm }
 }

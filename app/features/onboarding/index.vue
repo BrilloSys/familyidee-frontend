@@ -69,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import { birthDatePayload, type BirthDateDisplay } from '~/utils/birthDate'
 import { computed, onMounted, ref } from 'vue'
 import { clearLeafDraft, emptyLeaf, readLeafDraft, saveLeafDraft } from './draft'
 import FirstLeafFields from './FirstLeafFields.vue'
@@ -83,6 +84,8 @@ interface OnboardingStatus {
   requiresOnboarding: boolean
   awaitingApproval?: boolean
   birthYear?: number | null
+  birthDate?: string | null
+  birthDateDisplay?: BirthDateDisplay | null
   additionalName?: string | null
   birthplace?: ResidenceValue | null
 }
@@ -129,6 +132,8 @@ async function load() {
     leaf.value = draft ?? {
       firstName: status.firstName ?? '', lastName: status.lastName ?? '', additionalName: status.additionalName ?? '',
       birthplace: status.birthplace ?? null, birthYear: status.birthYear?.toString() ?? '',
+      birthDate: status.birthDate?.slice(0, 10) ?? '',
+      birthDateDisplay: status.birthDate ? status.birthDateDisplay ?? 'full' : 'full',
     }
     if (draft && route.query.step === 'heritage') step.value = 3
     const catalogue = await $fetch<TotemChoice[]>('/api/totems').catch(() => [])
@@ -187,7 +192,7 @@ async function finish() {
         firstName: leaf.value.firstName.trim(), lastName: leaf.value.lastName.trim(),
         additionalName: leaf.value.additionalName.trim() || null,
         bornIn: residenceLabel(leaf.value.birthplace) || null, birthplace: leaf.value.birthplace,
-        birthYear: leaf.value.birthYear ? Number(leaf.value.birthYear) : null,
+        ...birthDatePayload(leaf.value),
         tribe: (tribe.value === 'Other' ? otherTribe.value.trim() : tribe.value) || null,
         clanName: clanName.value.trim() || null, praiseName: praiseName.value.trim() || null,
         totemId: selectedTotem.value?.id ?? null, totemKey: selectedTotem.value?.vernac ?? null,

@@ -112,7 +112,7 @@
 
           <div
             v-if="success"
-            class="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700"
+            class="rounded-lg border border-success/25 bg-success/10 p-3 text-sm text-success"
           >
             {{ success }}
           </div>

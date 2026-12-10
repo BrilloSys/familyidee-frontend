@@ -28,21 +28,9 @@
 
                 <USeparator />
 
-                <div class="flex items-center justify-between gap-2 px-5 py-2.5 bg-[#F5EEDF]/50 border-b border-[#E2D7BD]">
-                    <span class="text-[11px] font-medium text-[#6B5D43]">Kinship language</span>
-                    <USelect
-                        :model-value="selectedLanguageCode"
-                        :items="languageSelectItems"
-                        value-key="value"
-                        label-key="label"
-                        size="xs"
-                        class="w-32"
-                        :loading="savingPreference"
-                        @update:model-value="handleLanguageChange"
-                    />
-                </div>
+                <KinshipLanguageSelect class="border-b border-[var(--portal-border)] bg-[var(--portal-hover)]/50 px-5 py-3 sm:[&>div]:max-w-64" />
 
-                <div v-if="isPending" class="p-5 text-sm text-[#6B5D43]">
+                <div v-if="isPending" class="p-5 text-sm text-[var(--portal-muted)]">
                     Loading…
                 </div>
 
@@ -62,13 +50,13 @@
                         />
 
                         <div>
-                            <h3 class="text-2xl text-[#D38362] font-bold">{{ fullName }}</h3>
-                            <span class="text-[#6B5D43] font-thin text-sm">{{ lifeLine }}</span>
+                            <h3 class="text-2xl text-[var(--portal-brand)] font-bold">{{ fullName }}</h3>
+                            <span class="text-[var(--portal-muted)] font-thin text-sm">{{ lifeLine }}</span>
                         </div>
                     </div>
 
                     <div v-if="showEditActions && canMakeChanges" role="group" aria-label="Person actions"
-                        class="mt-4 flex flex-wrap gap-2 border-y border-[#E2D7BD] py-3">
+                        class="mt-4 flex flex-wrap gap-2 border-y border-[var(--portal-border)] py-3">
                         <UButton type="button" size="sm" color="neutral" variant="outline" @click="startEdit">
                             {{ canEdit ? 'Edit details' : 'Propose edits' }}
                         </UButton>
@@ -83,29 +71,29 @@
                         </UButton>
                     </div>
 
-                    <div v-if="resolvedKinship" class="bg-[#F5EEDF]/70 border border-[#E2D7BD] mt-4 px-4 py-2.5 rounded space-y-0.5">
+                    <div v-if="resolvedKinship" class="bg-[var(--portal-hover)]/70 border border-[var(--portal-border)] mt-4 px-4 py-2.5 rounded space-y-0.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-bold text-[#8A2E0F]">{{ resolvedKinship.vernacularName }}</span>
-                            <span class="text-[10px] uppercase text-[#6B5D43]">
+                            <span class="text-[10px] uppercase text-[var(--portal-muted)]">
                                 {{ resolvedKinship.languageName }} · {{ resolvedKinship.side }}
                             </span>
                         </div>
-                        <p class="text-xs text-[#1F1A14]">{{ resolvedKinship.englishGloss }}</p>
-                        <p v-if="resolvedKinship.culturalMeaning" class="text-xs text-[#6B5D43]">
+                        <p class="text-xs text-[var(--portal-ink)]">{{ resolvedKinship.englishGloss }}</p>
+                        <p v-if="resolvedKinship.culturalMeaning" class="text-xs text-[var(--portal-muted)]">
                             {{ resolvedKinship.culturalMeaning }}
                         </p>
                     </div>
 
-                    <div class="bg-[#F5EEDF] mt-5 mb-3 px-4 py-3 flex justify-between items-center gap-x-3">
+                    <div class="bg-[var(--portal-hover)] mt-5 mb-3 px-4 py-3 flex justify-between items-center gap-x-3">
                         <div class="flex items-center gap-x-4">
-                            <Bird :size="28" class="text-[#6B5D43] shrink-0" />
+                            <Bird :size="28" class="text-[var(--portal-muted)] shrink-0" />
                             <div v-if="currentTotemDisplay">
-                                <p class="font-bold text-[#1F1A14]">{{ currentTotemDisplay.title }}</p>
-                                <p class="text-sm -mt-0.5 font-thin text-[#6B5D43]">{{ currentTotemDisplay.subtitle }}</p>
+                                <p class="font-bold text-[var(--portal-ink)]">{{ currentTotemDisplay.title }}</p>
+                                <p class="text-sm -mt-0.5 font-thin text-[var(--portal-muted)]">{{ currentTotemDisplay.subtitle }}</p>
                             </div>
                             <div v-else>
-                                <p class="font-bold text-[#1F1A14]">Totem not set yet</p>
-                                <p class="text-sm -mt-0.5 font-thin text-[#6B5D43]">Add a totem in edit mode</p>
+                                <p class="font-bold text-[var(--portal-ink)]">Totem not set yet</p>
+                                <p class="text-sm -mt-0.5 font-thin text-[var(--portal-muted)]">Add a totem in edit mode</p>
                             </div>
                         </div>
 
@@ -114,35 +102,35 @@
                             size="xs"
                             variant="outline"
                             color="neutral"
-                            class="rounded-full text-xs text-[#8A2E0F] border-[#C8B98F] cursor-pointer shrink-0"
+                            class="rounded-full text-xs text-[#8A2E0F] border-[var(--portal-border-strong)] cursor-pointer shrink-0"
                             @click="startEdit"
                         >
                             + Add totem
                         </UButton>
                     </div>
 
-                    <div class="bg-[#F5EEDF] mb-5 px-4 py-3 flex justify-between items-center gap-x-3">
+                    <div class="bg-[var(--portal-hover)] mb-5 px-4 py-3 flex justify-between items-center gap-x-3">
                         <div class="flex items-start gap-x-4">
-                            <MapPin :size="26" class="text-[#6B5D43] shrink-0 mt-0.5" />
+                            <MapPin :size="26" class="text-[var(--portal-muted)] shrink-0 mt-0.5" />
                             <div v-if="currentLocation || historicalLocation" class="space-y-1.5">
                                 <div v-if="currentLocation" class="flex items-center gap-x-2">
-                                    <span class="w-2 h-2 rounded-full bg-[#2E7D6B] shrink-0" />
-                                    <p class="text-xs text-[#1F1A14]">
+                                    <span class="w-2 h-2 rounded-full bg-success shrink-0" />
+                                    <p class="text-xs text-[var(--portal-ink)]">
                                         <span class="font-bold">Current:</span>
                                         {{ residenceLabel(currentLocation) }}
                                     </p>
                                 </div>
                                 <div v-if="historicalLocation" class="flex items-center gap-x-2">
                                     <span class="w-2 h-2 rounded-full bg-[#C88A2E] shrink-0" />
-                                    <p class="text-xs text-[#1F1A14]">
+                                    <p class="text-xs text-[var(--portal-ink)]">
                                         <span class="font-bold">Historical / Birth:</span>
                                         {{ residenceLabel(historicalLocation) }}
                                     </p>
                                 </div>
                             </div>
                             <div v-else>
-                                <p class="font-bold text-[#1F1A14]">Locations not set yet</p>
-                                <p class="text-sm -mt-0.5 font-thin text-[#6B5D43]">Add places in edit mode</p>
+                                <p class="font-bold text-[var(--portal-ink)]">Locations not set yet</p>
+                                <p class="text-sm -mt-0.5 font-thin text-[var(--portal-muted)]">Add places in edit mode</p>
                             </div>
                         </div>
 
@@ -151,7 +139,7 @@
                             size="xs"
                             variant="outline"
                             color="neutral"
-                            class="rounded-full text-xs text-[#8A2E0F] border-[#C8B98F] cursor-pointer shrink-0"
+                            class="rounded-full text-xs text-[#8A2E0F] border-[var(--portal-border-strong)] cursor-pointer shrink-0"
                             @click="startEdit"
                         >
                             + Add location
@@ -159,11 +147,11 @@
                     </div>
 
                     <!-- Family relationships -->
-                    <div class="border border-[#E2D7BD] rounded bg-[#F5EEDF]/50 p-4 mb-5 space-y-3">
+                    <div class="border border-[var(--portal-border)] rounded bg-[var(--portal-hover)]/50 p-4 mb-5 space-y-3">
                         <div class="flex items-center justify-between gap-3">
                             <div>
-                                <p class="text-sm font-bold text-[#1F1A14]">Family relationships</p>
-                                <p class="text-[11px] text-[#6B5D43]">Connected relatives and their relationships</p>
+                                <p class="text-sm font-bold text-[var(--portal-ink)]">Family relationships</p>
+                                <p class="text-[11px] text-[var(--portal-muted)]">Connected relatives and their relationships</p>
                             </div>
 
                             <UButton
@@ -171,14 +159,14 @@
                                 size="xs"
                                 variant="outline"
                                 color="neutral"
-                                class="rounded-full text-[#8A2E0F] border-[#C8B98F] cursor-pointer shrink-0"
+                                class="rounded-full text-[#8A2E0F] border-[var(--portal-border-strong)] cursor-pointer shrink-0"
                                 @click="openRelationshipForm"
                             >
                                 + Link relative
                             </UButton>
                         </div>
 
-                        <div v-if="loadingRelationships" class="text-xs text-[#6B5D43]">
+                        <div v-if="loadingRelationships" class="text-xs text-[var(--portal-muted)]">
                             Loading family relationships...
                         </div>
 
@@ -186,10 +174,10 @@
                             <div
                                 v-for="relationship in personRelationships"
                                 :key="relationship.id ?? `${relationship.relationshipType}-${relationship.partner.id}`"
-                                class="border-t border-[#E2D7BD] pt-3 flex items-start justify-between gap-2"
+                                class="border-t border-[var(--portal-border)] pt-3 flex items-start justify-between gap-2"
                             >
                                 <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-[#1F1A14]">
+                                    <p class="text-sm font-semibold text-[var(--portal-ink)]">
                                         {{ relationship.partner.firstName }}
                                         {{ relationship.partner.lastName }}
                                     </p>
@@ -199,14 +187,14 @@
                                     </p>
                                     <p
                                         v-if="relationship.lineageSide && relationship.lineageSide.toLowerCase() !== 'neutral'"
-                                        class="text-[10px] text-[#6B5D43] mt-0.5"
+                                        class="text-[10px] text-[var(--portal-muted)] mt-0.5"
                                     >
                                         {{ relationship.lineageSide }} side
                                     </p>
-                                    <p v-if="relationship.customTerm" class="text-xs text-[#6B5D43] mt-0.5">
+                                    <p v-if="relationship.customTerm" class="text-xs text-[var(--portal-muted)] mt-0.5">
                                         {{ relationship.customTerm }}
                                     </p>
-                                    <p v-if="relationship.anniversaryDate" class="text-xs text-[#6B5D43] mt-1">
+                                    <p v-if="relationship.anniversaryDate" class="text-xs text-[var(--portal-muted)] mt-1">
                                         Anniversary: {{ formatAnniversaryDate(relationship.anniversaryDate) }}
                                     </p>
                                 </div>
@@ -232,11 +220,11 @@
                             v-if="showRelationshipForm"
                             ref="relationshipEditor"
                             tabindex="-1"
-                            class="border-t border-[#E2D7BD] pt-3 space-y-3"
+                            class="border-t border-[var(--portal-border)] pt-3 space-y-3"
                             @submit.prevent="saveRelationship"
                         >
                             <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">
+                                <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">
                                     Relationship type (optional)
                                 </label>
                                 <USelect
@@ -251,7 +239,7 @@
                             </div>
 
                             <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Family side *</label>
+                                <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Family side *</label>
                                 <USelect
                                     v-model="relationshipForm.lineageSide"
                                     :items="lineageSideItems"
@@ -265,7 +253,7 @@
                             </div>
 
                             <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Select family member *</label>
+                                <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Select family member *</label>
                                 <USelect
                                     v-model="relationshipForm.person2Id"
                                     :items="availableRelationshipItems"
@@ -278,7 +266,7 @@
                             </div>
 
                             <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">
+                                <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">
                                     Indigenous relationship name
                                 </label>
                                 <UInput
@@ -292,16 +280,12 @@
                             </div>
 
                             <div v-if="isAnniversaryRelationship">
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Anniversary date</label>
+                                <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Anniversary date</label>
                                 <UInput v-model="relationshipForm.anniversaryDate" type="date" class="w-full" />
                                 <p class="text-[10px] text-[#9B8B6A] mt-1">
                                     Optional. This date can be used for upcoming anniversary reminders.
                                 </p>
                             </div>
-
-                            <p class="text-[10px] text-[#6B5D43]">
-                                The selected language is {{ selectedLanguageCode }}.
-                            </p>
 
                             <div class="flex justify-end gap-2">
                                 <UButton
@@ -319,7 +303,7 @@
                                     size="xs"
                                     :loading="savingRelationship"
                                     :disabled="!relationshipForm.person2Id || savingRelationship"
-                                    class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-full px-4"
+                                    class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-full px-4"
                                 >
                                     {{ canEdit ? 'Save relationship' : 'Submit relationship' }}
                                 </UButton>
@@ -329,44 +313,44 @@
 
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Generation</p>
-                            <p class="text-xs text-[#1F1A14]">{{ generationLabel }}</p>
+                            <p class="text-[10.5px] text-[var(--portal-muted)] uppercase">Generation</p>
+                            <p class="text-xs text-[var(--portal-ink)]">{{ generationLabel }}</p>
                         </div>
                         <div>
-                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Status</p>
-                            <p class="text-xs text-[#1F1A14]">{{ person.isLiving ? 'Living' : 'Deceased' }}</p>
+                            <p class="text-[10.5px] text-[var(--portal-muted)] uppercase">Status</p>
+                            <p class="text-xs text-[var(--portal-ink)]">{{ person.isLiving ? 'Living' : 'Deceased' }}</p>
                         </div>
                         <div>
-                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Memories</p>
-                            <p class="text-xs text-[#1F1A14]">
+                            <p class="text-[10.5px] text-[var(--portal-muted)] uppercase">Memories</p>
+                            <p class="text-xs text-[var(--portal-ink)]">
                                 {{ personMemories.length ? `${personMemories.length} tagged` : 'None yet' }}
                             </p>
                         </div>
                         <div>
-                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Added</p>
-                            <p class="text-xs text-[#1F1A14]">{{ addedLabel }}</p>
+                            <p class="text-[10.5px] text-[var(--portal-muted)] uppercase">Added</p>
+                            <p class="text-xs text-[var(--portal-ink)]">{{ addedLabel }}</p>
                         </div>
                         <div v-if="person.birthPlace">
-                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Birthplace</p>
-                            <p class="text-xs text-[#1F1A14]">{{ person.birthPlace }}</p>
+                            <p class="text-[10.5px] text-[var(--portal-muted)] uppercase">Birthplace</p>
+                            <p class="text-xs text-[var(--portal-ink)]">{{ person.birthPlace }}</p>
                         </div>
                         <div v-if="person.race">
-                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Race</p>
-                            <p class="text-xs text-[#1F1A14]">{{ person.race }}</p>
+                            <p class="text-[10.5px] text-[var(--portal-muted)] uppercase">Race</p>
+                            <p class="text-xs text-[var(--portal-ink)]">{{ person.race }}</p>
                         </div>
                         <div v-if="typeof person.isRoyalLineage === 'boolean'">
-                            <p class="text-[10.5px] text-[#6B5D43] uppercase">Royal lineage</p>
-                            <p class="text-xs text-[#1F1A14]">{{ person.isRoyalLineage ? 'Yes' : 'No' }}</p>
+                            <p class="text-[10.5px] text-[var(--portal-muted)] uppercase">Royal lineage</p>
+                            <p class="text-xs text-[var(--portal-ink)]">{{ person.isRoyalLineage ? 'Yes' : 'No' }}</p>
                         </div>
                     </div>
 
                     <USeparator class="mt-5" />
                     <div class="flex justify-between items-center my-2">
-                        <p class="text-sm font-bold text-[#1F1A14]">About</p>
+                        <p class="text-sm font-bold text-[var(--portal-ink)]">About</p>
                     </div>
                     <USeparator class="mb-5" />
 
-                    <p v-if="person.biography" class="text-sm text-[#6B5D43] whitespace-pre-line">
+                    <p v-if="person.biography" class="text-sm text-[var(--portal-muted)] whitespace-pre-line">
                         {{ person.biography }}
                     </p>
                     <p v-else class="text-sm text-[#9B8B6A]">
@@ -376,20 +360,20 @@
                     <USeparator class="mt-5" />
 
                     <div class="flex justify-between items-center my-2">
-                        <p class="text-sm font-bold text-[#1F1A14]">Memories</p>
+                        <p class="text-sm font-bold text-[var(--portal-ink)]">Memories</p>
                         <div class="flex items-center gap-x-1.5">
                             <UButton
                                 v-if="canAddMemory && !showEditActions"
                                 type="button"
                                 variant="ghost"
-                                class="text-xs text-[#8A2E0F] hover:bg-[#F5EEDF] rounded-full px-2.5 py-1 cursor-pointer"
+                                class="text-xs text-[#8A2E0F] hover:bg-[var(--portal-hover)] rounded-full px-2.5 py-1 cursor-pointer"
                                 @click="showAddMemory = !showAddMemory"
                             >
                                 {{ showAddMemory ? 'Close' : '+ Add memory' }}
                             </UButton>
                             <UButton
                                 :to="person ? `/memories?personId=${person.id}` : '/memories'"
-                                class="bg-transparent p-2 text-sm rounded-3xl px-2 hover:bg-white text-[#B8431A] flex justify-end items-center gap-x-2 cursor-pointer"
+                                class="bg-transparent p-2 text-sm rounded-3xl px-2 hover:bg-white text-[var(--portal-accent)] flex justify-end items-center gap-x-2 cursor-pointer"
                             >
                                 View All
                                 <MoveRightIcon />
@@ -403,33 +387,33 @@
                         v-if="showAddMemory"
                         ref="memoryEditor"
                         tabindex="-1"
-                        class="mb-4 p-3.5 rounded border border-[#E2D7BD] bg-[#F5EEDF]/60 space-y-2.5"
+                        class="mb-4 p-3.5 rounded border border-[var(--portal-border)] bg-[var(--portal-hover)]/60 space-y-2.5"
                         @submit.prevent="submitMemory"
                     >
                         <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Title *</label>
+                            <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Title *</label>
                             <UInput v-model="memoryForm.title" aria-label="Memory title" placeholder="e.g. Naming ceremony in Soweto" required class="w-full" />
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Year</label>
+                                <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Year</label>
                                 <UInput v-model="memoryForm.year" type="number" placeholder="1985" class="w-full" />
                             </div>
                             <div>
-                                <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Place</label>
+                                <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Place</label>
                                 <UInput v-model="memoryForm.location" placeholder="Soweto" class="w-full" />
                             </div>
                         </div>
                         <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Story</label>
+                            <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Story</label>
                             <UTextarea v-model="memoryForm.story" :rows="3" placeholder="Write down the memory or detail..." class="w-full" />
                         </div>
                         <p v-if="memoryError" class="text-xs text-red-600">{{ memoryError }}</p>
                         <div class="flex justify-end gap-2">
-                            <UButton type="button" size="xs" variant="ghost" class="text-[#6B5D43] cursor-pointer" @click="showAddMemory = false">
+                            <UButton type="button" size="xs" variant="ghost" class="text-[var(--portal-muted)] cursor-pointer" @click="showAddMemory = false">
                                 Cancel
                             </UButton>
-                            <UButton type="submit" size="xs" :loading="isAddingMemory" class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-full px-4 cursor-pointer">
+                            <UButton type="submit" size="xs" :loading="isAddingMemory" class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-full px-4 cursor-pointer">
                                 Save memory
                             </UButton>
                         </div>
@@ -437,13 +421,13 @@
 
                     <div v-if="personMemories.length" class="space-y-3">
                         <div v-for="item in personMemories" :key="item.id" class="flex justify-start items-start gap-x-4">
-                            <div class="border rounded border-[#E2D7BD] flex justify-center items-center w-20 h-10 shrink-0 text-xs text-[#6B5D43] bg-[#F5EEDF]">
+                            <div class="border rounded border-[var(--portal-border)] flex justify-center items-center w-20 h-10 shrink-0 text-xs text-[var(--portal-muted)] bg-[var(--portal-hover)]">
                                 {{ item.year ?? '—' }}
                             </div>
                             <div class="min-w-0 flex-1">
-                                <p class="text-[#1F1A14] text-sm font-medium">{{ item.title }}</p>
+                                <p class="text-[var(--portal-ink)] text-sm font-medium">{{ item.title }}</p>
                                 <p v-if="item.location" class="text-[11px] text-[#8A2E0F]">{{ item.location }}</p>
-                                <p v-if="item.story" class="text-xs text-[#6B5D43] mt-0.5 whitespace-pre-line">{{ item.story }}</p>
+                                <p v-if="item.story" class="text-xs text-[var(--portal-muted)] mt-0.5 whitespace-pre-line">{{ item.story }}</p>
                             </div>
                         </div>
                     </div>
@@ -462,8 +446,8 @@
                             }"
                         />
                         <div>
-                            <h3 class="text-2xl text-[#D38362] font-bold">Edit details</h3>
-                            <span class="text-[#6B5D43] font-thin text-sm">{{ fullName }}</span>
+                            <h3 class="text-2xl text-[var(--portal-brand)] font-bold">Edit details</h3>
+                            <span class="text-[var(--portal-muted)] font-thin text-sm">{{ fullName }}</span>
                         </div>
                     </div>
 
@@ -471,33 +455,31 @@
 
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">First name</label>
+                            <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">First name</label>
                             <UInput v-model="form.firstName" aria-label="First name" class="w-full" />
                         </div>
                         <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Last name</label>
+                            <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Last name</label>
                             <UInput v-model="form.lastName" aria-label="Last name" class="w-full" />
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Gender</label>
+                            <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Gender</label>
                             <USelect v-model="form.gender" :items="['Male', 'Female', 'Other']" placeholder="Select" class="w-full" />
                         </div>
-                        <div>
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Birth date</label>
-                            <UInput v-model="form.birthDate" type="date" class="w-full" />
-                        </div>
                     </div>
+                    <BirthDateFields v-model:date="form.birthDate" v-model:year="form.birthYear"
+                        v-model:display="form.birthDateDisplay" />
 
-                    <div class="border border-[#E2D7BD] rounded bg-[#F5EEDF]/60 p-3 space-y-2.5">
+                    <div class="border border-[var(--portal-border)] rounded bg-[var(--portal-hover)]/60 p-3 space-y-2.5">
                         <div class="flex items-center justify-between">
-                            <label class="block text-[10.5px] text-[#6B5D43] uppercase">Totem</label>
+                            <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase">Totem</label>
                             <button
                                 v-if="canEdit"
                                 type="button"
-                                class="text-[11px] font-semibold text-[#B8431A] hover:underline cursor-pointer"
+                                class="text-[11px] font-semibold text-[var(--portal-accent)] hover:underline cursor-pointer"
                                 @click="showNewTotemInput = !showNewTotemInput"
                             >
                                 {{ showNewTotemInput ? 'Pick from list' : '+ New totem' }}
@@ -522,14 +504,14 @@
                                 <UInput v-model="customTotemForm.meaning" placeholder="Meaning (optional)" class="w-full" />
                             </div>
                             <div class="flex justify-end">
-                                <UButton type="button" size="xs" :loading="isCreatingTotem" class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-full px-3 cursor-pointer" @click="createCustomTotem">
+                                <UButton type="button" size="xs" :loading="isCreatingTotem" class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-full px-3 cursor-pointer" @click="createCustomTotem">
                                     Save totem
                                 </UButton>
                             </div>
                         </div>
                     </div>
 
-                    <div class="border border-[#E2D7BD] rounded bg-[#F5EEDF]/60 p-3 space-y-3">
+                    <div class="border border-[var(--portal-border)] rounded bg-[var(--portal-hover)]/60 p-3 space-y-3">
                         <ResidenceField v-model="form.currentResidence" label="Living place" />
                         <ResidenceField v-model="form.historicalResidence" label="Birthplace or historical residence" />
                     </div>
@@ -543,33 +525,29 @@
                         </UFormField>
                     </div>
 
-                    <UFormField v-if="!form.birthDate" label="Birth year (optional)">
-                        <UInput v-model="form.birthYear" type="number" min="1" :max="new Date().getFullYear()" class="w-full" />
-                    </UFormField>
-
                     <UCheckbox v-model="form.isLiving" label="This person is living" />
 
                     <div v-if="!form.isLiving">
-                        <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">Date of death</label>
+                        <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">Date of death</label>
                         <UInput v-model="form.deathDate" type="date" class="w-full" />
                     </div>
 
                     <div>
-                        <label class="block text-[10.5px] text-[#6B5D43] uppercase mb-1">About</label>
+                        <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase mb-1">About</label>
                         <UTextarea v-model="form.biography" :rows="5" placeholder="Add a short biography or a note about this person" class="w-full" />
                     </div>
 
                     <p v-if="saveError" class="text-xs text-red-600">{{ saveError }}</p>
 
-                    <p v-if="canSubmitChanges && !canEdit" class="text-xs text-[#8A2E0F] bg-[#F5EEDF] rounded p-3">
+                    <p v-if="canSubmitChanges && !canEdit" class="text-xs text-[#8A2E0F] bg-[var(--portal-hover)] rounded p-3">
                         Your changes will be submitted to the family tree owner for approval. They will not change the official family record until approved.
                     </p>
 
                     <div class="flex justify-end gap-2 pt-2">
-                        <UButton type="button" variant="ghost" class="text-[#6B5D43] cursor-pointer" :disabled="isSaving" @click="editing = false">
+                        <UButton type="button" variant="ghost" class="text-[var(--portal-muted)] cursor-pointer" :disabled="isSaving" @click="editing = false">
                             Cancel
                         </UButton>
-                        <UButton type="submit" :loading="isSaving" class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-5 cursor-pointer">
+                        <UButton type="submit" :loading="isSaving" class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-3xl px-5 cursor-pointer">
                             {{ canEdit ? 'Save changes' : 'Submit for approval' }}
                         </UButton>
                     </div>
@@ -580,6 +558,7 @@
 </template>
 
 <script setup lang="ts">
+import { birthDatePayload, emptyBirthDate, formatBirthDate } from '~/utils/birthDate'
 import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { Bird, MapPin, MoveRightIcon } from 'lucide-vue-next'
@@ -591,15 +570,7 @@ import {
     type LineageSideKey
 } from '~/composables/useIndigenousLanguage'
 
-const {
-    selectedLanguageCode,
-    languages,
-    savingPreference,
-    fetchLanguages,
-    fetchTerms,
-    selectLanguage,
-    findTerm,
-} = useIndigenousLanguage()
+const { selectedLanguageCode, findTerm } = useIndigenousLanguage()
 
 function inferRelationKeyAndSide(p: any): { relationKey: string | null; side: LineageSideKey } {
     const raw = `${p?.relationKey ?? ''} ${p?.relationLabel ?? ''}`.toLowerCase()
@@ -621,6 +592,8 @@ function inferRelationKeyAndSide(p: any): { relationKey: string | null; side: Li
         side = 'Maternal'
     }
 
+    if (p?.relationKey) return { relationKey: p.relationKey, side }
+
     if (raw.includes('uncle')) return { relationKey: 'Uncle', side }
     if (raw.includes('aunt')) return { relationKey: 'Aunt', side }
     if (raw.includes('grandparent') || raw.includes('grandfather') || raw.includes('grandmother')) {
@@ -638,24 +611,11 @@ function inferRelationKeyAndSide(p: any): { relationKey: string | null; side: Li
     return { relationKey: p?.relationKey ?? null, side }
 }
 
-function handleLanguageChange(val: unknown): void {
-    if (typeof val === 'string' || typeof val === 'number') {
-        selectLanguage(String(val))
-    }
-}
-
-const languageSelectItems = computed(() =>
-    languages.value.map(language => ({
-        label: language.languageName,
-        value: language.languageCode,
-    }))
-)
-
 const resolvedKinship = computed(() => {
     if (!person.value) return null
     const { relationKey, side } = inferRelationKeyAndSide(person.value)
     if (!relationKey) return null
-    return findTerm(relationKey, side, selectedLanguageCode.value)
+    return findTerm(relationKey, side)
 })
 
 type Gender = 'Male' | 'Female' | 'Other'
@@ -790,12 +750,11 @@ const emptyForm = () => ({
     firstName: '',
     lastName: '',
     gender: undefined as Gender | undefined,
-    birthDate: '',
+    ...emptyBirthDate(),
     deathDate: '',
     isLiving: true,
     biography: '',
     totemKey: undefined as string | undefined,
-    birthYear: '',
     currentResidence: null as ResidenceValue | null,
     historicalResidence: null as ResidenceValue | null,
     race: '',
@@ -803,6 +762,7 @@ const emptyForm = () => ({
 })
 
 const form = ref(emptyForm())
+let originalBirth = emptyBirthDate()
 const royalStatuses = ['Unspecified', 'Yes', 'No']
 
 // Family relationships
@@ -1211,19 +1171,23 @@ async function loadPersonMemories(targetPersonId: string | null): Promise<void> 
 function startEdit(): void {
     if (!canMakeChanges.value) return
 
-    const p = person.value as any
+    const p = person.value
     if (!p) return
 
+    originalBirth = {
+        birthDate: (p.recordedBirthDate ?? p.birthDate)?.slice(0, 10) ?? '',
+        birthYear: p.birthYear?.toString() ?? '',
+        birthDateDisplay: p.birthDateDisplay ?? 'full',
+    }
     form.value = {
+        ...originalBirth,
         firstName: p.firstName,
         lastName: p.lastName,
         gender: (p.gender ?? undefined) as Gender | undefined,
-        birthDate: p.birthDate ? String(p.birthDate).slice(0, 10) : '',
         deathDate: p.deathDate ? String(p.deathDate).slice(0, 10) : '',
         isLiving: p.isLiving,
         biography: p.biography ?? '',
-        totemKey: p.totemKey ?? p.totem ?? undefined,
-        birthYear: person.value?.birthYear?.toString() ?? '',
+        totemKey: p.totemKey ?? undefined,
         currentResidence: currentLocation.value,
         historicalResidence: historicalLocation.value,
         race: person.value?.race ?? '',
@@ -1266,18 +1230,20 @@ async function save(): Promise<void> {
         return
     }
 
+    const birth = birthDatePayload(form.value)
+    const birthChanged = form.value.birthDate !== originalBirth.birthDate
+        || form.value.birthYear !== originalBirth.birthYear
+        || (Boolean(form.value.birthDate) && form.value.birthDateDisplay !== originalBirth.birthDateDisplay)
     const personChanges = {
         firstName: form.value.firstName.trim(),
         lastName: form.value.lastName.trim(),
         gender: form.value.gender ?? null,
-        birthDate: form.value.birthDate || null,
         deathDate: form.value.isLiving ? null : form.value.deathDate || null,
         isLiving: form.value.isLiving,
         biography: form.value.biography.trim() || null,
         totemKey: form.value.totemKey
             ? form.value.totemKey.trim()
             : null,
-        birthYear: form.value.birthYear && !form.value.birthDate ? Number(form.value.birthYear) : null,
         currentResidence: currentChanged ? form.value.currentResidence : undefined,
         historicalResidence: historicalChanged ? form.value.historicalResidence : undefined,
         race: form.value.race.trim() || null,
@@ -1289,6 +1255,7 @@ async function save(): Promise<void> {
             await updatePerson({
                 id: person.value.id,
                 ...personChanges,
+                ...birth,
             })
 
             toast.add({
@@ -1299,7 +1266,17 @@ async function save(): Promise<void> {
         } else {
             await submitChangeRequest(
                 'UpdatePerson',
-                { person: { ...personChanges, dateOfBirth: personChanges.birthDate, dateOfDeath: personChanges.deathDate } },
+                {
+                    person: {
+                        ...personChanges,
+                        dateOfDeath: personChanges.deathDate,
+                        ...(birthChanged ? {
+                            dateOfBirth: birth.birthDate,
+                            birthYear: birth.birthYear,
+                            birthDateDisplay: birth.birthDateDisplay,
+                        } : {}),
+                    },
+                },
                 person.value.id
             )
 
@@ -1359,11 +1336,11 @@ const yearOf = (date: string | null | undefined) =>
     date ? date.slice(0, 4) : null
 
 const lifeLine = computed(() => {
-    const birthYear = yearOf(person.value?.birthDate)
+    const birthDate = formatBirthDate(person.value)
     const deathYear = yearOf(person.value?.deathDate)
 
-    if (birthYear && deathYear) return `b. ${birthYear} · d. ${deathYear}`
-    if (birthYear) return `b. ${birthYear}`
+    if (birthDate && deathYear) return `b. ${birthDate} · d. ${deathYear}`
+    if (birthDate) return `b. ${birthDate}`
     if (deathYear) return `d. ${deathYear}`
 
     return 'Dates not added'
@@ -1405,18 +1382,11 @@ const personMemories = computed<PersonMemoryItem[]>(() => {
     })
 })
 
-watch(selectedLanguageCode, async languageCode => {
-    if (!languageCode) return
-    await fetchTerms(languageCode)
+watch(selectedLanguageCode, () => {
+    if (open.value && props.personId) void loadRelationships(props.personId)
 })
 
-onMounted(async () => {
-    await Promise.all([
-        loadTotems(),
-        fetchLanguages(),
-        fetchTerms(selectedLanguageCode.value),
-    ])
-})
+onMounted(loadTotems)
 
 
 </script>

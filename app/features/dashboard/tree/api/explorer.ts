@@ -155,6 +155,9 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
         firstName: data.name?.trim() || (data.surname?.trim() ? '' : 'Unnamed'),
         lastName: data.surname?.trim() || '',
         birthYear: recordedYear(data.yearOfBirth),
+        birthDate: data.birthDate,
+        birthMonth: data.birthMonth,
+        birthDateDisplay: data.birthDateDisplay,
         deathYear: recordedYear(data.yearOfDeath),
         generation: useRecordedGenerations
           ? (data.generation ?? firstGeneration) - firstGeneration + 1

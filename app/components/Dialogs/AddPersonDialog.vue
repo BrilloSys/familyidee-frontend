@@ -1,5 +1,5 @@
 <template>
-  <AppDialog v-model:open="open" title="Add a person" :busy="pending">
+  <AppDialog v-model:open="open" title="Add a person" size="large" :busy="pending">
     <template #body>
       <form :id="formId" class="relative-sheet" @submit.prevent="submit">
         <div v-if="relativeTo" class="anchor">
@@ -64,9 +64,8 @@
             <UFormField :label="relativeTo ? 'Surname (optional)' : 'Surname'" :required="!relativeTo">
               <UInput v-model="form.lastName" :required="!relativeTo" :maxlength="100" autocomplete="family-name" class="w-full" />
             </UFormField>
-            <UFormField label="Birth year (optional)">
-              <UInput v-model="form.birthYear" type="number" min="1" :max="new Date().getFullYear()" class="w-full" />
-            </UFormField>
+            <BirthDateFields v-model:date="form.birthDate" v-model:year="form.birthYear"
+              v-model:display="form.birthDateDisplay" class="col-span-full" />
             <UFormField label="Life status">
               <USelect v-model="form.lifeStatus" :items="lifeOptions" class="w-full" />
             </UFormField>
@@ -130,6 +129,8 @@ import { completeResidence, type ResidenceValue } from '~/utils/residenceSearch'
 import { builtInTotems, totemImage, type TotemChoice } from '~/utils/totemCatalog'
 
 const open = defineModel<boolean>('open', { default: false })
+import { birthDatePayload, emptyBirthDate } from '~/utils/birthDate'
+
 const props = defineProps<{ treeId?: string; relativeTo?: RelativeTarget; initialRelationship?: RelativeType }>()
 const emit = defineEmits<{ saved: [personId: string] }>()
 const formId = useId()
@@ -175,7 +176,8 @@ const totemDescription = computed(() => form.value.totemKey
 
 function newForm() {
   return {
-    firstName: '', lastName: '', birthYear: '', email: '', adminRelationship: 'Parent', totemKey: '',
+    ...emptyBirthDate(),
+    firstName: '', lastName: '', email: '', adminRelationship: 'Parent', totemKey: '',
     relativeType: props.initialRelationship as RelativeType | undefined,
     gender: 'Unknown' as Gender, lifeStatus: 'Alive',
     lineageSide: suggestedSide(props.initialRelationship),
@@ -246,7 +248,7 @@ async function submit() {
         treeId: props.treeId, targetPersonId: target?.id,
         firstName: details.firstName.trim(), lastName: details.lastName.trim(),
         relationType: target ? details.relativeType : details.adminRelationship.trim(),
-        birthYear: details.birthYear ? Number(details.birthYear) : null,
+        ...birthDatePayload(details),
         gender: inferredGender.value || (details.gender === 'Unknown' ? undefined : details.gender),
         email: details.email.trim().toLowerCase() || undefined,
         totemKey: details.totemKey || undefined, inheritTotem: !!target && !details.totemKey,

@@ -9,10 +9,9 @@
     <UFormField v-if="!namesOnly" label="Additional name (optional)" class="sm:col-span-2">
       <UInput v-model="model.additionalName" :maxlength="100" autocomplete="additional-name" class="w-full" />
     </UFormField>
-    <ResidenceField v-if="!namesOnly" v-model="model.birthplace" label="Born in" />
-    <UFormField v-if="!namesOnly" label="Birth year (optional)">
-      <UInput v-model="model.birthYear" type="number" min="1" :max="new Date().getFullYear()" class="w-full" />
-    </UFormField>
+    <ResidenceField v-if="!namesOnly" v-model="model.birthplace" label="Born in" class="sm:col-span-2" />
+    <BirthDateFields v-if="!namesOnly" v-model:date="model.birthDate" v-model:year="model.birthYear"
+      v-model:display="model.birthDateDisplay" class="sm:col-span-2" />
   </div>
 </template>
 

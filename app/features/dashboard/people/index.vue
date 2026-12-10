@@ -68,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatBirthDate } from '~/utils/birthDate'
 import { computed, ref } from "vue";
 import TopHeaderButtons from "~/components/Dashboard/TopHeaderButtons.vue";
 import BreadCrumb from "~/components/Dashboard/BreadCrumb.vue";
@@ -88,8 +89,10 @@ const fullName = (p: PersonListItem) => `${p.firstName} ${p.lastName}`.trim();
 const label = (p: PersonListItem) => p.relationLabel ?? "Family member";
 
 const years = (p: PersonListItem) => {
-  if (p.birthYear && p.deathYear) return `${p.birthYear} – ${p.deathYear}`;
-  if (p.birthYear) return p.isLiving ? `Born ${p.birthYear}` : `${p.birthYear} – ?`;
+  const birth = formatBirthDate(p);
+  if (birth && p.deathYear) return `${birth} – ${p.deathYear}`;
+  if (birth) return p.isLiving ? `Born ${birth}` : `${birth} – ?`;
+  if (p.deathYear) return `Died ${p.deathYear}`;
   return "Dates not added";
 };
 

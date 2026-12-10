@@ -3,10 +3,11 @@
     <main class="registration-main">
       <header>
         <NuxtLink to="/" aria-label="Family iDee home"><AppLogo decorative /></NuxtLink>
-        <NuxtLink to="/auth/login">Sign in</NuxtLink>
+        <NuxtLink v-if="signingIn" to="/auth/signup">Create an account</NuxtLink>
+        <NuxtLink v-else to="/auth/login">Sign in</NuxtLink>
       </header>
       <div class="registration-content"><slot /></div>
-      <div class="progress-row">
+      <div v-if="!signingIn" class="progress-row">
         <span>Step {{ step }} of 4</span>
         <progress :value="step" max="4" aria-label="Signup progress" />
         <span>{{ step * 25 }}%</span>
@@ -31,6 +32,7 @@
 import { totemImage } from '~/utils/totemCatalog'
 
 const route = useRoute()
+const signingIn = computed(() => route.meta.authMode === 'login')
 const current = useState('registration-step', () => 1)
 const step = computed(() => route.path.startsWith('/auth/verify') ? 2 : current.value)
 const featured = ['ndlovu', 'iMpala', 'uKhozi', 'iBhubesi', 'ngwenya', 'iNyathi']
@@ -42,11 +44,20 @@ const position = [
 </script>
 
 <style scoped>
-.registration-layout { --registration-accent: #b8431a; min-height: 100dvh; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.92fr); color: #1a1206; background: #fff; }
+.registration-layout { --registration-accent: var(--color-terracotta-500); min-height: 100dvh; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.92fr); color: #1a1206; background: #fff; }
 .registration-main { display: flex; min-width: 0; flex-direction: column; gap: 2rem; width: min(100%, 42rem); margin-inline: auto; padding: clamp(1.25rem,4.5vw,4.5rem); }
 header, .progress-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 header a:last-child { color: var(--registration-accent); font-size: .875rem; font-weight: 650; }
+header a:last-child:hover { text-decoration: underline; }
 .registration-content { flex: 1; display: grid; align-content: center; }
+.registration-content :deep(.auth-title) { font-weight: 750; font-size: clamp(1.75rem, 3vw, 2.6rem); line-height: 1.1; letter-spacing: -.045em; }
+.registration-content :deep(.auth-title-welcome) { font-size: clamp(2.4rem, 5vw, 4.45rem); max-width: 11ch; }
+.registration-content :deep(.auth-title em) { color: var(--registration-accent); }
+.registration-content :deep(.auth-intro) { margin: .75rem 0 1.55rem; line-height: 1.55; color: var(--portal-muted); }
+.registration-content :deep(.auth-primary) { border-radius: 999px; padding: .65rem 1.15rem; color: #fff; background: var(--registration-accent); }
+.registration-content :deep(.auth-primary:hover:enabled) { background: var(--color-terracotta-700); }
+.registration-content :deep(.auth-link) { color: var(--color-terracotta-700); text-underline-offset: .17em; }
+.registration-content :deep(.auth-link:hover) { text-decoration: underline; }
 .progress-row { color: #6e5e4a; font-size: .78rem; white-space: nowrap; }
 .progress-row progress { appearance: none; width: 100%; height: .3rem; border: 0; border-radius: 1rem; background: #e8ded1; }
 .progress-row progress::-webkit-progress-bar { border-radius: 1rem; background: #e8ded1; }

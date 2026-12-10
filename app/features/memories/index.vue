@@ -1,22 +1,22 @@
 <template>
-    <div class="min-h-screen bg-[#FFFCF6] text-[#1F1A14] p-6 md:p-8">
+    <div class="min-h-screen bg-[var(--portal-panel)] text-[var(--portal-ink)] p-6 md:p-8">
         <div class="max-w-6xl mx-auto space-y-6">
             <!-- Header -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E2D7BD] pb-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[var(--portal-border)] pb-5">
                 <div>
-                    <p class="text-[11px] uppercase tracking-wider text-[#6B5D43]">Family Archive</p>
-                    <h1 class="text-2xl md:text-3xl font-bold text-[#1F1A14]">Memories</h1>
-                    <p class="text-sm text-[#6B5D43] mt-0.5">
+                    <p class="text-[11px] uppercase tracking-wider text-[var(--portal-muted)]">Family Archive</p>
+                    <h1 class="text-2xl md:text-3xl font-bold text-[var(--portal-ink)]">Memories</h1>
+                    <p class="text-sm text-[var(--portal-muted)] mt-0.5">
                         Moments, milestones, and stories tied to your family tree.
                     </p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <div class="inline-flex rounded-lg border border-[#E2D7BD] bg-[#F5EEDF] p-0.5 text-xs">
+                    <div class="inline-flex rounded-lg border border-[var(--portal-border)] bg-[var(--portal-hover)] p-0.5 text-xs">
                         <button
                             type="button"
                             class="px-3 py-1.5 rounded-md font-medium cursor-pointer transition"
-                            :class="viewMode === 'grid' ? 'bg-[#FFFCF6] text-[#1F1A14] shadow-xs' : 'text-[#6B5D43]'"
+                            :class="viewMode === 'grid' ? 'bg-[var(--portal-panel)] text-[var(--portal-ink)] shadow-xs' : 'text-[var(--portal-muted)]'"
                             @click="viewMode = 'grid'"
                         >
                             Grid
@@ -24,7 +24,7 @@
                         <button
                             type="button"
                             class="px-3 py-1.5 rounded-md font-medium cursor-pointer transition"
-                            :class="viewMode === 'timeline' ? 'bg-[#FFFCF6] text-[#1F1A14] shadow-xs' : 'text-[#6B5D43]'"
+                            :class="viewMode === 'timeline' ? 'bg-[var(--portal-panel)] text-[var(--portal-ink)] shadow-xs' : 'text-[var(--portal-muted)]'"
                             @click="viewMode = 'timeline'"
                         >
                             Timeline
@@ -35,13 +35,13 @@
                         :to="backTo"
                         variant="outline"
                         color="neutral"
-                        class="border-[#E2D7BD] text-[#1F1A14] hover:bg-[#EAE0C6] cursor-pointer"
+                        class="border-[var(--portal-border)] text-[var(--portal-ink)] hover:bg-[var(--portal-active)] cursor-pointer"
                     >
                         Back to Tree
                     </UButton>
                     <UButton
                         v-if="canManage"
-                        class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-5 cursor-pointer"
+                        class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-3xl px-5 cursor-pointer"
                         @click="openCreateModal"
                     >
                         + New Memory
@@ -50,13 +50,13 @@
             </div>
 
             <!-- Filter Bar -->
-            <div class="bg-[#F5EEDF] border border-[#E2D7BD] rounded-lg p-4 flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+            <div class="bg-[var(--portal-hover)] border border-[var(--portal-border)] rounded-lg p-4 flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
                 <div class="flex flex-col sm:flex-row gap-3 flex-1">
                     <UInput
                         v-model="searchQuery"
                         icon="i-lucide-search"
                         placeholder="Search title, story, or place..."
-                        class="sm:max-w-xs w-full bg-[#FFFCF6]"
+                        class="sm:max-w-xs w-full bg-[var(--portal-panel)]"
                     />
 
                     <USelect
@@ -69,12 +69,12 @@
                     />
                 </div>
 
-                <div class="flex items-center justify-between sm:justify-end gap-3 text-xs text-[#6B5D43]">
+                <div class="flex items-center justify-between sm:justify-end gap-3 text-xs text-[var(--portal-muted)]">
                     <span>{{ displayedMemories.length }} {{ displayedMemories.length === 1 ? 'memory' : 'memories' }}</span>
                     <button
                         v-if="searchQuery || selectedPersonFilter"
                         type="button"
-                        class="text-[#B8431A] font-medium hover:underline cursor-pointer"
+                        class="text-[var(--portal-accent)] font-medium hover:underline cursor-pointer"
                         @click="clearFilters"
                     >
                         Clear filters
@@ -83,11 +83,11 @@
             </div>
 
             <!-- Loading / Error / Empty States -->
-            <div v-if="isLoading" class="py-12 text-center text-sm text-[#6B5D43]">
+            <div v-if="isLoading" class="py-12 text-center text-sm text-[var(--portal-muted)]">
                 Loading memories…
             </div>
 
-            <div v-else-if="loadError" class="bg-[#F5EEDF] border border-[#E2D7BD] rounded-lg p-6 text-center space-y-3">
+            <div v-else-if="loadError" class="bg-[var(--portal-hover)] border border-[var(--portal-border)] rounded-lg p-6 text-center space-y-3">
                 <p class="text-sm text-red-600">{{ loadError }}</p>
                 <UButton
                     size="xs"
@@ -100,14 +100,14 @@
                 </UButton>
             </div>
 
-            <div v-else-if="displayedMemories.length === 0" class="bg-[#F5EEDF]/60 border border-[#E2D7BD] rounded-lg p-10 text-center space-y-3">
-                <p class="text-base font-semibold text-[#1F1A14]">No memories found</p>
+            <div v-else-if="displayedMemories.length === 0" class="bg-[var(--portal-hover)]/60 border border-[var(--portal-border)] rounded-lg p-10 text-center space-y-3">
+                <p class="text-base font-semibold text-[var(--portal-ink)]">No memories found</p>
                 <p class="text-sm text-[#9B8B6A] max-w-md mx-auto">
                     {{ searchQuery || selectedPersonFilter ? 'Try changing the search or family member filter.' : 'Family stories and milestones will appear here.' }}
                 </p>
                 <UButton
                     v-if="canManage && !memories.length"
-                    class="bg-[#B8431A] hover:bg-[#cf4209] text-white rounded-3xl px-5 cursor-pointer"
+                    class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-3xl px-5 cursor-pointer"
                     @click="openCreateModal"
                 >
                     Add your first memory
@@ -115,17 +115,17 @@
             </div>
 
             <!-- Timeline View -->
-            <div v-else-if="viewMode === 'timeline'" class="relative pl-6 border-l-2 border-[#E2D7BD] space-y-6">
+            <div v-else-if="viewMode === 'timeline'" class="relative pl-6 border-l-2 border-[var(--portal-border)] space-y-6">
                 <article
                     v-for="memory in displayedMemories"
                     :key="memory.id"
-                    class="relative bg-[#F5EEDF] border border-[#E2D7BD] rounded-lg p-5 space-y-3"
+                    class="relative bg-[var(--portal-hover)] border border-[var(--portal-border)] rounded-lg p-5 space-y-3"
                 >
-                    <span class="absolute -left-[31px] top-6 h-3.5 w-3.5 rounded-full bg-[#B8431A] ring-4 ring-[#FFFCF6]" />
+                    <span class="absolute -left-[31px] top-6 h-3.5 w-3.5 rounded-full bg-[var(--portal-accent)] ring-4 ring-[var(--portal-panel)]" />
 
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="px-2.5 py-0.5 rounded text-xs font-bold bg-[#FFFCF6] border border-[#E2D7BD] text-[#8A2E0F]">
+                            <span class="px-2.5 py-0.5 rounded text-xs font-bold bg-[var(--portal-panel)] border border-[var(--portal-border)] text-[#8A2E0F]">
                                 {{ memory.year ?? 'Year unknown' }}
                             </span>
                             <UBadge
@@ -143,7 +143,7 @@
                                 size="xs"
                                 color="neutral"
                                 variant="ghost"
-                                class="text-[#6B5D43] hover:text-[#1F1A14] cursor-pointer"
+                                class="text-[var(--portal-muted)] hover:text-[var(--portal-ink)] cursor-pointer"
                                 @click="openEditModal(memory)"
                             />
                             <UButton
@@ -152,15 +152,15 @@
                                 color="neutral"
                                 variant="ghost"
                                 :loading="deletingId === memory.id"
-                                class="text-[#6B5D43] hover:text-red-600 cursor-pointer"
+                                class="text-[var(--portal-muted)] hover:text-red-600 cursor-pointer"
                                 @click="removeMemory(memory.id)"
                             />
                         </div>
                     </div>
 
-                    <h2 class="text-lg font-bold text-[#D38362]">{{ memory.title }}</h2>
+                    <h2 class="text-lg font-bold text-[var(--portal-brand)]">{{ memory.title }}</h2>
                     <p v-if="memory.location" class="text-xs text-[#8A2E0F]">{{ memory.location }}</p>
-                    <p v-if="memory.story" class="text-sm text-[#1F1A14]/90 whitespace-pre-line leading-relaxed">
+                    <p v-if="memory.story" class="text-sm text-[var(--portal-ink)]/90 whitespace-pre-line leading-relaxed">
                         {{ memory.story }}
                     </p>
 
@@ -187,20 +187,20 @@
                         />
                     </div>
 
-                    <div class="pt-3 border-t border-[#E2D7BD]/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9B8B6A]">
+                    <div class="pt-3 border-t border-[var(--portal-border)]/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9B8B6A]">
                         <span>Added {{ formatDate(memory.createdAt) }}</span>
                         <div class="flex items-center gap-3">
                             <a
                                 :href="getWhatsAppShareUrl(memory)"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="text-[#1F1A14] hover:text-[#B8431A] font-medium"
+                                class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium"
                             >
                                 WhatsApp
                             </a>
                             <a
                                 :href="getEmailShareUrl(memory)"
-                                class="text-[#1F1A14] hover:text-[#B8431A] font-medium"
+                                class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium"
                             >
                                 Email
                             </a>
@@ -214,12 +214,12 @@
                 <article
                     v-for="memory in displayedMemories"
                     :key="memory.id"
-                    class="bg-[#F5EEDF] border border-[#E2D7BD] rounded-lg p-5 flex flex-col justify-between gap-4"
+                    class="bg-[var(--portal-hover)] border border-[var(--portal-border)] rounded-lg p-5 flex flex-col justify-between gap-4"
                 >
                     <div class="space-y-2.5">
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="px-2.5 py-0.5 rounded text-xs font-medium bg-[#FFFCF6] border border-[#E2D7BD] text-[#6B5D43]">
+                                <span class="px-2.5 py-0.5 rounded text-xs font-medium bg-[var(--portal-panel)] border border-[var(--portal-border)] text-[var(--portal-muted)]">
                                     {{ memory.year ?? 'Year unknown' }}
                                 </span>
                                 <UBadge
@@ -237,7 +237,7 @@
                                     size="xs"
                                     color="neutral"
                                     variant="ghost"
-                                    class="text-[#6B5D43] hover:text-[#1F1A14] cursor-pointer"
+                                    class="text-[var(--portal-muted)] hover:text-[var(--portal-ink)] cursor-pointer"
                                     @click="openEditModal(memory)"
                                 />
                                 <UButton
@@ -246,19 +246,19 @@
                                     color="neutral"
                                     variant="ghost"
                                     :loading="deletingId === memory.id"
-                                    class="text-[#6B5D43] hover:text-red-600 cursor-pointer"
+                                    class="text-[var(--portal-muted)] hover:text-red-600 cursor-pointer"
                                     @click="removeMemory(memory.id)"
                                 />
                             </div>
                         </div>
 
-                        <h2 class="text-lg font-bold text-[#D38362]">{{ memory.title }}</h2>
+                        <h2 class="text-lg font-bold text-[var(--portal-brand)]">{{ memory.title }}</h2>
 
                         <p v-if="memory.location" class="text-xs text-[#8A2E0F]">
                             {{ memory.location }}
                         </p>
 
-                        <p v-if="memory.story" class="text-sm text-[#1F1A14]/90 whitespace-pre-line leading-relaxed">
+                        <p v-if="memory.story" class="text-sm text-[var(--portal-ink)]/90 whitespace-pre-line leading-relaxed">
                             {{ memory.story }}
                         </p>
 
@@ -286,13 +286,13 @@
                         </div>
                     </div>
 
-    <div class="pt-3 border-t border-[#E2D7BD]/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9B8B6A]">
+    <div class="pt-3 border-t border-[var(--portal-border)]/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9B8B6A]">
     <span>Added {{ formatDate(memory.createdAt) }}</span>
     <div class="flex flex-wrap items-center gap-3">
         <button
             v-if="memory.videoUrl || memory.photoUrl || memory.audioUrl"
             type="button"
-            class="text-[#1F1A14] hover:text-[#B8431A] font-medium cursor-pointer"
+            class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium cursor-pointer"
             @click="shareMediaFile(memory)"
         >
             Share File
@@ -300,7 +300,7 @@
         <button
             v-if="memory.videoUrl || memory.photoUrl || memory.audioUrl"
             type="button"
-            class="text-[#1F1A14] hover:text-[#B8431A] font-medium cursor-pointer"
+            class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium cursor-pointer"
             @click="downloadMediaFile(memory)"
         >
             Download
@@ -309,20 +309,20 @@
             :href="getWhatsAppShareUrl(memory)"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-[#1F1A14] hover:text-[#B8431A] font-medium"
+            class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium"
         >
             WhatsApp
         </a>
         <a
             :href="getEmailShareUrl(memory)"
-            class="text-[#1F1A14] hover:text-[#B8431A] font-medium"
+            class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium"
         >
             Email
         </a>
         <NuxtLink
             v-if="memory.personId"
             :to="`/memories?personId=${memory.personId}`"
-            class="text-[#B8431A] hover:underline"
+            class="text-[var(--portal-accent)] hover:underline"
         >
             More for {{ memory.personName }}
         </NuxtLink>
@@ -332,7 +332,7 @@
         <button
             v-if="memory.videoUrl || memory.photoUrl || memory.audioUrl"
             type="button"
-            class="text-[#1F1A14] hover:text-[#B8431A] font-medium cursor-pointer"
+            class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium cursor-pointer"
             @click="shareMediaFile(memory)"
         >
             Share File
@@ -340,7 +340,7 @@
         <button
             v-if="memory.videoUrl || memory.photoUrl || memory.audioUrl"
             type="button"
-            class="text-[#1F1A14] hover:text-[#B8431A] font-medium cursor-pointer"
+            class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium cursor-pointer"
             @click="copyMediaLink(memory)"
         >
             Copy Link
@@ -349,47 +349,47 @@
             :href="getWhatsAppShareUrl(memory)"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-[#1F1A14] hover:text-[#B8431A] font-medium"
+            class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium"
         >
             WhatsApp
         </a>
         <a
             :href="getEmailShareUrl(memory)"
-            class="text-[#1F1A14] hover:text-[#B8431A] font-medium"
+            class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium"
         >
             Email
         </a>
         <NuxtLink
             v-if="memory.personId"
             :to="`/memories?personId=${memory.personId}`"
-            class="text-[#B8431A] hover:underline"
+            class="text-[var(--portal-accent)] hover:underline"
         >
             More for {{ memory.personName }}
         </NuxtLink>
     </div>
 </div> -->
 
-                    <!-- <div class="pt-3 border-t border-[#E2D7BD]/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9B8B6A]">
+                    <!-- <div class="pt-3 border-t border-[var(--portal-border)]/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9B8B6A]">
                         <span>Added {{ formatDate(memory.createdAt) }}</span>
                         <div class="flex items-center gap-3">
                             <a
                                 :href="getWhatsAppShareUrl(memory)"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="text-[#1F1A14] hover:text-[#B8431A] font-medium"
+                                class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium"
                             >
                                 WhatsApp
                             </a>
                             <a
                                 :href="getEmailShareUrl(memory)"
-                                class="text-[#1F1A14] hover:text-[#B8431A] font-medium"
+                                class="text-[var(--portal-ink)] hover:text-[var(--portal-accent)] font-medium"
                             >
                                 Email
                             </a>
                             <NuxtLink
                                 v-if="memory.personId"
                                 :to="`/memories?personId=${memory.personId}`"
-                                class="text-[#B8431A] hover:underline"
+                                class="text-[var(--portal-accent)] hover:underline"
                             >
                                 More for {{ memory.personName }}
                             </NuxtLink>

@@ -15,36 +15,18 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useState } from '#imports'
+import { useHead, useRoute, useState } from '#imports'
 import Aside from '~/components/Dashboard/Aside.vue'
 import type { ExplorerTheme } from '~/features/dashboard/tree/api/types'
 
 const route = useRoute()
 const isExplorerWorkspace = computed(() => route.meta.explorerWorkspace === true)
 const theme = useState<ExplorerTheme>('family-explorer-theme', () => 'familyid')
+useHead(() => ({ htmlAttrs: { 'data-portal-theme': theme.value } }))
 </script>
 
 <style scoped>
 .portal-shell {
-    --portal-page: #fff;
-    --portal-sidebar: #fff;
-    --portal-border: #eae3d8;
-    --portal-hover: #f4f4f5;
-    --portal-active: #ffede5;
-    --portal-ink: #1a1206;
-    --portal-muted: #5c4b36;
-    --portal-accent: #b53e0f;
     background: var(--portal-page);
-}
-
-.portal-shell[data-portal-theme='heritage'] {
-    --portal-page: #fbf6ee;
-    --portal-sidebar: #f4ebd5;
-    --portal-border: #e2d7bd;
-    --portal-hover: #eae0c6;
-    --portal-active: #e7dcbc;
-    --portal-ink: #1f1a14;
-    --portal-muted: #6b5d43;
-    --portal-accent: #8a2e0f;
 }
 </style>
