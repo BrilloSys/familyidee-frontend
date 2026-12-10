@@ -314,6 +314,7 @@
                 </label>
                 <input
                   v-model="ticket.subject"
+                  maxlength="180"
                   type="text"
                   required
                   placeholder="e.g., Trouble linking an invited relative"
@@ -329,6 +330,7 @@
               <textarea
                 v-model="ticket.message"
                 rows="4"
+                maxlength="4000"
                 required
                 placeholder="Include names, steps you tried, or any error messages you saw..."
                 class="w-full rounded-md border border-[#E2D7BD] bg-[#FBF6EE] p-3 text-sm text-[#1F1A14] placeholder:text-[#9B8B6A] focus:outline-none focus:border-[#B8431A]"
@@ -337,9 +339,10 @@
 
             <div
               v-if="ticketSubmitted"
-              class="rounded-lg border border-success/25 bg-success/10 px-4 py-3 text-xs sm:text-sm text-success"
+              class="rounded-lg border border-[var(--portal-border)] bg-[var(--portal-active)] px-4 py-3 text-xs sm:text-sm"
+              role="status"
             >
-              Your support request has been received. We will follow up via email shortly.
+              {{ ticketSubmitted }}
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -561,13 +564,13 @@ const ticket = ref({
 })
 
 const isSubmitting = ref(false)
-const ticketSubmitted = ref(false)
+const ticketSubmitted = ref('')
 
 async function submitTicket() {
   if (!ticket.value.subject.trim() || !ticket.value.message.trim()) return
 
   isSubmitting.value = true
-  ticketSubmitted.value = false
+  ticketSubmitted.value = ''
 
   try {
     const res = await fetch(`${apiBase}/api/support`, {
@@ -582,18 +585,18 @@ async function submitTicket() {
       })
     })
 
-    if (!res.ok && res.status !== 404) {
+    if (!res.ok) {
       throw new Error('Failed to send support request.')
     }
 
     ticket.value.subject = ''
     ticket.value.message = ''
-    ticketSubmitted.value = true
+    const isBug = ticket.value.category === 'bug-report'
+    ticketSubmitted.value = isBug ? 'Your bug report was saved.' : 'Your support request has been received.'
 
     toast.add({
-      title: 'Support request sent',
-      description: 'We will get back to you via email shortly.',
-      color: 'success'
+      title: isBug ? 'Bug report saved' : 'Support request sent',
+      color: 'primary'
     })
   } catch {
     toast.add({

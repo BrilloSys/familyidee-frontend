@@ -198,7 +198,8 @@ async function openEditor(account?: Account) {
   rolesLoaded.value = false
   try {
     const catalog = await $fetch<OfficeRoleCatalog>('/api/office-admin/roles')
-    roleOptions.value = catalog.roles.filter(role => !role.isSystem).map(role => ({ label: role.name, value: role.id }))
+    roleOptions.value = catalog.roles.filter(role => role.isAssignable ?? !role.isSystem)
+      .map(role => ({ label: role.name, value: role.id }))
     rolesLoaded.value = true
   } catch (failure) {
     editorError.value = officeError(failure)

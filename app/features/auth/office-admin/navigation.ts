@@ -1,4 +1,4 @@
-import { BookOpen, FileUp, GitBranch, History, LayoutDashboard, ListFilter, ShieldCheck, Users } from 'lucide-vue-next'
+import { Activity, BookOpen, FileUp, GitBranch, History, LayoutDashboard, ListFilter, ShieldCheck, Users } from 'lucide-vue-next'
 import { useOfficeAccess } from '~/composables/useOfficeAccess'
 
 const sections = [
@@ -10,6 +10,7 @@ const sections = [
   { id: 'trees', label: 'Family trees', icon: GitBranch, permission: 'office.trees' },
   { id: 'documents', label: 'Documents', icon: FileUp, permission: 'office.documents' },
   { id: 'audit', label: 'Audit logs', icon: History, permission: 'office.audit' },
+  { id: 'system', label: 'System', icon: Activity, permission: 'office.system' },
 ] as const
 
 export function useOfficeNavigation() {
@@ -17,6 +18,7 @@ export function useOfficeNavigation() {
   const access = useOfficeAccess()
   const navigation = computed(() => sections.filter(item =>
     access.data.value?.permissions.includes(item.permission) ||
+    (access.data.value?.isConsultant === true && (item.id === 'overview' || item.id === 'trees')) ||
     (item.id === 'users' && access.data.value?.canImpersonate === true)))
   const requestedSection = computed(() => sections.find(item => item.id === (route.meta.officeSection ?? route.query.section)))
   const activeSection = computed(() => {

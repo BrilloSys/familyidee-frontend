@@ -6,6 +6,7 @@ export interface OfficeAccess {
   roles: string[]
   permissions: string[]
   isSuperAdmin: boolean
+  isConsultant?: boolean
   canImpersonate?: boolean
   impersonation?: { expiresAt: string; readOnly: boolean } | null
 }

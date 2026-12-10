@@ -1,14 +1,9 @@
 
 <template>
   <div>
-    <button
-      type="button"
-      @click="isOpen = true"
-      class="inline-flex items-center gap-2 rounded-lg bg-[#6B4F35] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#523C29]"
-    >
-      <span class="text-lg">+</span>
-      Add Family Tree
-    </button>
+    <UButton type="button" class="rounded-full" @click="isOpen = true">
+      <Plus :size="17" aria-hidden="true" /> Add family tree
+    </UButton>
 
     <AppDialog v-model:open="isOpen" title="Create family tree" :busy="saving"
       description="Register a supplier and prepare their family tree.">
@@ -129,6 +124,7 @@
 
 <script setup lang="ts">
 import { reactive, ref, useId, watch } from 'vue'
+import { Plus } from 'lucide-vue-next'
 
 const emit = defineEmits<{
   created: []

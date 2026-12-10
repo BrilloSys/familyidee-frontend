@@ -4,10 +4,11 @@
     <header class="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--portal-border)] pb-5">
       <div>
         <h1 class="text-2xl font-bold md:text-3xl">Office Admin</h1>
-        <p class="mt-1 text-sm text-[var(--portal-muted)]">Manage family records, accounts and reference data.</p>
+        <p class="mt-1 text-sm text-[var(--portal-muted)]">{{ office?.isConsultant ? 'Manage the family trees you create or are assigned.' : 'Manage family records, accounts and reference data.' }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <AddFamilyTreeModal v-if="activeSection === 'trees' && office?.isSuperAdmin" @created="refreshCurrentSection" />
+        <AddFamilyTreeModal v-if="(activeSection === 'trees' && canManageTrees) || (activeSection === 'overview' && consultantOverview)"
+          @created="refreshCurrentSection" />
         <UButton v-if="activeSection === 'overview' || activeSection === 'trees'" icon="i-lucide-refresh-cw"
           variant="outline" color="neutral" :loading="isRefreshing" @click="refreshCurrentSection">Refresh</UButton>
       </div>
@@ -58,7 +59,7 @@
           <p class="mt-2 text-sm text-[var(--portal-muted)]">This section requires permission from a Super Admin.</p>
         </section>
         <section v-else-if="activeSection === 'overview'">
-          <h2 class="mb-4 text-xl font-bold">Office overview</h2>
+          <h2 class="mb-4 text-xl font-bold">{{ consultantOverview ? 'Consultant overview' : 'Office overview' }}</h2>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
             <div
@@ -73,11 +74,24 @@
               <p class="text-3xl font-bold mt-4">
                 {{ isOverviewLoading ? '...' : formatNumber(stat.value) }}
               </p>
-              <p class="text-xs text-[var(--portal-muted)] mt-2">{{ stat.description }}</p>
+              <p v-if="stat.description" class="text-xs text-[var(--portal-muted)] mt-2">{{ stat.description }}</p>
             </div>
           </div>
 
-          <div class="bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl p-6 mb-6">
+          <div v-if="consultantOverview" class="rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 class="font-semibold">Recently added managed trees</h3>
+              <UButton :to="{ query: { section: 'trees' } }" variant="outline" color="neutral" size="sm">View family trees</UButton>
+            </div>
+            <ul v-if="overview?.recentTrees?.length" class="mt-3 divide-y divide-[var(--portal-border)]">
+              <li v-for="tree in overview.recentTrees" :key="tree.id" class="flex items-center justify-between gap-3 py-3 text-sm">
+                <span class="font-medium">{{ tree.name }}</span>
+                <UButton :to="'/office-admin/trees/' + tree.id" size="sm" variant="ghost" :aria-label="'Edit ' + tree.name">Edit tree</UButton>
+              </li>
+            </ul>
+            <p v-else-if="!isOverviewLoading" class="mt-3 text-sm text-[var(--portal-muted)]">You have no managed family trees yet.</p>
+          </div>
+          <div v-else class="bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl p-6 mb-6">
             <div class="flex items-center justify-between mb-5">
               <div>
                 <h3 class="font-semibold">Platform summary</h3>
@@ -371,7 +385,7 @@
           <div class="bg-[var(--portal-panel)] border border-[var(--portal-border)] rounded-xl overflow-hidden">
             <div class="p-5 border-b border-[var(--portal-border)] flex justify-between items-center">
               <div>
-                <h3 class="font-semibold">All family trees</h3>
+                <h3 class="font-semibold">{{ office?.isConsultant && !office.permissions.includes('office.trees') ? 'Managed family trees' : 'All family trees' }}</h3>
                 <p class="text-xs text-[var(--portal-muted)] mt-1">
                   {{ treeTotal }} tree(s) found
                 </p>
@@ -409,7 +423,7 @@
                     <th class="px-5 py-4 font-semibold">People</th>
                     <th class="px-5 py-4 font-semibold">Members</th>
                     <th class="px-5 py-4 font-semibold">Created</th>
-                    <th v-if="office?.isSuperAdmin" class="px-5 py-4"><span class="sr-only">Actions</span></th>
+                    <th v-if="canManageTrees" class="px-5 py-4"><span class="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -445,10 +459,13 @@
                     <td class="px-5 py-4 text-xs text-[var(--portal-muted)]">
                       {{ formatDate(tree.createdAt) }}
                     </td>
-                    <td v-if="office?.isSuperAdmin" class="px-5 py-4 text-right">
-                      <UButton :to="'/office-admin/trees/' + tree.id" size="sm" class="whitespace-nowrap">
-                        Edit tree
-                      </UButton>
+                    <td v-if="canManageTrees" class="px-5 py-4">
+                      <div class="flex flex-wrap justify-end gap-2">
+                        <UButton v-if="office?.isSuperAdmin" size="sm" variant="outline" color="neutral" class="whitespace-nowrap"
+                          :aria-label="'Manage consultants for ' + tree.name" @click="assignmentTree = tree">Consultants</UButton>
+                        <UButton v-if="tree.canEdit || office?.isSuperAdmin" :to="'/office-admin/trees/' + tree.id"
+                          size="sm" class="whitespace-nowrap">Edit tree</UButton>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -463,8 +480,10 @@
         <OfficeRoles v-else-if="activeSection === 'roles'" />
         <OfficeCatalogs v-else-if="activeSection === 'lookups' || activeSection === 'catalogs'" :key="activeSection" :mode="activeSection" />
         <OfficeAudit v-else-if="activeSection === 'audit'" />
+        <OfficeSystem v-else-if="activeSection === 'system'" />
       </div>
     </template>
+    <TreeConsultants v-if="assignmentTree" :tree="assignmentTree" @close="assignmentTree = null" />
   </div>
 </template>
 
@@ -475,7 +494,8 @@ import {
   computed,
   onUnmounted,
   ref,
-  watch
+  watch,
+  type Component
 } from "vue";
 
 import AddFamilyTreeModal from "~/components/AddFamilyTreeModal.vue";
@@ -483,6 +503,8 @@ import OfficeUsers from './OfficeUsers.vue'
 import OfficeRoles from './OfficeRoles.vue'
 import OfficeCatalogs from './OfficeCatalogs.vue'
 import OfficeAudit from './OfficeAudit.vue'
+import OfficeSystem from './OfficeSystem.vue'
+import TreeConsultants from './TreeConsultants.vue'
 import { useOfficeNavigation } from './navigation'
 
 import {
@@ -497,13 +519,15 @@ import {
 // =====================================================
 
 interface OverviewData {
+  scope?: 'consultant';
   totalTrees: number;
   totalPeople: number;
-  totalUsers: number;
+  totalUsers?: number;
   totalTreeMembers: number;
-  totalInvitations: number;
+  totalInvitations?: number;
   totalChangeRequests: number;
-  totalAuditLogs: number;
+  totalAuditLogs?: number;
+  recentTrees?: { id: string; name: string }[];
 }
 
 interface FamilyTree {
@@ -520,6 +544,7 @@ interface FamilyTree {
   updatedAt: string;
   peopleCount: number;
   memberCount: number;
+  canEdit?: boolean;
 }
 
 interface TreesResponse {
@@ -557,6 +582,9 @@ const {
   navigation, requestedSection, activeSection,
 } = useOfficeNavigation();
 const signInRequired = computed(() => (officeError.value as { statusCode?: number } | null)?.statusCode === 401);
+const canManageTrees = computed(() => office.value?.isSuperAdmin || office.value?.isConsultant);
+const consultantOverview = computed(() => office.value?.isConsultant && !office.value.permissions.includes('office.overview'));
+const assignmentTree = ref<FamilyTree | null>(null);
 
 // =====================================================
 // GENERAL DASHBOARD STATE
@@ -616,7 +644,12 @@ const isPreviewLoading = ref(false);
 // USER DETAILS
 // =====================================================
 
-const stats = computed(() => [
+const stats = computed<{ label: string; value?: number; description?: string; icon: Component }[]>(() => consultantOverview.value ? [
+  { label: "Managed trees", value: overview.value?.totalTrees, icon: GitBranch },
+  { label: "People in trees", value: overview.value?.totalPeople, icon: Users },
+  { label: "Tree members", value: overview.value?.totalTreeMembers, icon: Users },
+  { label: "Pending change requests", value: overview.value?.totalChangeRequests, icon: FileUp },
+] : [
   {
     label: "Total family trees",
     value: overview.value?.totalTrees,

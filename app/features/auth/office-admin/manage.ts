@@ -9,6 +9,7 @@ export interface OfficeRole {
   id: string
   name: string
   isSystem: boolean
+  isAssignable?: boolean
   permissions: string[]
 }
 
