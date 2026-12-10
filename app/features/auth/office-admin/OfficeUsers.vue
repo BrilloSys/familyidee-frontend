@@ -36,6 +36,8 @@
               <div class="flex flex-wrap justify-end gap-2">
                 <UButton v-if="canEdit(account)" size="sm" variant="outline" color="neutral"
                   :aria-label="'Edit ' + account.email" @click="openEditor(account)">Edit</UButton>
+                <UButton v-if="isSuperAdmin && account.email && !account.emailConfirmed" size="sm" variant="outline" color="neutral"
+                  :aria-label="'Verify email for ' + account.email" @click="confirmVerification(account)">Verify email</UButton>
                 <UButton v-if="canEdit(account) && canChangeAccess(account)" size="sm" variant="ghost" color="neutral"
                   @click="stateTarget = account">{{ account.isDisabled ? 'Reactivate' : 'Suspend' }}</UButton>
                 <UButton v-if="canEdit(account) && account.officeSetupPending" size="sm" variant="ghost" color="neutral"
@@ -90,6 +92,21 @@
       </template>
     </AppDialog>
 
+    <AppDialog :open="!!verificationTarget" title="Verify email?" size="small" :busy="verifying"
+      @update:open="$event || (verificationTarget = null)">
+      <template #body>
+        <p v-if="verificationTarget" class="text-sm">
+          Confirm that <strong class="wrap-anywhere">{{ verificationTarget.email }}</strong> belongs to
+          {{ verificationTarget.firstName }} {{ verificationTarget.lastName }}.
+        </p>
+        <p v-if="verificationError" role="alert" class="mt-3 text-sm text-error">{{ verificationError }}</p>
+      </template>
+      <template #footer>
+        <UButton color="neutral" variant="ghost" :disabled="verifying" @click="verificationTarget = null">Cancel</UButton>
+        <UButton class="dialog-primary" :loading="verifying" @click="verifyEmail">Verify email</UButton>
+      </template>
+    </AppDialog>
+
     <AppDialog :open="!!impersonationTarget" title="Impersonate account" :busy="startingSession"
       @update:open="(value: boolean) => { if (!value) impersonationTarget = null }">
       <template #body>
@@ -131,6 +148,7 @@ interface Account {
 const props = defineProps<{ viewerId: string; isSuperAdmin: boolean; canManageAccounts: boolean; canImpersonate: boolean }>()
 const endpoint = '/api/office-admin/accounts'
 const { result, search, page, take, pending, error, reload } = useOfficeList<Account>(() => endpoint)
+const toast = useToast()
 const formId = useId()
 const editorOpen = ref(false)
 const editing = ref<Account>()
@@ -144,6 +162,9 @@ const rolesPending = ref(false)
 const rolesLoaded = ref(false)
 const stateTarget = ref<Account | null>(null)
 const changingState = ref(false)
+const verificationTarget = ref<Account | null>(null)
+const verifying = ref(false)
+const verificationError = ref('')
 const impersonationTarget = ref<Account | null>(null)
 const startingSession = ref(false)
 const impersonationError = ref('')
@@ -153,6 +174,28 @@ const setupPath = computed(() => '/auth/forgot-password?setup=1&email=' + encode
 const canChangeAccess = (account: Account) => account.id !== props.viewerId && !account.roles.some(role => role.name === 'SuperAdmin')
 const canEdit = (account: Account) => props.canManageAccounts && (props.isSuperAdmin || !account.roles.length)
 const status = (account: Account) => account.isDisabled ? 'Suspended' : account.emailConfirmed ? 'Active' : 'Awaiting verification'
+
+function confirmVerification(account: Account) {
+  verificationError.value = ''
+  verificationTarget.value = account
+}
+
+async function verifyEmail() {
+  const target = verificationTarget.value
+  if (!target || verifying.value) return
+  verifying.value = true
+  verificationError.value = ''
+  try {
+    await $fetch(`${endpoint}/${target.id}/verify-email`, { method: 'POST', body: { email: target.email } })
+    verificationTarget.value = null
+    toast.add({ title: 'Email verified', description: target.email, color: 'primary' })
+    await reload()
+  } catch (failure) {
+    verificationError.value = officeError(failure)
+  } finally {
+    verifying.value = false
+  }
+}
 
 function confirmImpersonation(account: Account) {
   impersonationError.value = ''
