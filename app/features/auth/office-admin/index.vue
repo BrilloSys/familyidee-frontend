@@ -18,6 +18,7 @@
       <h2 class="text-xl font-semibold">{{ signInRequired ? 'Sign in to Office Admin' : 'Office Admin access' }}</h2>
       <p v-if="signInRequired" class="mt-2 text-sm text-[var(--portal-muted)]">Sign in with your Office Admin account.</p>
       <p v-else-if="officeError" role="alert" class="mt-2 text-sm">Couldn’t check Office Admin access. Try again to reload your permissions.</p>
+      <p v-else-if="office?.impersonation" class="mt-2 text-sm text-[var(--portal-muted)]">End the current impersonation session to return to Office Admin.</p>
       <p v-else-if="office" class="mt-2 text-sm text-[var(--portal-muted)]">
         You’re signed in as <strong class="break-all text-[var(--portal-ink)]">{{ office.user.email }}</strong>.
         A Super Admin can assign an Office Admin role to this account.
@@ -31,14 +32,6 @@
       </div>
     </div>
     <template v-else>
-      <nav aria-label="Office sections" class="flex flex-wrap gap-1 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-2">
-        <UButton v-for="item in navigation" :key="item.id"
-          :to="{ query: { section: item.id } }" :active="activeSection === item.id"
-          :variant="activeSection === item.id ? 'soft' : 'ghost'" :color="activeSection === item.id ? 'primary' : 'neutral'"
-          :aria-current="activeSection === item.id ? 'page' : undefined" class="min-h-10 gap-1.5 px-2.5">
-          <component :is="item.icon" class="size-4 shrink-0" aria-hidden="true" />{{ item.label }}
-        </UButton>
-      </nav>
       <div class="min-w-0">
         <!-- API error -->
         <div
@@ -66,18 +59,6 @@
         </section>
         <section v-else-if="activeSection === 'overview'">
           <h2 class="mb-4 text-xl font-bold">Office overview</h2>
-
-          <nav v-if="quickActions.length" aria-label="Office workspace" class="mb-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <NuxtLink v-for="item in quickActions" :key="item.id" :to="{ query: { section: item.id } }"
-              class="flex min-w-0 items-start gap-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-panel)] p-4 transition hover:border-[var(--portal-accent)] hover:bg-[var(--portal-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]">
-              <component :is="item.icon" class="mt-0.5 size-5 shrink-0 text-[var(--portal-accent)]" aria-hidden="true" />
-              <div class="min-w-0">
-                <p class="font-semibold text-sm">{{ item.label }}</p>
-                <p class="mt-1 text-xs text-[var(--portal-muted)]">{{ item.description }}</p>
-              </div>
-              <ChevronRight class="ml-auto size-4 shrink-0 text-[var(--portal-muted)]" aria-hidden="true" />
-            </NuxtLink>
-          </nav>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
             <div
@@ -489,7 +470,8 @@
           </div>
         </section>
 
-        <OfficeUsers v-else-if="activeSection === 'users' && office" :viewer-id="office.user.id" :is-super-admin="office.isSuperAdmin" />
+        <OfficeUsers v-else-if="activeSection === 'users' && office" :viewer-id="office.user.id" :is-super-admin="office.isSuperAdmin"
+          :can-manage-accounts="office.permissions.includes('office.users')" :can-impersonate="office.canImpersonate === true" />
         <OfficeRoles v-else-if="activeSection === 'roles'" />
         <OfficeCatalogs v-else-if="activeSection === 'lookups' || activeSection === 'catalogs'" :key="activeSection" :mode="activeSection" />
         <OfficeAudit v-else-if="activeSection === 'audit'" />
@@ -504,7 +486,6 @@
 
 
 <script setup lang="ts">
-import { useOfficeAccess } from '~/composables/useOfficeAccess'
 import { useLookupOptions } from '~/composables/usePortalLookups'
 import {
   computed,
@@ -519,16 +500,11 @@ import OfficeUsers from './OfficeUsers.vue'
 import OfficeRoles from './OfficeRoles.vue'
 import OfficeCatalogs from './OfficeCatalogs.vue'
 import OfficeAudit from './OfficeAudit.vue'
+import { useOfficeNavigation } from './navigation'
 
 import {
-  BookOpen,
-  ChevronRight,
   FileUp,
   GitBranch,
-  History,
-  LayoutDashboard,
-  ListFilter,
-  ShieldCheck,
   Users
 } from "lucide-vue-next";
 
@@ -593,12 +569,11 @@ interface DocumentsResponse {
 // CONFIGURATION
 // =====================================================
 
-const route = useRoute();
 const {
-  data: office, isPending: officePending, isFetching: officeFetching, error: officeError, refetch: reloadOfficeAccess,
-} = useOfficeAccess();
+  access: { data: office, isPending: officePending, isFetching: officeFetching, error: officeError, refetch: reloadOfficeAccess },
+  navigation, requestedSection, activeSection,
+} = useOfficeNavigation();
 const signInRequired = computed(() => (officeError.value as { statusCode?: number } | null)?.statusCode === 401);
-const permitted = (permission: string) => office.value?.permissions.includes(permission) === true;
 
 // =====================================================
 // GENERAL DASHBOARD STATE
@@ -685,26 +660,6 @@ const isPreviewLoading = ref(false);
 // =====================================================
 // USER DETAILS
 // =====================================================
-
-const sections = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard, permission: 'office.overview' },
-  { id: 'users', label: 'User accounts', description: 'Create accounts, edit profiles and manage access.', icon: Users, permission: 'office.users' },
-  { id: 'roles', label: 'Roles and permissions', description: 'Create roles and set what each role can do.', icon: ShieldCheck, permission: 'office.roles' },
-  { id: 'lookups', label: 'Lookups', description: 'Manage dropdowns and other choices across the portal.', icon: ListFilter, permission: 'office.lookups' },
-  { id: 'catalogs', label: 'Reference catalogs', description: 'Manage clans and praises, totems, kinship terms and places.', icon: BookOpen, permission: 'office.lookups' },
-  { id: 'trees', label: 'Family trees', description: 'View the platform’s registered trees.', icon: GitBranch, permission: 'office.trees' },
-  { id: 'documents', label: 'Documents', description: 'Upload and review family documents.', icon: FileUp, permission: 'office.documents' },
-  { id: 'audit', label: 'Audit logs', description: 'Review changes made in Office Admin.', icon: History, permission: 'office.audit' },
-] as const;
-const navigation = computed(() => sections.filter(item => permitted(item.permission)));
-const requestedSection = computed(() => sections.find(item => item.id === route.query.section));
-const activeSection = computed(() => {
-  const requested = requestedSection.value;
-  return requested
-    ? navigation.value.find(item => item.id === requested.id)?.id
-    : navigation.value[0]?.id;
-});
-const quickActions = computed(() => navigation.value.filter(item => item.id !== 'overview'));
 
 const stats = computed(() => [
   {

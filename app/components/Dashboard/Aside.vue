@@ -8,14 +8,14 @@
                 <X v-if="mobileOpen" :size="21" aria-hidden="true" />
                 <Menu v-else :size="21" aria-hidden="true" />
             </button>
-            <NuxtLink to="/dashboard" aria-label="Family iDee dashboard" @click="closeMobileMenu()">
+            <NuxtLink :to="brandLink" :aria-label="brandLabel" @click="closeMobileMenu()">
                 <AppLogo decorative class="mobile-wordmark" />
             </NuxtLink>
         </header>
 
         <aside id="portal-menu-panel" class="menu-panel" :data-mobile-open="mobileOpen">
             <header class="desktop-menu-header">
-                <NuxtLink to="/dashboard" aria-label="Family iDee dashboard" class="desktop-brand">
+                <NuxtLink :to="brandLink" :aria-label="brandLabel" class="desktop-brand">
                     <AppLogo decorative class="menu-wordmark" />
                     <AppLogo decorative variant="badge" class="menu-badge" />
                 </NuxtLink>
@@ -30,7 +30,7 @@
             </header>
 
             <div class="menu-scroll thin-scroll">
-                <div ref="searchField" class="menu-search">
+                <div v-if="!officeMode && !officePending" ref="searchField" class="menu-search">
                     <UInput
                         v-model="searchQuery"
                         icon="i-lucide-search"
@@ -41,13 +41,24 @@
                         :ui="{ base: 'bg-[var(--portal-page)] text-[var(--portal-ink)] ring-[var(--portal-border)]' }"
                     />
                 </div>
-                <button type="button" class="menu-link collapsed-search" title="Search family"
+                <button v-if="!officeMode && !officePending" type="button" class="menu-link collapsed-search" title="Search family"
                     aria-label="Search family" @click="expandSearch">
                     <Search :size="19" aria-hidden="true" />
                 </button>
 
-                <nav aria-label="Portal navigation" class="menu-links">
-                    <NuxtLink v-for="item in links" :key="item.to" :to="item.to" exact-active-class="menu-link-active"
+                <nav v-if="officeMode && officeSections.length" aria-label="Office sections" class="menu-links">
+                    <ULink v-for="item in officeSections" :key="item.id"
+                        :to="{ path: '/office-admin', query: { section: item.id } }" raw
+                        :active="route.path === '/office-admin' && activeSection === item.id"
+                        :aria-current="route.path === '/office-admin' && activeSection === item.id ? 'page' : undefined"
+                        active-class="menu-link-active" class="menu-link" :title="item.label" :aria-label="item.label"
+                        @click="closeMobileMenu()">
+                        <component :is="item.icon" :size="19" aria-hidden="true" />
+                        <span class="menu-link-label">{{ item.label }}</span>
+                    </ULink>
+                </nav>
+                <nav v-else-if="!officeMode && !officePending" aria-label="Portal navigation" class="menu-links">
+                    <NuxtLink v-for="item in familyLinks" :key="item.to" :to="item.to" exact-active-class="menu-link-active"
                         class="menu-link" :title="item.label" :aria-label="item.label" @click="closeMobileMenu()">
                         <component :is="item.icon" :size="19" aria-hidden="true" />
                         <span class="menu-link-label">{{ item.label }}</span>
@@ -59,7 +70,7 @@
                 <UAvatar v-if="fullName" :alt="fullName" size="sm" class="shrink-0" />
                 <div v-if="fullName" class="profile-text">
                     <p class="truncate text-sm font-semibold">{{ fullName }}</p>
-                    <p class="profile-email truncate text-xs">{{ summary?.user?.email ?? officeAccess?.user.email }}</p>
+                    <p class="profile-email truncate text-xs">{{ officeAccess?.user.email }}</p>
                 </div>
                 <UButton
                     icon="i-lucide-log-out"
@@ -77,16 +88,16 @@
 </template>
 
 <script setup lang="ts">
-import { useOfficeAccess } from '~/composables/useOfficeAccess'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
     ChartNoAxesColumn, House, Image, Mail, Menu, Network, PanelLeftClose,
-    PanelLeftOpen, Search, Settings, Sheet, Shield, ShieldCheck, Users2, Volleyball, X,
+    PanelLeftOpen, Search, Settings, Sheet, Shield, Users2, Volleyball, X,
 } from 'lucide-vue-next'
 import { navigateTo, useCookie, useRoute, useToast } from '#imports'
 import { useTreeSearch } from '~/composables/useTreeSearch'
 import { authApiFactory } from '~/features/auth/api'
-import { treeApiFactory } from '~/features/dashboard/tree/api'
+import { reloadPortalSession } from '~/features/auth/office-admin/impersonation'
+import { useOfficeNavigation } from '~/features/auth/office-admin/navigation'
 
 const familyLinks = [
     { to: '/dashboard', label: 'Home', icon: House },
@@ -101,12 +112,13 @@ const familyLinks = [
     { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
-const { data: officeAccess } = useOfficeAccess()
-const links = computed(() => officeAccess.value?.permissions.length
-    ? [{ to: '/office-admin', label: 'Office Admin', icon: ShieldCheck }, ...familyLinks]
-    : familyLinks)
-
 const route = useRoute()
+const {
+    access: { data: officeAccess, isPending: officePending }, navigation: officeSections, activeSection,
+} = useOfficeNavigation()
+const officeMode = computed(() => route.path === '/office-admin' || officeSections.value.length > 0)
+const brandLink = computed(() => officeMode.value ? '/office-admin' : '/dashboard')
+const brandLabel = computed(() => officeMode.value ? 'Office Admin' : 'Family iDee dashboard')
 const toast = useToast()
 const collapsed = useCookie<boolean>('familyidee-menu-collapsed', {
     default: () => false,
@@ -117,9 +129,8 @@ const mobileOpen = ref(false)
 const mobileToggle = ref<HTMLButtonElement | null>(null)
 const searchField = ref<HTMLElement | null>(null)
 const { searchQuery } = useTreeSearch()
-const { data: summary } = treeApiFactory.queries.useDashboardSummary()
 const { mutateAsync: signOut, isPending: isLoggingOut } = authApiFactory.mutations.useLogout()
-const profile = computed(() => summary.value?.user ?? officeAccess.value?.user)
+const profile = computed(() => officeAccess.value?.user)
 const fullName = computed(() => [profile.value?.firstName, profile.value?.lastName].filter(Boolean).join(' '))
 
 function toggleMobileMenu() {
@@ -138,9 +149,10 @@ async function expandSearch() {
     searchField.value?.querySelector('input')?.focus()
 }
 
-watch(() => route.path, () => closeMobileMenu())
+watch(() => route.fullPath, () => closeMobileMenu())
 
 async function logout() {
+    const impersonating = !!officeAccess.value?.impersonation
     try {
         await signOut()
     } catch (error) {
@@ -150,6 +162,7 @@ async function logout() {
         }
     }
     closeMobileMenu()
+    if (impersonating) return reloadPortalSession('/auth/login')
     await navigateTo('/auth/login')
 }
 </script>
@@ -157,7 +170,7 @@ async function logout() {
 <style scoped>
 .portal-menu {
     position: sticky;
-    top: 0;
+    top: var(--impersonation-banner-height, 0px);
     z-index: 40;
     align-self: flex-start;
     color: var(--portal-ink);
@@ -189,7 +202,7 @@ async function logout() {
     display: none;
     position: absolute;
     inset: 100% 0 auto;
-    max-height: calc(100dvh - 3.75rem);
+    max-height: calc(100dvh - 3.75rem - var(--impersonation-banner-height, 0px));
     flex-direction: column;
     background: var(--portal-sidebar);
     border-bottom: 1px solid var(--portal-border);
@@ -266,7 +279,7 @@ async function logout() {
     .menu-panel {
         position: static;
         display: flex;
-        height: 100dvh;
+        height: calc(100dvh - var(--impersonation-banner-height, 0px));
         max-height: none;
         border: 0;
         border-right: 1px solid var(--portal-border);

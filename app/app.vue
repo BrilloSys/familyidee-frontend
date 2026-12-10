@@ -1,5 +1,6 @@
 <template>
   <UApp>
+    <ImpersonationBanner />
     <NuxtLayout>
       <NuxtPage class=""/>
     </NuxtLayout>
