@@ -62,6 +62,20 @@
           </div>
         </section>
 
+        <div v-if="canSwitchEditMode && (showTree || view === 'register')" class="tree-edit-bar">
+          <div class="segmented" role="group" aria-label="Tree interaction mode">
+            <button type="button" :aria-pressed="!editingRecords" @click="interactionMode = 'view'">
+              <Icon name="eye" :size="14" /> View mode
+            </button>
+            <button type="button" :aria-pressed="editingRecords" @click="interactionMode = 'edit'">
+              <Icon name="edit" :size="14" /> Edit mode
+            </button>
+          </div>
+          <UButton v-if="officeTreeId && editingRecords && canEditRecords" size="sm" variant="outline" @click="openStandalonePerson">
+            <Plus :size="15" aria-hidden="true" /> Add a person
+          </UButton>
+        </div>
+
         <template v-if="view === 'linked'">
           <div class="toolbar">
             <div class="segmented" role="group" aria-label="Tree display mode">
@@ -121,22 +135,6 @@
                 </div>
               </div>
             </div>
-            <div v-if="canSwitchEditMode" class="tree-edit-bar">
-              <div class="segmented" role="group" aria-label="Tree interaction mode">
-                <button type="button" :aria-pressed="!editingTree" @click="interactionMode = 'view'">
-                  <Icon name="eye" :size="14" /> View mode
-                </button>
-                <button type="button" :aria-pressed="editingTree" @click="interactionMode = 'edit'">
-                  <Icon name="edit" :size="14" /> Edit mode
-                </button>
-              </div>
-              <p v-if="editingTree" role="status">
-                {{ canEditRecords ? 'Click a person to view their details and editing options.' : 'Click a person to view their details and propose changes.' }}
-              </p>
-              <UButton v-if="officeTreeId && editingTree && canEditRecords" size="sm" variant="outline" @click="openStandalonePerson">
-                <Plus :size="15" aria-hidden="true" /> Add a person
-              </UButton>
-            </div>
             <div v-show="legendOpen" class="bond-legend">
               <span><i class="key-parent"></i>Parent and child</span>
               <span><i class="key-partner"></i>Partners</span>
@@ -146,10 +144,11 @@
               <span v-if="viewer"><i class="key-self"></i>You</span>
             </div>
             <div class="tree-workspace" :class="{ expanded: mode === 'tree' }">
-              <div class="tree-body" :class="{ 'tree-body-view': !editingTree }">
-                <div v-if="editingTree" class="track-rail" aria-hidden="true">
-                  <div v-for="(level, index) in generations" :key="level" class="track-label"
-                    :style="{ top: (treeOffset.y + rowY(index) * treeZoom) + 'px' }">
+              <div class="tree-body">
+                <div class="track-rail" :class="{ 'compact-labels': compactTrackLabels }" aria-hidden="true">
+                  <div v-for="{ level, y } in visibleTrackLabels" :key="level" class="track-label"
+                    :class="{ 'viewer-track': level === viewer?.generation }"
+                    :style="{ top: (treeOffset.y + y * treeZoom) + 'px' }">
                     <small>GEN {{ String(level).padStart(2, '0') }}</small>
                     <strong>{{ trackLabel(level) }}</strong>
                   </div>
@@ -159,15 +158,16 @@
                   aria-description="Use the arrow keys to move between relatives, Enter to open a record, plus and minus to zoom, and Home to fit. Hold Shift and use the arrow keys to pan."
                   @keydown="treeKeys" @wheel.prevent="wheelTree" @pointerdown="startTreeGesture" @pointermove="moveTreeGesture"
                   @pointerup="endTreeGesture" @pointercancel="endTreeGesture" @lostpointercapture="endTreeGesture">
-                  <div class="tree-world" :style="{
+                  <div class="tree-world" :class="{ 'hide-captions': compactTrackLabels }" :style="{
                     width: layout.width + 'px',
                     height: layout.height + 'px',
                     transform: 'translate(' + treeOffset.x + 'px,' + treeOffset.y + 'px) scale(' + treeZoom + ')',
+                    '--avatar-size': treeMetrics.avatarRadius * 2 + 'px',
                     '--label-size': Math.max(16, 11 / treeZoom) + 'px',
                     '--date-size': Math.max(13, 9.5 / treeZoom) + 'px',
                   }">
-                    <div v-for="(level, index) in editingTree ? generations : []" :key="level" class="track-guide"
-                      :class="{ 'current-track': level === viewer?.generation }" :style="{ top: rowY(index) + 'px' }"></div>
+                    <div v-for="(level, index) in generations.slice(1)" :key="level" class="track-guide"
+                      :style="{ top: (rowY(index + 1) - treeMetrics.rowHeight / 2) + 'px' }"></div>
                     <svg class="bond-layer" :viewBox="'0 0 ' + layout.width + ' ' + layout.height" aria-hidden="true">
                       <path v-for="edge in treeEdges" :key="edge.id" :d="edge.path" :class="[edge.kind, edge.bond, { traced: edge.active }]"
                         :data-child="edge.childId" :data-parents="edge.parentIds?.join(' ')" :data-relationship="edge.relationshipId" />
@@ -181,10 +181,10 @@
                       :title="fullName(node.person) + ' · ' + lifeDates(node.person)"
                       @click="chooseNode($event, node.person)">
                       <span class="avatar-disc" :class="tone(node.person)">
-                        <AvatarFace :person="node.person" />
-                        <span v-if="node.person.id === viewer?.id" class="self-mark" aria-hidden="true">You</span>
+                        <AvatarFace :person="node.person" :show-totem="false" />
+                        <span v-if="node.person.id === viewer?.id" class="self-mark" aria-hidden="true"><Icon name="user" :size="17" /></span>
                       </span>
-                      <span class="person-label">{{ fullName(node.person) }}</span>
+                      <span class="person-label">{{ node.person.firstName || node.person.lastName }}</span>
                       <span v-if="node.person.birthYear || node.person.deathYear" class="person-years">{{ lifeDates(node.person) }}</span>
                     </button>
                   </div>
@@ -202,7 +202,7 @@
               <aside v-if="mode === 'tree'" class="tree-inspector" aria-label="Selected person details">
                 <template v-if="selected">
                   <div class="eyebrow">Selected person</div>
-                  <div class="inspector-avatar" :class="tone(selected)"><AvatarFace :person="selected" /></div>
+                  <div class="inspector-avatar" :class="tone(selected)"><AvatarFace :person="selected" :show-totem="false" /></div>
                   <h3>{{ fullName(selected) }}</h3>
                   <span class="inspector-gen">Generation {{ roman(selected.generation) }}<template v-if="selected.id === viewer?.id"> · You</template></span>
                   <dl class="record-facts">
@@ -220,7 +220,7 @@
                     <span v-if="!group.members.length" class="unrecorded">None recorded</span>
                   </div>
                   <button type="button" class="record-primary" aria-haspopup="dialog" @click="openTreeRecord(selected)">
-                    <Icon name="user" :size="15" />View details
+                    <Icon name="user" :size="15" />View full record
                   </button>
                 </template>
                 <p v-else class="inspector-empty">Select a person to see their family record.</p>
@@ -381,12 +381,12 @@
         </div>
 
         <div v-if="view === 'linked' && mode !== 'tree' && selected" class="profile-ribbon">
-          <span class="round-avatar"><AvatarFace :person="selected" /></span>
+          <span class="round-avatar" :class="tone(selected)"><AvatarFace :person="selected" :show-totem="false" /></span>
           <div class="selected-name"><span class="eyebrow">Selected person</span><strong>{{ fullName(selected) }}</strong></div>
           <span class="ribbon-fact"><Icon name="layers" :size="15" />Generation {{ roman(selected.generation) }}</span>
           <span v-if="selectedPlace" class="ribbon-fact"><Icon name="pin" :size="15" />{{ selectedPlace.name }}</span>
           <button type="button" class="text-button" aria-haspopup="dialog" @click="openTreeRecord(selected)">
-            <Icon name="user" :size="15" />View details
+            <Icon name="user" :size="15" />View record
           </button>
         </div>
 
@@ -394,9 +394,9 @@
           <aside class="register-index" aria-label="Choose a generation">
             <div class="eyebrow">Family lines</div><h2>Generations</h2>
             <button v-for="level in generations" :key="level" type="button" class="gen-select"
-              :aria-pressed="registerGeneration === level" @click="registerGeneration = level">
+              :aria-pressed="registerGeneration === level" @click="selectRegisterGeneration(level)">
               <span class="gen-roman">{{ roman(level) }}</span>
-              <span><strong>{{ trackLabel(level) }}</strong><small>{{ plural(matchingPeople.filter(person => person.generation === level).length, 'member') }}</small></span>
+              <span><strong>{{ trackLabel(level) }}</strong><small>{{ plural(peopleByGeneration.get(level)?.length ?? 0, 'member') }}</small></span>
             </button>
           </aside>
           <section class="register-list">
@@ -434,7 +434,7 @@
                 <h2>{{ selected.firstName }}<br /><em>{{ selected.lastName }}</em></h2>
                 <div class="reg-facts"><span><Icon name="clock" :size="15" />{{ lifeDates(selected) }}</span>
                   <span v-if="selectedPlace"><Icon name="pin" :size="15" />{{ selectedPlace.name }}</span></div>
-                <button type="button" @click="openRecord(selected)">View full record <Icon name="next" :size="15" /></button>
+                <button type="button" aria-haspopup="dialog" @click="openTreeRecord(selected)">View full record <Icon name="next" :size="15" /></button>
               </div>
             </template>
             <p v-else class="muted-text">Select an entry to see its lineage.</p>
@@ -484,8 +484,8 @@
       </template>
     </AppDialog>
     <PersonDetailsDialog v-model:open="profileOpen" :person-id="profilePersonId"
-      :tree-id="archive?.treeId ?? null" :office-tree-id="officeTreeId" :can-edit="editingTree && canEditRecords"
-      :can-submit-changes="editingTree && canSubmitChanges" :can-add-memory="canAddMemory"
+      :tree-id="archive?.treeId ?? null" :office-tree-id="officeTreeId" :can-edit="editingRecords && canEditRecords"
+      :can-submit-changes="editingRecords && canSubmitChanges" :can-add-memory="canAddMemory"
       show-edit-actions @add-relative="openAddRelative" />
     <AddPersonDialog v-model:open="relativeOpen" :tree-id="officeTreeId" :relative-to="relativeTarget"
       :initial-relationship="initialRelationship" />
@@ -589,7 +589,7 @@ const permissions = computed(() => archive.value?.treeId && !archive.value.illus
 const canViewProfiles = computed(() => !!permissions.value?.canViewProfiles)
 const canEditRecords = computed(() => !!permissions.value?.canEditOfficialRecords)
 const canSubmitChanges = computed(() => !!permissions.value?.canSubmitChanges)
-const canAddMemory = computed(() => editingTree.value && archive.value?.role === 'owner')
+const canAddMemory = computed(() => editingRecords.value && archive.value?.role === 'owner')
 const canSwitchEditMode = computed(() => canEditRecords.value || canSubmitChanges.value)
 const { data: recordDetails, isPending: recordPending, isError: recordError } = treeApiFactory.queries.usePerson(liveRecordId, officeTreeId)
 const generations = computed(() => [...new Set(people.value.map(person => person.generation))].sort((a, b) => a - b))
@@ -598,14 +598,15 @@ const countries = computed(() => [...new Set(places.value.map(place => place.cou
 const showTree = computed(() => view.value === 'linked' && mode.value !== 'earth')
 const showGlobe = computed(() => view.value === 'atlas' || mode.value !== 'tree')
 const showLocationDetails = computed(() => view.value === 'atlas' || (view.value === 'linked' && mode.value === 'earth'))
-const editingTree = computed(() => canSwitchEditMode.value && showTree.value && interactionMode.value === 'edit')
+const editingRecords = computed(() => canSwitchEditMode.value && (showTree.value || view.value === 'register') && interactionMode.value === 'edit')
+const editingTree = computed(() => editingRecords.value && showTree.value)
 
 watch(() => archive.value?.treeId, () => {
   interactionMode.value = props.officeTreeId ? 'edit' : 'view'
   profileOpen.value = false
 })
 watch(canViewProfiles, allowed => { if (!allowed) profileOpen.value = false })
-watch(editingTree, enabled => { if (!enabled) relativeOpen.value = false })
+watch(editingRecords, enabled => { if (!enabled) relativeOpen.value = false })
 
 const fullName = (person: ExplorerPerson) => [person.firstName, person.lastName].filter(Boolean).join(' ')
 const initials = (person: ExplorerPerson) => (person.firstName.charAt(0) + person.lastName.charAt(0)).toUpperCase()
@@ -666,12 +667,15 @@ const totemAssets = new Map(totemNames.flatMap(name => {
 const failedImages = reactive(new Set<string>())
 
 const AvatarFace = defineComponent({
-  props: { person: { type: Object as PropType<ExplorerPerson>, required: true } },
+  props: {
+    person: { type: Object as PropType<ExplorerPerson>, required: true },
+    showTotem: { type: Boolean, default: true },
+  },
   setup(props) {
     return () => {
       const person = props.person
       const totem = person.totemKey?.trim().toLowerCase()
-      const image = [person.profileImageUrl, totem ? totemAssets.get(totem) : null]
+      const image = [person.profileImageUrl, props.showTotem && totem ? totemAssets.get(totem) : null]
         .find(url => url && !failedImages.has(url))
       return image
         ? h('img', { src: image, alt: '', class: 'avatar-image', decoding: 'async', onError: () => failedImages.add(image) })
@@ -717,8 +721,8 @@ const matchingGenerationRows = computed(() => {
   return [...rows].sort(([first], [second]) => first - second).map(([generation, members]) => ({ generation, members }))
 })
 
-const registerMembers = computed(() => matchingPeople.value.filter(person =>
-  person.generation === registerGeneration.value && normalise(fullName(person)).includes(normalise(registerQuery.value))))
+const registerMembers = computed(() => (peopleByGeneration.value.get(registerGeneration.value) ?? []).filter(person =>
+  normalise(fullName(person)).includes(normalise(registerQuery.value))))
 
 const origin = computed(() => {
   const oldest = people.value.filter(person => person.generation === generations.value[0])
@@ -810,7 +814,8 @@ watch(archive, (next, previous) => {
   }
 }, { immediate: true })
 
-watch([matchingPeople, mapPlaces, showLocationDetails], ([matches, groups, locationDetails]) => {
+watch([matchingPeople, mapPlaces, showLocationDetails, view], ([matches, groups, locationDetails, currentView]) => {
+  if (currentView === 'register') return
   if (!matches.length) {
     selectedId.value = null
     selectedPlaceId.value = null
@@ -829,8 +834,15 @@ watch([matchingPeople, mapPlaces, showLocationDetails], ([matches, groups, locat
 }, { flush: 'post' })
 
 watch(view, next => {
-  if (next === 'register' && selected.value) registerGeneration.value = selected.value.generation
+  if (next === 'register') selectRegisterGeneration(selected.value?.generation ?? generations.value[0] ?? 1)
 })
+
+function selectRegisterGeneration(level: number) {
+  registerGeneration.value = level
+  if (selected.value?.generation === level) return
+  const person = registerMembers.value[0] ?? peopleByGeneration.value.get(level)?.[0]
+  if (person) selectPerson(person)
+}
 
 function selectPerson(person: ExplorerPerson, atPlace: string | null = null, recenter = true) {
   selectedId.value = person.id
@@ -900,7 +912,7 @@ function openStandalonePerson() {
 }
 
 async function openRelativeFor(target: ExplorerPerson, relationship?: RelativeType) {
-  if (!editingTree.value || !canEditRecords.value) return
+  if (!editingRecords.value || !canEditRecords.value) return
 
   relativeTarget.value = {
     id: target.id, name: fullName(target), totemKey: target.totemKey, profileImageUrl: target.profileImageUrl, gender: target.gender,
@@ -921,6 +933,7 @@ watch(recordOpen, open => { if (!open) recordId.value = null })
 
 function openInLinked(person: ExplorerPerson) {
   recordOpen.value = false
+  if (!matchingIds.value.has(person.id)) clearFilters()
   view.value = 'linked'
   mode.value = 'linked'
   selectPerson(person, selectedPlaceId.value)
@@ -977,8 +990,8 @@ const immediateFamily = computed(() => selected.value ? [
 
 interface Point { x: number; y: number }
 
-const treeMetrics = { sidePad: 120, baseGap: 170, siblingGap: 132, partnerGap: 146,
-  rowHeight: 220, topPad: 90, bottomPad: 110, minWidth: 1040, minHeight: 720, laneStep: 28 }
+const treeMetrics = { sidePad: 101, baseGap: 166, siblingGap: 132, partnerGap: 143,
+  rowHeight: 212, topPad: 87, bottomPad: 113, minWidth: 760, minHeight: 270, laneStep: 26, avatarRadius: 38 }
 const rowY = (index: number) => treeMetrics.topPad + index * treeMetrics.rowHeight
 
 function trackLabel(level: number) {
@@ -1122,12 +1135,19 @@ interface TreeEdge {
 const connectionKinds = computed(() => new Set(Object.values(archive.value?.relationshipBonds ?? {})))
 const bondFor = (first: string, second: string) => archive.value?.relationshipBonds[partnerKey(first, second)]
 
-function childCurve(from: Point, to: Point, union: boolean) {
-  const direction = to.y >= from.y ? 1 : -1
-  const start = from.y + (union ? 0 : 46 * direction)
-  const end = to.y - 46 * direction
-  const middle = (start + end) / 2
-  return ['M', from.x, start, 'C', from.x, middle, to.x, middle, to.x, end].join(' ')
+function childConnector(from: Point, to: Point, union: boolean) {
+  const clearCaption = 92
+  const radius = treeMetrics.avatarRadius
+  if (from.y === to.y) {
+    const baseline = from.y + clearCaption
+    return `M ${from.x} ${baseline} V ${baseline + 22} H ${to.x} V ${baseline}`
+  }
+  const down = to.y > from.y
+  const start = from.y + (union ? 0 : down ? clearCaption : -radius)
+  const end = to.y + (down ? -radius : clearCaption)
+  // Children on the same track share a horizontal branch from the parent or pair.
+  const branchY = clamp(to.y + (down ? -1 : 1) * treeMetrics.rowHeight * .4, Math.min(start, end), Math.max(start, end))
+  return `M ${from.x} ${start} V ${branchY} H ${to.x} V ${end}`
 }
 
 const treeEdges = computed(() => {
@@ -1139,7 +1159,10 @@ const treeEdges = computed(() => {
     for (const id of person.partnerIds) {
       const to = positions.get(id)
       if (!to || person.id > id) continue
-      const path = ['M', from.x, from.y, 'L', to.x, to.y].join(' ')
+      const middle = (from.x + to.x) / 2
+      const path = from.y === to.y
+        ? `M ${from.x} ${from.y} H ${to.x}`
+        : `M ${from.x} ${from.y} H ${middle} V ${to.y} H ${to.x}`
       const active = ancestors.value.has(person.id) && ancestors.value.has(id)
       const key = partnerKey(person.id, id)
       const relationshipId = archive.value?.partnerRelationshipIds[key]
@@ -1166,14 +1189,15 @@ const treeEdges = computed(() => {
 
     // Only a recorded partnership between this child's two recorded parents
     // can supply a union midpoint. A parent's other partner is never a parent here.
-    if (parents.length === 2 && first && second && first.parent.partnerIds.includes(second.parent.id) &&
+    if (parents.length === 2 && first && second && first.point.y === second.point.y &&
+      first.parent.partnerIds.includes(second.parent.id) &&
       bondFor(first.parent.id, person.id) === bondFor(second.parent.id, person.id)) {
       const midpoint = { x: (first.point.x + second.point.x) / 2, y: (first.point.y + second.point.y) / 2 }
-      edges.push({ id: 'child:' + person.id, kind: 'parent', path: childCurve(midpoint, to, true), active,
+      edges.push({ id: 'child:' + person.id, kind: 'parent', path: childConnector(midpoint, to, true), active,
         childId: person.id, parentIds: [first.parent.id, second.parent.id], bond: bondFor(first.parent.id, person.id) })
     } else {
       for (const { parent, point } of parents) {
-        edges.push({ id: 'child:' + parent.id + ':' + person.id, kind: 'parent', path: childCurve(point, to, false), active,
+        edges.push({ id: 'child:' + parent.id + ':' + person.id, kind: 'parent', path: childConnector(point, to, false), active,
           childId: person.id, parentIds: [parent.id], bond: bondFor(parent.id, person.id) })
       }
     }
@@ -1203,6 +1227,12 @@ const wheel = computed(() => {
 const treeViewport = ref<HTMLElement | null>(null)
 const treeOffset = reactive<Point>({ x: 0, y: 0 })
 const treeZoom = ref(1)
+const trackSpacing = computed(() => treeMetrics.rowHeight * treeZoom.value)
+const compactTrackLabels = computed(() => trackSpacing.value < 58)
+const visibleTrackLabels = computed(() => {
+  const stride = Math.max(1, Math.ceil(18 / trackSpacing.value))
+  return generations.value.flatMap((level, index) => index % stride === 0 ? [{ level, y: rowY(index) }] : [])
+})
 const quickRelationships = computed<RelativeType[]>(() => {
   const person = selected.value
   if (!person || !editingTree.value || !canEditRecords.value) return []
@@ -3734,8 +3764,8 @@ tr.chosen td:first-child {
   --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
   --display: var(--font-sans);
   --body: var(--font-sans);
-  --map-tone: #947B59; --partners: #947347; --parent-line: #9B896D;
-  --canvas: color-mix(in srgb, var(--card) 78%, var(--border));
+  --map-tone: #8c7c62; --partners: #a08d70; --parent-line: #94866f;
+  --canvas: color-mix(in srgb, var(--card) 82%, var(--border));
   --grid-line: color-mix(in srgb, var(--map-tone) 10%, transparent);
   --sans: var(--body);
   --round: 10px; --round-lg: 16px;
@@ -3784,9 +3814,10 @@ tr.chosen td:first-child {
 .tree-title,.canvas-actions { gap: 10px; }
 .tree-symbol { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 10px; background: var(--soft); color: var(--deep); }
 .tree-head h2 { font: 680 21px/1.15 var(--display); margin: 0; letter-spacing: -.7px; color: var(--brand); }
-.tree-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 20px 12px; }
+.tree-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0 0; }
+.tree-edit-bar .segmented { background: var(--inset); border-color: var(--border); border-radius: 11px; }
 .tree-edit-bar .segmented button { min-height: 32px; padding: 5px 9px; font-size: 12px; }
-.tree-edit-bar p { color: var(--secondary); font-size: 12px; margin: 0; }
+.tree-edit-bar .segmented button[aria-pressed=true] { background: var(--brand); color: var(--card); border-color: var(--brand); }
 .legend-switch,.tree-head .zoom-tools { height: 31px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: var(--secondary); }
 .legend-switch { gap: 6px; padding: 0 9px; font: 550 12px var(--body); }
 .legend-switch[aria-expanded=false] > .ico:last-child { transform: rotate(-90deg); }
@@ -3795,33 +3826,35 @@ tr.chosen td:first-child {
 .bond-legend span { gap: 6px; color: var(--secondary); font-size: 11px; }
 .bond-legend i { width: 20px; height: 2px; display: inline-block; background: var(--parent-line); }
 .bond-legend .key-partner { height: 4px; background: transparent; border-block: 1px solid var(--partners); }
-.bond-legend .key-lineage { background: var(--deep); }
+.bond-legend .key-lineage { background: var(--accent); }
 .bond-legend .key-self { width: 11px; height: 11px; border: 2px solid var(--deep); border-radius: 50%; background: var(--soft); }
 .bond-legend .key-adopted { background: none; height: 0; border-top: 2px dashed var(--deep); }
 .bond-legend .key-maternal { background: repeating-linear-gradient(90deg,var(--partners) 0 7px, transparent 7px 10px,var(--partners) 10px 12px,transparent 12px 15px); }
-.tree-body { position: relative; display: flex; min-width: 0; isolation: isolate; overflow: hidden; height: clamp(448px, 50vh, 620px); border-block: 1px solid var(--border); background-color: var(--canvas);
-  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg,var(--grid-line) 1px,transparent 1px); background-size: 23px 23px; }
-.solo .tree-body { height: clamp(510px, 58vh, 720px); }
-.tree-body-view { background-image: none; }
-.tree-body-view:before { display: none; }
-.tree-body:before { content: ''; position: absolute; inset: 0; z-index: -1; background: center / auto 110% no-repeat url("/images/family-explorer/world-watermark.webp"); opacity: .15; pointer-events: none; }
-.track-rail { flex: 0 0 clamp(82px, 7vw, 108px); position: relative; border-right: 1px solid var(--border); background: color-mix(in srgb,var(--card) 76%, transparent); overflow: hidden; }
-.track-label { position: absolute; transform: translateY(-50%); width: 100%; padding-inline: 10px; color: var(--secondary); }
-.track-label small { display: block; font: 650 9px/1.25 var(--body); letter-spacing: 1.1px; color: var(--quiet); }
-.track-label strong { display: block; font: 600 11px/1.25 var(--body); margin-top: 3px; overflow-wrap: anywhere; }
+.tree-body { position: relative; display: flex; min-width: 0; isolation: isolate; overflow: hidden; height: clamp(448px, 52vh, 670px); border-block: 1px solid var(--border); background: var(--canvas); }
+.solo .tree-body { height: clamp(510px, 60vh, 760px); }
+.track-rail { flex: 0 0 clamp(86px, 7vw, 112px); position: relative; border-right: 1px solid var(--border); background: var(--card); overflow: hidden; }
+.track-label { position: absolute; transform: translateY(-50%); width: 100%; padding-inline: 12px; color: var(--secondary); }
+.track-label small { display: block; font: 680 10px/1.25 var(--body); letter-spacing: 1.4px; color: var(--quiet); }
+.track-label strong { display: block; font: 620 11px/1.25 var(--body); margin-top: 4px; overflow-wrap: anywhere; }
+.viewer-track strong { color: var(--brand); }
+.compact-labels .track-label strong { display: none; }
 .tree-viewport { position: relative; flex: 1; overflow: hidden; min-width: 0; cursor: grab; touch-action: none; user-select: none; }
+.tree-viewport::before { content: ''; position: absolute; inset: 0; background: center / cover no-repeat url("/images/family-explorer/world-watermark.webp"); opacity: .09; pointer-events: none; }
+.tree-viewport::after { content: ''; position: absolute; inset: 0; z-index: -1;
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);
+  background-size: 24px 24px; pointer-events: none; }
 .tree-viewport:active { cursor: grabbing; }
 .tree-viewport:focus-visible { outline: 2px solid var(--deep); outline-offset: -3px; }
 .tree-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.track-guide { position: absolute; height: 0; left: -3000px; right: -3000px; pointer-events: none; border-top: 1px dashed color-mix(in srgb,var(--map-tone) 25%,transparent); }
-.current-track { border-color: color-mix(in srgb,var(--deep) 30%,transparent); }
+.track-guide { position: absolute; height: 0; left: -100vw; right: -100vw; pointer-events: none; border-top: 1px solid var(--grid-line); }
 .bond-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.bond-layer path { stroke: var(--parent-line); stroke-width: 2.45; fill: none; stroke-linecap: round; }
-.bond-layer path.partner { stroke: var(--partners); stroke-width: 4.8; }
-.bond-layer path.traced { stroke: var(--deep); stroke-width: 4.6; }
+.bond-layer path { stroke: var(--parent-line); stroke-width: 1.45; fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.bond-layer path.partner { stroke: var(--partners); stroke-width: 3.1; }
+.bond-layer path.traced { stroke: var(--accent); stroke-width: 2.5; }
+.bond-layer path.partner.traced { stroke-width: 3.7; }
 .bond-layer path.adopted { stroke: var(--deep); stroke-dasharray: 12 8; }
 .bond-layer path.maternal-name { stroke-dasharray: 13 6 2 6; }
-.bond-layer path.partner-stripe { stroke: var(--canvas); stroke-width: 1.6; }
+.bond-layer path.partner-stripe { stroke: var(--canvas); stroke-width: 1.15; }
 .bond-layer path.sibling { stroke: var(--parent-line); stroke-dasharray: 4 5; }
 .bond-layer path.sibling.adopted { stroke-dasharray: 12 8; }
 .bond-layer path.sibling.maternal-name { stroke-dasharray: 13 6 2 6; }
@@ -3834,15 +3867,15 @@ tr.chosen td:first-child {
 .relative-child { transform: translate(-50%, 285%); }
 .relative-partner { transform: translate(calc(-100% - 40px), -50%); }
 .relative-sibling { transform: translate(40px, -50%); }
-.person-node { --avatar-size: 76px; position: absolute; transform: translate(-50%, calc(var(--avatar-size) / -2)); border: 0; padding: 0; width: 138px; background: transparent; min-height: var(--avatar-size); display: flex; flex-direction: column; align-items: center; color: var(--text); line-height: 1; cursor: pointer; touch-action: none; }
+.person-node { position: absolute; transform: translate(-50%, calc(var(--avatar-size) / -2)); border: 0; padding: 0; width: 142px; background: transparent; min-height: var(--avatar-size); display: flex; flex-direction: column; align-items: center; color: var(--text); line-height: 1; cursor: pointer; touch-action: none; }
 .person-node:focus-visible { outline: none; }
-.avatar-disc { position: relative; display: grid; place-items: center; width: var(--avatar-size); height: var(--avatar-size); border: 2px solid var(--rim); border-radius: 50%; color: var(--fg); background: var(--fill); box-shadow: 0 0 0 4px var(--canvas),inset 0 0 0 4px color-mix(in srgb,var(--card) 56%,transparent); font: 650 28px/1 var(--display); letter-spacing: -1.2px; }
+.avatar-disc { position: relative; display: grid; place-items: center; width: var(--avatar-size); height: var(--avatar-size); border: 2px solid var(--rim); border-radius: 50%; color: var(--fg); background: var(--fill); box-shadow: 0 0 0 3px var(--canvas), inset 0 0 0 4px color-mix(in srgb,var(--card) 58%,transparent); font: 690 28px/1 var(--display); letter-spacing: -1px; }
 .tone-0 { --fill: #F1DCCA; --fg: #733B20; --rim: #CAA88F; }
-.tone-1 { --fill: #f0e0cb; --fg: #684d33; --rim: #c1a082; }
+.tone-1 { --fill: #e5ebd9; --fg: #465837; --rim: #adb99a; }
 .tone-2 { --fill: #E4E6F0; --fg: #454F77; --rim: #ADB4D1; }
 .tone-3 { --fill: #F8EAC3; --fg: #74571F; --rim: #D7BD83; }
 .tone-4 { --fill: #EBDCE8; --fg: #68445F; --rim: #CAA7C1; }
-.tone-5 { --fill: #ebe1da; --fg: #624d41; --rim: #b59d8f; }
+.tone-5 { --fill: #dceae4; --fg: #37594e; --rim: #9ab6a9; }
 .tone-6 { --fill: #F1DAD4; --fg: #793F33; --rim: #CEA99D; }
 .tone-7 { --fill: #E0E8EE; --fg: #3C5970; --rim: #A7BBCB; }
 .tone-8 { --fill: #E8E0D2; --fg: #604D33; --rim: #BFAB8F; }
@@ -3850,12 +3883,11 @@ tr.chosen td:first-child {
 .person-node.selected .avatar-disc { color: var(--card); background: var(--brand); border-color: var(--brand); box-shadow: 0 0 0 4px var(--canvas), inset 0 0 0 3px color-mix(in srgb,var(--card) 16%,transparent); }
 .person-node:focus-visible .avatar-disc,.person-node:hover:not(:disabled) .avatar-disc { outline: 4px solid var(--accent); outline-offset: 5px; }
 .person-node:disabled { opacity: .24; }
-.self-mark,.bond-mark { position: absolute; display: grid; place-items: center; bottom: -5px; right: -7px; border-radius: 50%; height: 27px; width: 27px; border: 2px solid var(--card); color: white; background: var(--deep); }
-.self-mark { right: 50%; bottom: -9px; transform: translateX(50%); width: auto; height: 19px; padding-inline: 6px; border-radius: 1rem; font: 700 10px/1 var(--body); text-transform: uppercase; }
-.bond-mark { left: -7px; right: auto; font-size: 15px; }
-.person-label,.person-years { position: relative; max-width: 100%; background: var(--canvas); border-radius: 5px; padding: 1px 4px; }
-.person-label { margin-top: 11px; overflow-wrap: anywhere; font: 670 var(--label-size)/1.08 var(--body); letter-spacing: -.025em; }
+.self-mark { position: absolute; display: grid; place-items: center; bottom: -5px; right: -4px; border-radius: 50%; height: 23px; width: 23px; border: 2px solid var(--card); color: white; background: var(--deep); }
+.person-label,.person-years { position: relative; max-width: 100%; padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 0 5px var(--canvas); }
+.person-label { margin-top: 10px; font: 690 var(--label-size)/1.14 var(--body); letter-spacing: -.025em; }
 .person-years { font: 450 var(--date-size)/1.12 var(--body); color: var(--secondary); }
+.hide-captions :is(.person-label, .person-years) { display: none; }
 .person-node.selected .person-label { color: var(--deep); }
 .canvas-foot { padding: 7px 18px; justify-content: space-between; gap: 10px; color: var(--quiet); font-size: 11px; border-bottom: 1px solid var(--border); }
 .canvas-foot > *,.canvas-foot button { gap: 7px; }
@@ -3867,7 +3899,7 @@ tr.chosen td:first-child {
 .structure .crumbs button { color: var(--secondary); }
 .structure .crumbs .last { color: var(--deep); background: var(--soft); padding: 3px 8px; border-radius: 12px; }
 .family-explorer[data-view=linked] .profile-ribbon { background: var(--inset); border-radius: var(--round-lg); border-color: var(--border); margin-top: 12px; padding-block: 10px; }
-.family-explorer[data-view=linked] .round-avatar { background: var(--soft); color: var(--brand); border-color: var(--strong-border); font: 650 14px var(--body); }
+.family-explorer[data-view=linked] .round-avatar { background: var(--fill); color: var(--fg); border-color: var(--rim); font: 650 14px var(--display); }
 .family-explorer[data-view=linked] .selected-name strong { font: 650 17px/1.2 var(--display); color: var(--brand); }
 .family-explorer[data-view=linked] .ribbon-fact { color: var(--secondary); border-color: var(--border); }
 .family-explorer[data-view=linked] .place-card,.family-explorer[data-view=linked] .place-count,.family-explorer[data-view=linked] .place-icon { color: var(--brand); }
@@ -3910,9 +3942,6 @@ tr.chosen td:first-child {
 .record-family button { padding: 4px 0; display: flex; align-items: center; gap: 6px; color: var(--brand); font-size: 13px; font-weight: 550; }
 .record-primary { margin-top: auto; padding: 8px 12px; align-self: stretch; display: flex; justify-content: center; align-items: center; gap: 7px; color: var(--card); background: var(--brand); border-radius: var(--round); font: 600 12px var(--body); }
 .record-family + .record-primary { margin-top: 16px; }
-.tree-body-view { background-image: none; }
-.tree-body-view:before { display: none; }
-.tree-body:before { opacity: .075; }
 @container family-explorer (max-width:1024px) {
   .tree-workspace.expanded { grid-template-columns: minmax(0,1fr) 195px; }
 }
@@ -3925,9 +3954,15 @@ tr.chosen td:first-child {
   .tree-inspector .record-primary { margin: 0; align-self: center; }
 }
 .family-explorer[data-view=linked] .map-panel .panel-top { padding: 14px 20px 12px; }
+.family-explorer[data-view=linked] .map-panel {
+  --globe-text: #dce9df; --globe-control: #173735; --globe-border: #456760;
+  --globe-pin: #ecf0da; --globe-history: #355b50; --globe-selected: #f1d08d;
+}
 .earth-title { display: flex; align-items: center; gap: 10px; }
 .family-explorer[data-view=linked] .earth-title h2 { margin: 0; }
-.family-explorer[data-view=linked] .map-panel .globe-stage { border-radius: var(--round); }
+.family-explorer[data-view=linked] .map-panel .globe-stage { border-radius: var(--round); background: radial-gradient(ellipse at 50% 41%, #1c4145 0, #123337 61%, #0a2427 100%); }
+.family-explorer[data-view=linked] .globe-stage::before { background-image: radial-gradient(#91a78b55 .55px, transparent .9px); }
+.family-explorer[data-view=linked] .globe-stage::after { border-color: #b6c7a52b; }
 .earth-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-inline: 15px; padding: 10px 0 9px; color: var(--secondary); }
 .earth-key span { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; }
 .earth-key i { width: 10px; height: 10px; background: var(--globe-pin); border: 1px solid var(--globe-border); border-radius: 50%; }
@@ -3986,7 +4021,7 @@ tr.chosen td:first-child {
 .family-explorer .mini-avatar { background: var(--fill, var(--soft, var(--surface))); color: var(--fg, var(--brand, var(--ink))); }
 .register-list td button { display: flex; align-items: center; gap: 8px; padding: 3px 0; text-align: left; }
 .gen-select strong, .gen-select small { display: block; text-align: left; }
-.tree-inspector { max-height: clamp(510px, 58vh, 720px); overflow-y: auto; }
+.tree-inspector { max-height: clamp(510px, 60vh, 760px); overflow-y: auto; }
 .tree-inspector .record-primary { flex-shrink: 0; }
 .family-explorer .brand { text-decoration: none; }
 @container family-explorer (max-width:820px) {
