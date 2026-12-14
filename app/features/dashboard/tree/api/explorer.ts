@@ -54,16 +54,18 @@ function recordPlace(location: TreeLocation, places: Map<string, ExplorerPlace>,
   const name = city || country || countryCode
   if (!name) return null
 
-  const id = location.placeId ? 'geonames:' + location.placeId : JSON.stringify([placeNameKey(name), placeNameKey(countryCode || country)])
+  const id = location.placeId && !location.coarse
+    ? 'geonames:' + location.placeId
+    : JSON.stringify([placeNameKey(name), placeNameKey(countryCode || country), ...(location.coarse ? ['coarse'] : [])])
   const { latitude: lat, longitude: lon } = location
-  const coordinates = typeof lat === 'number' && typeof lon === 'number' &&
+  const coordinates = !location.coarse && typeof lat === 'number' && typeof lon === 'number' &&
     Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat !== 0 || lon !== 0)
     ? { lat, lon } : null
 
   const existing = places.get(id)
   if (!existing) {
     places.set(id, { id, name, city, region: location.region, country, countryCode, coordinates,
-      approximate: location.placeId ? true : undefined })
+      approximate: location.placeId ? true : undefined, coarse: location.coarse })
   } else {
     existing.city ||= city
     existing.country ||= country
@@ -142,12 +144,16 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
     name: tree.treeName?.trim() || 'Your family tree',
     viewerId,
     illustrative,
+    connections: tree.connections?.filter(connection => byId.has(connection.fromPersonId) && byId.has(connection.toPersonId)),
+    canUsePrivateConnections: !!tree.canUsePrivateConnections,
     people: nodes.map(({ id, data, position }) => {
       const residences = (data.locations ?? []).flatMap(location => {
         const kind = residenceKind(location.type)
         const placeId = kind ? recordPlace(location, places, countryCodes) : null
         return kind && placeId
-          ? [{ id: location.id ?? id + ':' + kind + ':' + placeId, placeId, kind }]
+          ? [{ id: location.id ?? id + ':' + kind + ':' + placeId, placeId, kind,
+              ...(location.startsOn ? { startsOn: location.startsOn } : {}),
+              ...(location.endsOn ? { endsOn: location.endsOn } : {}) }]
           : []
       })
       return {
@@ -170,6 +176,7 @@ export function toExplorerArchive(tree: TreeResponse, illustrative = false): Exp
         partnerIds: [...(partners.get(id) ?? [])],
         siblingIds: [...(siblings.get(id) ?? [])],
         residences,
+        isPrivateRecord: data.isPrivateRecord,
         profileImageUrl: data.profileImageUrl,
         totemKey: data.totemKey,
         relationLabel: id === viewerId ? 'Self' : data.relationLabel === 'Self' ? null : data.relationLabel,
@@ -204,7 +211,7 @@ function loadCityIndex(code: string): Promise<CityIndex> {
 
 export async function withResidenceCoordinates(archive: ExplorerArchive, loadIndex = loadCityIndex): Promise<ExplorerArchive> {
   const countriesToLookUp = new Set(archive.places.flatMap(place =>
-    !place.coordinates && place.city && Object.hasOwn(countryInfo, place.countryCode) ? [place.countryCode] : []))
+    !place.coarse && !place.coordinates && place.city && Object.hasOwn(countryInfo, place.countryCode) ? [place.countryCode] : []))
   if (!countriesToLookUp.size) return archive
 
   const indexes = new Map<string, CityIndex>()
@@ -219,7 +226,7 @@ export async function withResidenceCoordinates(archive: ExplorerArchive, loadInd
   return {
     ...archive,
     places: archive.places.map(place => {
-      if (place.coordinates || !place.city) return place
+      if (place.coarse || place.coordinates || !place.city) return place
       const index = indexes.get(place.countryCode)
       const city = placeNameKey(place.city)
       const coordinates = index && Object.hasOwn(index, city) ? index[city] : undefined

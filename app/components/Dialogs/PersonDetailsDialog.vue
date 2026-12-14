@@ -60,7 +60,8 @@
                         <UButton type="button" size="sm" color="neutral" variant="outline" @click="startEdit">
                             {{ canEdit ? 'Edit details' : 'Propose edits' }}
                         </UButton>
-                        <UButton type="button" size="sm" color="neutral" variant="outline" @click="openRelationshipForm">
+                        <UButton type="button" size="sm" color="neutral" variant="outline"
+                            @click="canEdit && useConnectionEditor ? emit('linkRelative') : openRelationshipForm()">
                             {{ canEdit ? 'Link relative' : 'Propose relationship' }}
                         </UButton>
                         <UButton v-if="canEdit" type="button" size="sm" color="neutral" variant="outline" @click="emit('addRelative')">
@@ -145,6 +146,9 @@
                             + Add location
                         </UButton>
                     </div>
+
+                    <PersonAssociations v-if="personId" :key="personId" :person-id="personId"
+                        :tree-id="officeTreeId" :can-edit="!!canEdit" />
 
                     <!-- Family relationships -->
                     <div class="border border-[var(--portal-border)] rounded bg-[var(--portal-hover)]/50 p-4 mb-5 space-y-3">
@@ -576,6 +580,7 @@
 </template>
 
 <script setup lang="ts">
+import PersonAssociations from '~/features/dashboard/tree/PersonAssociations.vue'
 import { useLookupOptions } from '~/composables/usePortalLookups'
 import { birthDatePayload, emptyBirthDate, formatBirthDate } from '~/utils/birthDate'
 import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue'
@@ -687,7 +692,7 @@ interface PersonRelationshipItem {
 }
 
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ addRelative: [] }>()
+const emit = defineEmits<{ addRelative: [], linkRelative: [] }>()
 
 const props = withDefaults(
     defineProps<{
@@ -697,6 +702,7 @@ const props = withDefaults(
         canEdit?: boolean
         canSubmitChanges?: boolean
         showEditActions?: boolean
+        useConnectionEditor?: boolean
         canAddMemory?: boolean
     }>(),
     {

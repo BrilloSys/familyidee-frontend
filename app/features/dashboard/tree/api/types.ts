@@ -1,3 +1,4 @@
+import type { ConnectionRecord } from './connections'
 
 import type { BirthDateDisplay, VisibleBirthDate } from '~/utils/birthDate'
 import type { ResidenceValue } from '~/utils/residenceSearch'
@@ -64,6 +65,9 @@ export interface TreeLocation {
   region?: string | null
   latitude?: number | null
   longitude?: number | null
+  coarse?: boolean
+  startsOn?: string | null
+  endsOn?: string | null
   type: 1 | 2 | 'Current' | 'Historical' | ResidenceKind
 }
 
@@ -77,6 +81,7 @@ export type PersonNodeType = VisibleBirthDate & {
   yearOfBirth: string
   yearOfDeath: string | null
   isSelf?: boolean
+  isPrivateRecord?: boolean
   isLiving?: boolean
   gender?: string | null
   relationLabel?: string | null
@@ -125,6 +130,8 @@ export type TreeResponse = {
   permissions?: TreePermissions
   nodes: TreenNodeType[]
   edges: TreeEdgeType[]
+  connections?: ConnectionRecord[]
+  canUsePrivateConnections?: boolean
 }
 
 export interface TreePermissions {
@@ -155,6 +162,7 @@ export interface ExplorerPlace {
     lon: number
   } | null
   approximate?: boolean
+  coarse?: boolean
 }
 
 export interface ExplorerArchive {
@@ -166,6 +174,8 @@ export interface ExplorerArchive {
   name: string
   viewerId: string | null
   illustrative: boolean
+  connections?: ConnectionRecord[]
+  canUsePrivateConnections: boolean
   people: ExplorerPerson[]
   places: ExplorerPlace[]
 }
@@ -191,12 +201,15 @@ export interface ExplorerPerson {
   profileImageUrl?: string | null
   totemKey?: string | null
   relationLabel?: string | null
+  isPrivateRecord?: boolean
 }
 
 export interface ExplorerResidence {
   id: string
   placeId: string
   kind: ResidenceKind
+  startsOn?: string | null
+  endsOn?: string | null
 }
 
 // =====================================================

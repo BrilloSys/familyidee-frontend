@@ -1,6 +1,7 @@
 import { computed, type Ref } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import useWretch from '~/composables/use-wretch'
+import { privateLayer, type ConnectionLayer, type ConnectionChange, type ConnectionPlan } from './connections'
 import { toExplorerArchive, withResidenceCoordinates } from './explorer'
 import type {
   TreeResponse,
@@ -18,8 +19,11 @@ function scopedTreeUrl(path: string, treeId?: string) {
   return path + (path.includes('?') ? '&' : '?') + 'treeId=' + encodeURIComponent(treeId)
 }
 
-const fetchTree = (treeId?: string) =>
-  useWretch('base').url(scopedTreeUrl('/api/tree?includeLocations=true', treeId)).get().json<TreeResponse>()
+const fetchTree = (treeId?: string, layer?: ConnectionLayer) => {
+  const base = scopedTreeUrl('/api/tree?includeLocations=true', treeId)
+  const url = layer && privateLayer(layer) ? base + '&connectionLayer=' + layer : base
+  return useWretch('base').url(url).get().json<TreeResponse>()
+}
 
 const useTree = () =>
   useQuery({
@@ -232,13 +236,13 @@ function getIllustrativeArchive() {
   }, true)
 }
 
-const useExplorer = (illustrative: Ref<boolean>, treeId?: Ref<string | undefined>) =>
+const useExplorer = (illustrative: Ref<boolean>, treeId?: Ref<string | undefined>, layer?: Ref<ConnectionLayer>) =>
   useQuery({
-    queryKey: computed(() => ['tree', 'explorer', illustrative.value, treeId?.value] as const),
-    queryFn: async ({ queryKey: [, , useIllustration, selectedTreeId] }): Promise<ExplorerArchive> => {
+    queryKey: computed(() => ['tree', 'explorer', illustrative.value, treeId?.value, layer?.value] as const),
+    queryFn: async ({ queryKey: [, , useIllustration, selectedTreeId, requestedLayer] }): Promise<ExplorerArchive> => {
       if (useIllustration) return getIllustrativeArchive()
       try {
-        const tree = await fetchTree(selectedTreeId)
+        const tree = await fetchTree(selectedTreeId, requestedLayer)
         if (selectedTreeId && tree.treeId?.toLowerCase() !== selectedTreeId.toLowerCase())
           throw Object.assign(new Error('This family tree is unavailable.'), { status: 404 })
         return withResidenceCoordinates(toExplorerArchive(tree))
@@ -250,10 +254,23 @@ const useExplorer = (illustrative: Ref<boolean>, treeId?: Ref<string | undefined
       }
     },
     enabled: import.meta.client,
+    gcTime: 0,
     retry: false,
   })
 
 export const treeApiFactory = {
   queries: { useTree, useExplorer, useDashboardSummary, usePeople, usePerson },
   mutations: { useAddPerson, useUpdatePerson, useCreateRelationship },
+}
+
+
+export const connectionApi = {
+  preview(changeId: string, payload: ConnectionChange, treeId?: string) {
+    return useWretch('base').url(scopedTreeUrl(`/api/tree/connections/${changeId}/preview`, treeId))
+      .json(payload).post().json<ConnectionPlan>()
+  },
+  save(changeId: string, payload: ConnectionChange, treeId?: string) {
+    return useWretch('base').url(scopedTreeUrl(`/api/tree/connections/${changeId}`, treeId))
+      .json(payload).put().json<{ personId?: string | null }>()
+  },
 }

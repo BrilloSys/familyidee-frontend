@@ -106,6 +106,26 @@
               </button>
             </div>
           </div>
+          <div v-if="hasConnectionData" class="connection-tools" aria-label="Relationship display">
+            <label class="select-wrap">
+              <select v-model="connectionLayer" aria-label="Relationship layer">
+                <option v-for="item in layerOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
+              </select><Icon name="down" :size="14" />
+            </label>
+            <label class="select-wrap">
+              <select v-model="ancestryFocus" aria-label="Ancestry focus">
+                <option value="all">All parental branches</option>
+                <option value="maternal">Maternal focus</option>
+                <option value="paternal">Paternal focus</option>
+              </select><Icon name="down" :size="14" />
+            </label>
+            <label class="connection-date">As of <input v-model="connectionDate" type="date" aria-label="Relationship date" /></label>
+            <label class="connection-check"><input v-model="showHistory" type="checkbox" /> Show history</label>
+            <label class="connection-check"><input v-model="preferFamilyTerms" type="checkbox" /> Family terms</label>
+            <button v-if="selected" type="button" class="text-button" aria-haspopup="dialog" @click="connectionListOpen = true">
+              <Icon name="link" :size="15" /> Connections
+            </button>
+          </div>
           <div class="context-line">
             <span role="status">Showing <b>{{ matchingPeople.length }} of {{ people.length }}</b> members
               <template v-if="birthRange"><i>·</i> {{ birthRange }} birth years</template>
@@ -141,6 +161,13 @@
               <span><i class="key-lineage"></i>Selected ancestry</span>
               <span v-if="connectionKinds.has('adopted')"><i class="key-adopted"></i>Adopted</span>
               <span v-if="connectionKinds.has('maternal-name')"><i class="key-maternal"></i>Maternal surname</span>
+              <template v-if="hasConnectionData">
+                <span><i class="key-legal"></i>Adoptive or legal</span>
+                <span><i class="key-care"></i>Step or care</span>
+                <span><i class="key-cultural"></i>Cultural or social</span>
+                <span v-if="connectionLayer === 'origins'"><i class="key-gestational"></i>Gestational</span>
+                <span v-if="connectionLayer === 'research'"><i class="key-research"></i>Research claim</span>
+              </template>
               <span v-if="viewer"><i class="key-self"></i>You</span>
             </div>
             <div class="tree-workspace" :class="{ expanded: mode === 'tree' }">
@@ -169,8 +196,12 @@
                     <div v-for="(level, index) in generations.slice(1)" :key="level" class="track-guide"
                       :style="{ top: (rowY(index + 1) - treeMetrics.rowHeight / 2) + 'px' }"></div>
                     <svg class="bond-layer" :viewBox="'0 0 ' + layout.width + ' ' + layout.height" aria-hidden="true">
-                      <path v-for="edge in treeEdges" :key="edge.id" :d="edge.path" :class="[edge.kind, edge.bond, { traced: edge.active }]"
-                        :data-child="edge.childId" :data-parents="edge.parentIds?.join(' ')" :data-relationship="edge.relationshipId" />
+                      <g v-for="edge in treeEdges" :key="edge.id">
+                        <path :d="edge.path" :class="[edge.kind, edge.bond, { traced: edge.active }]"
+                          :data-child="edge.childId" :data-parents="edge.parentIds?.join(' ')" :data-relationship="edge.relationshipId" />
+                        <path v-if="edge.connectionIds?.length" :d="edge.path" class="connection-hit"
+                          @pointerdown.stop @click.stop="inspectConnections(edge.connectionIds)" />
+                      </g>
                     </svg>
                     <button v-for="node in treeNodes" :key="node.person.id" type="button" class="person-node"
                       :tabindex="node.person.id === focusablePersonId ? 0 : -1" :data-person="node.person.id"
@@ -199,8 +230,21 @@
                 </div>
               </div>
 
-              <aside v-if="mode === 'tree'" class="tree-inspector" aria-label="Selected person details">
-                <template v-if="selected">
+              <aside v-if="mode === 'tree'" class="tree-inspector" :aria-label="inspectedConnection ? 'Relationship inspector' : 'Selected person details'">
+                <template v-if="inspectedConnection">
+                  <button type="button" class="connection-back" @click="inspectedIds = []">Back to person</button>
+                  <div class="eyebrow">Relationship inspector</div>
+                  <label v-if="inspectedOptions.length > 1" class="connection-choice">
+                    Connection
+                    <select v-model="inspectedId">
+                      <option v-for="item in inspectedOptions" :key="item.id" :value="item.id">{{ connectionOptionLabel(item) }}</option>
+                    </select>
+                  </label>
+                  <ConnectionDetails :connection="inspectedConnection" :from-name="personName(inspectedConnection.fromPersonId)"
+                    :to-name="personName(inspectedConnection.toPersonId)" :editable="editingRecords && inspectedConnection.canEdit"
+                    :sibling-label="selectedSiblingBasis" @edit="editConnection(inspectedConnection)" @person="selectConnectionPerson" />
+                </template>
+                <template v-else-if="selected">
                   <div class="eyebrow">Selected person</div>
                   <div class="inspector-avatar" :class="tone(selected)"><AvatarFace :person="selected" :show-totem="false" /></div>
                   <h3>{{ fullName(selected) }}</h3>
@@ -212,7 +256,18 @@
                       <dd>{{ placeLabel(selectedPlace) }}</dd>
                     </div>
                   </dl>
-                  <div v-for="group in immediateFamily" :key="group.label" class="record-family">
+                  <div v-if="hasConnectionData" class="record-family">
+                    <span class="eyebrow">Connections</span>
+                    <button v-for="item in personConnections.slice(0, 6)" :key="item.id" type="button" @click="inspectConnections([item.id])">
+                      {{ connectionTitle(item, preferFamilyTerms) }} · {{ connectedName(item) }}
+                    </button>
+                    <span v-if="!personConnections.length" class="unrecorded">None recorded in this layer</span>
+                    <button v-if="personConnections.length > 6" type="button" @click="connectionListOpen = true">View all connections</button>
+                    <button v-if="editingTree && canEditRecords" type="button" @click="openConnectionEditor(selected)">
+                      <Icon name="plus" :size="14" /> Add connection
+                    </button>
+                  </div>
+                  <div v-for="group in hasConnectionData ? [] : immediateFamily" :key="group.label" class="record-family">
                     <span class="eyebrow">{{ group.label }}</span>
                     <button v-for="relative in group.members" :key="relative.id" type="button" @click="chooseRelative(relative)">
                       {{ fullName(relative) }} <Icon name="next" :size="12" />
@@ -385,6 +440,9 @@
           <div class="selected-name"><span class="eyebrow">Selected person</span><strong>{{ fullName(selected) }}</strong></div>
           <span class="ribbon-fact"><Icon name="layers" :size="15" />Generation {{ roman(selected.generation) }}</span>
           <span v-if="selectedPlace" class="ribbon-fact"><Icon name="pin" :size="15" />{{ selectedPlace.name }}</span>
+          <button v-if="inspectedConnection" type="button" class="text-button" aria-haspopup="dialog" @click="connectionInspectorOpen = true">
+            <Icon name="link" :size="15" />{{ inspectedConnection.label }}
+          </button>
           <button type="button" class="text-button" aria-haspopup="dialog" @click="openTreeRecord(selected)">
             <Icon name="user" :size="15" />View record
           </button>
@@ -486,9 +544,41 @@
     <PersonDetailsDialog v-model:open="profileOpen" :person-id="profilePersonId"
       :tree-id="archive?.treeId ?? null" :office-tree-id="officeTreeId" :can-edit="editingRecords && canEditRecords"
       :can-submit-changes="editingRecords && canSubmitChanges" :can-add-memory="canAddMemory"
-      show-edit-actions @add-relative="openAddRelative" />
+      show-edit-actions :use-connection-editor="hasConnectionData"
+      @add-relative="openAddRelative" @link-relative="openAddRelative('existing')" />
     <AddPersonDialog v-model:open="relativeOpen" :tree-id="officeTreeId" :relative-to="relativeTarget"
       :initial-relationship="initialRelationship" />
+    <AppDialog v-model:open="connectionListOpen" :title="selected ? fullName(selected) + ' · Connections' : 'Connections'" size="small">
+      <template #body>
+        <div class="dialog-members">
+          <button v-for="item in personConnections" :key="item.id" type="button" @click="chooseListedConnection(item)">
+            <span>{{ connectionTitle(item, preferFamilyTerms) }}<small class="member-residence">{{ connectedName(item) }}</small></span>
+            <Icon name="next" :size="15" />
+          </button>
+          <p v-if="!personConnections.length">No connections recorded in this layer.</p>
+        </div>
+      </template>
+      <template v-if="editingRecords && canEditRecords && selected" #footer>
+        <UButton class="dialog-primary" @click="openConnectionEditor(selected)"><Icon name="plus" /> Add connection</UButton>
+      </template>
+    </AppDialog>
+    <AppDialog v-model:open="connectionInspectorOpen" title="Relationship inspector" size="small">
+      <template #body>
+        <label v-if="inspectedOptions.length > 1" class="connection-choice">
+          Connection
+          <select v-model="inspectedId">
+            <option v-for="item in inspectedOptions" :key="item.id" :value="item.id">{{ connectionOptionLabel(item) }}</option>
+          </select>
+        </label>
+        <ConnectionDetails v-if="inspectedConnection" :connection="inspectedConnection" :from-name="personName(inspectedConnection.fromPersonId)"
+          :to-name="personName(inspectedConnection.toPersonId)" :editable="editingRecords && inspectedConnection.canEdit"
+          :sibling-label="selectedSiblingBasis" @edit="editConnection(inspectedConnection)" @person="selectConnectionPerson" />
+      </template>
+    </AppDialog>
+    <FamilyConnectionDialog v-model:open="connectionEditOpen" :anchor-id="editorAnchorId" :people="people"
+      :connections="allConnections" :tree-id="officeTreeId" :connection="editingConnection"
+      :allow-private="!!archive?.canUsePrivateConnections" :initial-source="editorSource" :initial-role="editorRole"
+      :initial-direction="editorDirection" @saved="refreshConnections" />
     <div class="sr" aria-live="polite">
       <template v-if="selected">Selected {{ fullName(selected) }}<template v-if="selectedPlace">, {{ selectedPlace.name }}</template>.</template>
     </div>
@@ -501,6 +591,7 @@ import { useLookupOptions } from '~/composables/usePortalLookups'
 const themeOptions = useLookupOptions('tree-themes', [{ value: 'familyid', label: 'Family iD' }, { value: 'heritage', label: 'Heritage' }])
 
 import { formatBirthDate } from '~/utils/birthDate'
+import { useQueryClient } from '@tanstack/vue-query'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRef, watch, type PropType } from 'vue'
 import { useState } from '#imports'
 import {
@@ -510,6 +601,11 @@ import {
 import { geoInterpolate } from 'd3'
 import { treeApiFactory } from './api'
 import { partnerKey } from './api/explorer'
+import { activeOn, connectionLayers, connectionTitle, displayedInLayer, privateLayer, siblingBasis,
+  type ConnectionLayer, type ConnectionRecord, type ConnectionRole } from './api/connections'
+import { connectionPaths } from './connectionPaths'
+import ConnectionDetails from './ConnectionDetails.vue'
+import FamilyConnectionDialog from '~/components/Dialogs/FamilyConnectionDialog.vue'
 import AddPersonDialog from '~/components/Dialogs/AddPersonDialog.vue'
 import PersonDetailsDialog from '~/components/Dialogs/PersonDetailsDialog.vue'
 import type { ExplorerPerson, ExplorerPlace, ExplorerTheme, ExplorerView, RelationshipBond, RelativeTarget, RelativeType, ResidenceKind, TreeMode } from './api/types'
@@ -553,6 +649,23 @@ const registerGeneration = ref(1)
 const registerQuery = ref('')
 const legendOpen = ref(true)
 const connections = ref(true)
+const connectionLayer = ref<ConnectionLayer>('family')
+const ancestryFocus = ref<'all' | 'maternal' | 'paternal'>('all')
+const connectionDate = ref('')
+const showHistory = ref(false)
+const preferFamilyTerms = ref(true)
+const connectionListOpen = ref(false)
+const connectionInspectorOpen = ref(false)
+const connectionEditOpen = ref(false)
+const inspectedIds = ref<string[]>([])
+const inspectedId = ref<string | null>(null)
+const editingConnection = ref<ConnectionRecord | null>(null)
+const editorAnchorId = ref('')
+const editorSource = ref<'existing' | 'new'>('existing')
+const editorDirection = ref<'anchor' | 'other'>('other')
+const editorRole = ref<ConnectionRole>('parent')
+const queryClient = useQueryClient()
+const toast = useToast()
 const selectedId = ref<string | null>(null)
 const selectedPlaceId = ref<string | null>(null)
 const recordId = ref<string | null>(null)
@@ -567,7 +680,8 @@ const recordOpen = ref(false)
 const camera = reactive({ lat: 10, lon: 16, zoom: 1 })
 
 const officeTreeId = toRef(props, 'officeTreeId')
-const { data: archive, isPending, isError, error, refetch } = treeApiFactory.queries.useExplorer(toRef(props, 'illustrative'), officeTreeId)
+const serverLayer = computed(() => privateLayer(connectionLayer.value) ? connectionLayer.value : 'family')
+const { data: archive, isPending, isError, error, refetch } = treeApiFactory.queries.useExplorer(toRef(props, 'illustrative'), officeTreeId, serverLayer)
 const errorStatus = computed(() => (error.value as { status?: number } | null)?.status)
 const loadError = computed(() => {
   if (errorStatus.value === 401) return 'Sign in to view your family records.'
@@ -577,6 +691,21 @@ const loadError = computed(() => {
 })
 
 const people = computed(() => archive.value?.people ?? [])
+const hasConnectionData = computed(() => !!archive.value?.connections)
+const allConnections = computed(() => archive.value?.connections ?? [])
+const layerOptions = computed(() => connectionLayers.filter(item =>
+  !['private', 'research'].includes(item.value) || archive.value?.canUsePrivateConnections))
+const visibleConnections = computed(() => allConnections.value.filter(item =>
+  displayedInLayer(item, connectionLayer.value) &&
+  (showHistory.value || item.fields.role === 'partner' && !connectionDate.value || activeOn(item.fields, connectionDate.value))))
+const personConnections = computed(() => visibleConnections.value.filter(item =>
+  item.fromPersonId === selectedId.value || item.toPersonId === selectedId.value))
+const inspectedOptions = computed(() => visibleConnections.value.filter(item => inspectedIds.value.includes(item.id)))
+const inspectedConnection = computed(() => inspectedOptions.value.find(item => item.id === inspectedId.value) ?? inspectedOptions.value[0])
+const selectedSiblingBasis = computed(() => {
+  const item = inspectedConnection.value
+  return item?.fields.role === 'sibling' ? siblingBasis(item.fromPersonId, item.toPersonId, allConnections.value) : null
+})
 const places = computed(() => archive.value?.places ?? [])
 const peopleById = computed(() => new Map(people.value.map(person => [person.id, person])))
 const placesById = computed(() => new Map(places.value.map(place => [place.id, place])))
@@ -601,9 +730,16 @@ const showLocationDetails = computed(() => view.value === 'atlas' || (view.value
 const editingRecords = computed(() => canSwitchEditMode.value && (showTree.value || view.value === 'register') && interactionMode.value === 'edit')
 const editingTree = computed(() => editingRecords.value && showTree.value)
 
-watch(() => archive.value?.treeId, () => {
+let openedTreeId: string | null = null
+watch(() => archive.value?.treeId, id => {
+  if (!id || id === openedTreeId) return
+  openedTreeId = id
   interactionMode.value = props.officeTreeId ? 'edit' : 'view'
   profileOpen.value = false
+})
+watch(connectionLayer, () => {
+  inspectedIds.value = []
+  connectionInspectorOpen.value = false
 })
 watch(canViewProfiles, allowed => { if (!allowed) profileOpen.value = false })
 watch(editingRecords, enabled => { if (!enabled) relativeOpen.value = false })
@@ -758,6 +894,7 @@ const residentsByPlace = computed(() => {
   const byPlace = new Map<string, Resident[]>()
   for (const person of matchingPeople.value) {
     for (const residence of person.residences) {
+      if (connectionDate.value && !activeOn(residence, connectionDate.value)) continue
       const residents = byPlace.get(residence.placeId) ?? []
       const existing = residents.at(-1)
       if (existing?.person.id === person.id) {
@@ -796,6 +933,7 @@ const unmappedPlaceCount = computed(() => mapPlaces.value.length - mappedPlaces.
 const hasApproximatePlaces = computed(() => mappedPlaces.value.some(({ place }) => place.approximate))
 
 watch(archive, (next, previous) => {
+  if (!next) return
   const previousPlace = previous?.places.find(place => place.id === selectedPlaceId.value)
   const person = selected.value ?? viewer.value ?? people.value[0]
   selectedId.value = person?.id ?? null
@@ -815,7 +953,7 @@ watch(archive, (next, previous) => {
 }, { immediate: true })
 
 watch([matchingPeople, mapPlaces, showLocationDetails, view], ([matches, groups, locationDetails, currentView]) => {
-  if (currentView === 'register') return
+  if (currentView === 'register' || isPending.value) return
   if (!matches.length) {
     selectedId.value = null
     selectedPlaceId.value = null
@@ -887,7 +1025,7 @@ function openRecord(person: ExplorerPerson, atPlace: string | null = null) {
 }
 
 function openTreeRecord(person: ExplorerPerson) {
-  if (!canViewProfiles.value) return openRecord(person)
+  if (!canViewProfiles.value || person.isPrivateRecord) return openRecord(person)
   selectPerson(person)
   recordOpen.value = false
   profilePersonId.value = person.id
@@ -899,9 +1037,13 @@ function chooseRelative(person: ExplorerPerson) {
   if (editingTree.value) openTreeRecord(person)
 }
 
-async function openAddRelative() {
+async function openAddRelative(source: 'new' | 'existing' = 'new') {
   const target = peopleById.value.get(profilePersonId.value ?? '')
-  if (target) await openRelativeFor(target)
+  if (!target) return
+  if (!hasConnectionData.value) return openRelativeFor(target)
+  profileOpen.value = false
+  await nextTick()
+  await openConnectionEditor(target, undefined, source)
 }
 
 function openStandalonePerson() {
@@ -913,6 +1055,12 @@ function openStandalonePerson() {
 
 async function openRelativeFor(target: ExplorerPerson, relationship?: RelativeType) {
   if (!editingRecords.value || !canEditRecords.value) return
+  if (hasConnectionData.value) {
+    profileOpen.value = false
+    await nextTick()
+    openConnectionEditor(target, relationship)
+    return
+  }
 
   relativeTarget.value = {
     id: target.id, name: fullName(target), totemKey: target.totemKey, profileImageUrl: target.profileImageUrl, gender: target.gender,
@@ -922,6 +1070,70 @@ async function openRelativeFor(target: ExplorerPerson, relationship?: RelativeTy
   profileOpen.value = false
   await nextTick()
   relativeOpen.value = true
+}
+
+function personName(id: string) {
+  const person = peopleById.value.get(id)
+  return person ? fullName(person) : ''
+}
+
+function connectedName(item: ConnectionRecord) {
+  return personName(item.fromPersonId === selectedId.value ? item.toPersonId : item.fromPersonId)
+}
+
+function connectionOptionLabel(item: ConnectionRecord) {
+  return [personName(item.fromPersonId), connectionTitle(item, preferFamilyTerms.value), personName(item.toPersonId)].join(' · ')
+}
+
+function inspectConnections(ids: string[]) {
+  inspectedIds.value = ids
+  inspectedId.value = ids[0] ?? null
+  if (mode.value !== 'tree') connectionInspectorOpen.value = true
+}
+
+async function chooseListedConnection(item: ConnectionRecord) {
+  connectionListOpen.value = false
+  await nextTick()
+  inspectConnections([item.id])
+}
+
+function selectConnectionPerson(id: string) {
+  const person = peopleById.value.get(id)
+  if (!person) return
+  inspectedIds.value = []
+  connectionInspectorOpen.value = false
+  centrePerson(person)
+}
+
+async function openConnectionEditor(person: ExplorerPerson, relationship?: RelativeType, source: 'new' | 'existing' = relationship ? 'new' : 'existing') {
+  editorAnchorId.value = person.id
+  editingConnection.value = null
+  editorSource.value = source
+  editorRole.value = relationship === 'Partner' ? 'partner' : relationship === 'Sibling' ? 'sibling' : 'parent'
+  editorDirection.value = relationship === 'Child' ? 'anchor' : 'other'
+  connectionListOpen.value = false
+  await nextTick()
+  connectionEditOpen.value = true
+}
+
+async function editConnection(item: ConnectionRecord) {
+  if (!editingRecords.value || !item.canEdit) return
+  editorAnchorId.value = item.fromPersonId
+  editingConnection.value = item
+  connectionInspectorOpen.value = false
+  await nextTick()
+  connectionEditOpen.value = true
+}
+
+async function refreshConnections(result: { personId?: string | null }) {
+  inspectedIds.value = []
+  await Promise.all(['tree', 'people', 'dashboard', 'activity', 'person'].map(key =>
+    queryClient.invalidateQueries({ queryKey: [key] })))
+  if (result.personId) {
+    const person = peopleById.value.get(result.personId)
+    if (person) centrePerson(person)
+  }
+  toast.add({ title: 'Relationship saved' })
 }
 
 function openPlaceRecords() {
@@ -962,10 +1174,29 @@ function lineage(person: ExplorerPerson) {
   while (ancestor && !seen.has(ancestor.id)) {
     path.unshift(ancestor)
     seen.add(ancestor.id)
-    const parentId: string | undefined = ancestor.parentIds[0]
+    const parentId: string | undefined = ancestorIds(ancestor.id)[0]
     ancestor = parentId ? peopleById.value.get(parentId) : undefined
   }
   return path
+}
+
+const ancestryRecords = computed(() => {
+  const connections = hasConnectionData.value ? visibleConnections.value : []
+  const graph = new Map<string, ConnectionRecord[]>()
+  for (const connection of connections) {
+    if (!connection.isParentage || !activeOn(connection.fields, connectionDate.value)) continue
+    const list = graph.get(connection.toPersonId) ?? []
+    list.push(connection)
+    graph.set(connection.toPersonId, list)
+  }
+  return graph
+})
+
+function ancestorIds(id: string) {
+  if (!hasConnectionData.value) return peopleById.value.get(id)?.parentIds ?? []
+  const available = ancestryRecords.value.get(id) ?? []
+  return [...new Set(available.filter(record => ancestryFocus.value === 'all' || id !== selectedId.value ||
+    record.fields.side === ancestryFocus.value).map(record => record.fromPersonId))]
 }
 
 const selectedLineage = computed(() => selected.value ? lineage(selected.value) : [])
@@ -976,7 +1207,7 @@ const ancestors = computed(() => {
     const id = pending.pop()!
     if (visited.has(id)) continue
     visited.add(id)
-    pending.push(...(peopleById.value.get(id)?.parentIds ?? []))
+    pending.push(...ancestorIds(id))
   }
   return visited
 })
@@ -1123,13 +1354,14 @@ const treeNodes = computed(() => people.value.flatMap(person => {
 
 interface TreeEdge {
   id: string
-  kind: 'parent' | 'partner' | 'partner-stripe' | 'sibling'
+  kind: 'parent' | 'partner' | 'partner-stripe' | 'sibling' | 'connection'
   bond?: RelationshipBond
   path: string
   active: boolean
   childId?: string
   parentIds?: string[]
   relationshipId?: string
+  connectionIds?: string[]
 }
 
 const connectionKinds = computed(() => new Set(Object.values(archive.value?.relationshipBonds ?? {})))
@@ -1152,6 +1384,9 @@ function childConnector(from: Point, to: Point, union: boolean) {
 
 const treeEdges = computed(() => {
   const positions = treePositions.value
+  if (hasConnectionData.value)
+    return connectionPaths(visibleConnections.value, positions, ancestors.value, inspectedConnection.value?.id ?? null,
+      treeMetrics.rowHeight, treeMetrics.avatarRadius)
   const edges: TreeEdge[] = []
   for (const person of people.value) {
     const from = positions.get(person.id)
@@ -1237,8 +1472,8 @@ const quickRelationships = computed<RelativeType[]>(() => {
   const person = selected.value
   if (!person || !editingTree.value || !canEditRecords.value) return []
   const choices: RelativeType[] = []
-  if (person.parentIds.length < 2) choices.push('Parent')
-  if (!person.partnerIds.length) choices.push('Partner')
+  if (hasConnectionData.value || person.parentIds.length < 2) choices.push('Parent')
+  if (hasConnectionData.value || !person.partnerIds.length) choices.push('Partner')
   choices.push('Sibling', 'Child')
   return choices
 })
@@ -1450,6 +1685,7 @@ function chooseNode(event: MouseEvent, person: ExplorerPerson) {
   const clicked = event.detail === 0 || !suppressNodeClick
   suppressNodeClick = false
   if (!clicked) return
+  inspectedIds.value = []
   if (editingTree.value) openTreeRecord(person)
   else selectPerson(person)
 }
@@ -3848,7 +4084,7 @@ tr.chosen td:first-child {
 .tree-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .track-guide { position: absolute; height: 0; left: -100vw; right: -100vw; pointer-events: none; border-top: 1px solid var(--grid-line); }
 .bond-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.bond-layer path { stroke: var(--parent-line); stroke-width: 1.45; fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.bond-layer path { stroke: var(--parent-line); stroke-width: 1.45; fill: none; stroke-linecap: round; stroke-linejoin: miter; vector-effect: non-scaling-stroke; }
 .bond-layer path.partner { stroke: var(--partners); stroke-width: 3.1; }
 .bond-layer path.traced { stroke: var(--accent); stroke-width: 2.5; }
 .bond-layer path.partner.traced { stroke-width: 3.7; }
@@ -3856,6 +4092,27 @@ tr.chosen td:first-child {
 .bond-layer path.maternal-name { stroke-dasharray: 13 6 2 6; }
 .bond-layer path.partner-stripe { stroke: var(--canvas); stroke-width: 1.15; }
 .bond-layer path.sibling { stroke: var(--parent-line); stroke-dasharray: 4 5; }
+.bond-layer path.connection-hit { stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+.bond-layer path.connection-hit:hover { stroke: color-mix(in srgb,var(--accent) 20%, transparent); }
+.bond-layer path.legal-edge { stroke-dasharray: 10 5; stroke: #73538e; }
+.bond-layer path.care-edge { stroke-dasharray: 2 5; stroke: #36716b; }
+.bond-layer path.cultural-edge { stroke-dasharray: 2 4 8 4; stroke: #556d49; }
+.bond-layer path.gestational-edge { stroke-dasharray: 11 5 2 5; stroke: #92581e; }
+.bond-layer path.research-edge { stroke-dasharray: 5 5; stroke: #9c681a; }
+.bond-layer path.past-partner { stroke-dasharray: 5 5; stroke-width: 1.7; }
+.bond-layer path.traced:not(.partner-stripe) { stroke: var(--accent); }
+.bond-legend :is(.key-legal,.key-care,.key-cultural,.key-gestational,.key-research) { background: none; border-top: 2px dashed; }
+.bond-legend .key-legal { color: #73538e; }
+.bond-legend .key-care { color: #36716b; border-top-style: dotted; }
+.bond-legend .key-cultural { color: #556d49; }
+.bond-legend .key-gestational, .bond-legend .key-research { color: #92581e; }
+.connection-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; margin-top: 10px; }
+.connection-date, .connection-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary); }
+.connection-date input, .connection-choice select { border: 1px solid var(--portal-border); border-radius: 8px; padding: 5px 8px; background: var(--portal-panel); color: var(--portal-ink); }
+.connection-check input { accent-color: var(--brand); }
+.connection-choice { display: grid; gap: 5px; font-size: 12px; min-width: 0; }
+.connection-choice select { width: 100%; }
+.connection-back { width: fit-content; color: var(--brand); font-size: 12px; text-decoration: underline; }
 .bond-layer path.sibling.adopted { stroke-dasharray: 12 8; }
 .bond-layer path.sibling.maternal-name { stroke-dasharray: 13 6 2 6; }
 .relative-commands { position: absolute; z-index: 2; pointer-events: none; }
