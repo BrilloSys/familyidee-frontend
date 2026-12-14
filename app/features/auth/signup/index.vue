@@ -55,6 +55,7 @@ import SocialSignInButtons from '../SocialSignInButtons.vue'
 import FirstLeafFields from '~/features/onboarding/FirstLeafFields.vue'
 import { clearLeafDraft, emptyLeaf, readLeafDraft, saveLeafDraft } from '~/features/onboarding/draft'
 import { completeResidence } from '~/utils/residenceSearch'
+import { navigateTo, useAsyncData, useRoute, useState } from '#app'
 
 interface SignupPolicy { version: string; privacyUrl: string; termsUrl: string; usageUrl: string }
 

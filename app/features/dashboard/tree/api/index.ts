@@ -5,7 +5,6 @@ import { toExplorerArchive, withResidenceCoordinates } from './explorer'
 import type {
   TreeResponse,
   ExplorerArchive,
-  DashboardSummary,
   CreatePersonPayload,
   AddPersonResponse,
   PersonListItem,
@@ -34,7 +33,7 @@ const useDashboardSummary = () =>
   useQuery({
     queryKey: ['dashboard', 'summary'],
     queryFn: () =>
-      useWretch('base').url('/api/dashboard/summary').get().json<DashboardSummary>(),
+      useWretch('base').url('/api/dashboard/summary').get().json(),
     enabled: import.meta.client,
     retry: false,
   })

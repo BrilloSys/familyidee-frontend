@@ -1,3 +1,4 @@
+
 <template>
   <section>
     <h1 class="auth-title">Welcome back</h1>
@@ -7,28 +8,63 @@
 
     <form class="space-y-3" @submit.prevent="signIn">
       <UFormField label="Email" required>
-        <UInput v-model="email" required type="email" autocomplete="username" class="w-full" />
+        <UInput
+          v-model="email"
+          required
+          type="email"
+          autocomplete="username"
+          class="w-full"
+        />
       </UFormField>
 
       <UFormField label="Password" required>
-        <UInput v-model="password" required :type="showPassword ? 'text' : 'password'"
-          autocomplete="current-password" class="w-full">
+        <UInput
+          v-model="password"
+          required
+          :type="showPassword ? 'text' : 'password'"
+          autocomplete="current-password"
+          class="w-full"
+        >
           <template #trailing>
-            <button type="button" class="auth-link text-xs font-semibold" :aria-label="showPassword ? 'Hide password' : 'Show password'"
-              @click="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
+            <button
+              type="button"
+              class="auth-link text-xs font-semibold"
+              :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              @click="showPassword = !showPassword"
+            >
+              {{ showPassword ? 'Hide' : 'Show' }}
+            </button>
           </template>
         </UInput>
       </UFormField>
 
       <div class="flex flex-wrap items-center justify-between gap-2 py-2">
         <UCheckbox v-model="rememberMe" label="Remember for 30 days" />
-        <NuxtLink to="/auth/forgot-password" class="auth-link text-sm font-medium">Forgot password</NuxtLink>
+
+        <NuxtLink
+          to="/auth/forgot-password"
+          class="auth-link text-sm font-medium"
+        >
+          Forgot password
+        </NuxtLink>
       </div>
 
-      <p v-if="errorMessage" role="alert" class="text-sm text-error">{{ errorMessage }}</p>
+      <p
+        v-if="errorMessage"
+        role="alert"
+        class="text-sm text-error"
+      >
+        {{ errorMessage }}
+      </p>
 
-      <UButton type="submit" :loading="isLoading" :disabled="isLoading || !email.trim() || !password"
-        class="auth-primary">Sign in</UButton>
+      <UButton
+        type="submit"
+        :loading="isLoading"
+        :disabled="isLoading || !email.trim() || !password"
+        class="auth-primary"
+      >
+        Sign in
+      </UButton>
     </form>
   </section>
 </template>
@@ -77,6 +113,27 @@ async function signIn() {
     const data = await response.json().catch(() => null);
 
     if (!response.ok) {
+      // An unverified account has been sent a fresh verification code.
+      if (data?.code === "EmailNotVerified" ||
+          data?.requiresEmailVerification === true) {
+
+        toast.add({
+          title: "Email verification required",
+          description: data?.message ||
+            "We've sent a new verification code to your email address.",
+          color: "warning"
+        });
+
+        await router.push({
+          path: "/auth/verify-registration",
+          query: {
+            email: data?.email || email.value.trim()
+          }
+        });
+
+        return;
+      }
+
       throw new Error(
         data?.message ||
         data?.detail ||

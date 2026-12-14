@@ -477,12 +477,12 @@
                         <div class="flex items-center justify-between">
                             <label class="block text-[10.5px] text-[var(--portal-muted)] uppercase">Totem</label>
                             <button
-                                v-if="canEdit"
+                                v-if="canMakeChanges"
                                 type="button"
                                 class="text-[11px] font-semibold text-[var(--portal-accent)] hover:underline cursor-pointer"
                                 @click="showNewTotemInput = !showNewTotemInput"
                             >
-                                {{ showNewTotemInput ? 'Pick from list' : '+ New totem' }}
+                                {{ showNewTotemInput ? 'Pick from list' : (canEdit ? '+ New totem' : '+ Request new totem') }}
                             </button>
                         </div>
 
@@ -497,15 +497,33 @@
                             />
                         </div>
 
-                        <div v-else-if="canEdit" class="space-y-2">
-                            <UInput v-model="customTotemForm.vernac" placeholder="Clan / Vernacular name (e.g. Mokoena / Ndlovu)" class="w-full" />
+                        <div v-else-if="canMakeChanges" class="space-y-2">
+                            <UInput
+                                v-model="customTotemForm.vernac"
+                                placeholder="Clan / Vernacular name (required)"
+                                class="w-full"
+                            />
                             <div class="grid grid-cols-2 gap-2">
                                 <UInput v-model="customTotemForm.englishName" placeholder="English name (optional)" class="w-full" />
                                 <UInput v-model="customTotemForm.meaning" placeholder="Meaning (optional)" class="w-full" />
                             </div>
+
+                            <p v-if="!canEdit" class="text-xs text-[var(--portal-muted)]">
+                                Your totem request will be sent to the tree owner for approval. The totem directory will only be updated after approval.
+                            </p>
+
+                            <p v-if="saveError" class="text-xs text-red-600">{{ saveError }}</p>
+
                             <div class="flex justify-end">
-                                <UButton type="button" size="xs" :loading="isCreatingTotem" class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-full px-3 cursor-pointer" @click="createCustomTotem">
-                                    Save totem
+                                <UButton
+                                    type="button"
+                                    size="xs"
+                                    :loading="isCreatingTotem || isRequestingTotem"
+                                    :disabled="!customTotemForm.vernac.trim() || isCreatingTotem || isRequestingTotem"
+                                    class="bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white rounded-full px-3 cursor-pointer"
+                                    @click="canEdit ? createCustomTotem() : requestTotem()"
+                                >
+                                    {{ canEdit ? 'Save totem' : 'Submit totem request' }}
                                 </UButton>
                             </div>
                         </div>
@@ -570,6 +588,7 @@ import {
     useIndigenousLanguage,
     type LineageSideKey
 } from '~/composables/useIndigenousLanguage'
+import type { TreeLocation } from '~/features/dashboard/tree/api/types'
 
 const { selectedLanguageCode, findTerm } = useIndigenousLanguage()
 
@@ -623,7 +642,7 @@ type Gender = 'Male' | 'Female' | 'Other'
 
 interface TotemOption {
     id?: string
-    englishName: string
+    englishName?: string | null
     vernac: string
     meaning?: string | null
     isCustom?: boolean
@@ -667,8 +686,6 @@ interface PersonRelationshipItem {
     }
 }
 
-
-
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ addRelative: [] }>()
 
@@ -710,6 +727,7 @@ const editing = ref(false)
 const saveError = ref('')
 const showNewTotemInput = ref(false)
 const isCreatingTotem = ref(false)
+const isRequestingTotem = ref(false)
 
 const showAddMemory = ref(false)
 const memoryEditor = ref<HTMLFormElement | null>(null)
@@ -768,9 +786,16 @@ const form = ref(emptyForm())
 let originalBirth = emptyBirthDate()
 const royalStatuses = useLookupOptions<string>('royal-lineage', ['Unspecified', 'Yes', 'No'])
 const genderChoices = useLookupOptions('genders', ['Male', 'Female', 'Other'])
+
 const profileGenders = computed(() => genderChoices.value
-    .filter(option => ['Male', 'Female', 'Other'].includes(option.value))
-    .map(option => ({ label: option.label, value: option.value as Gender })))
+    .filter((option: { label: string; value: string }) =>
+        ['Male', 'Female', 'Other'].includes(option.value)
+    )
+    .map((option: { label: string; value: string }) => ({
+        label: option.label,
+        value: option.value as Gender,
+    })))
+
 
 // Family relationships
 
@@ -794,7 +819,12 @@ const relationshipForm = ref({
 
 const linkTypes = ['Parent', 'Child', 'Spouse', 'Sibling']
 const relationshipOptions = useLookupOptions('relationships', linkTypes)
-const relationshipTypeItems = computed(() => relationshipOptions.value.filter(option => linkTypes.includes(option.value)))
+const relationshipTypeItems = computed(() =>
+  relationshipOptions.value.filter(
+    (option: { label: string; value: string }) =>
+      linkTypes.includes(option.value)
+  )
+)
 const lineageSideItems = useLookupOptions('lineage-sides', [
     { label: 'Maternal side', value: 'Maternal' },
     { label: 'Paternal side', value: 'Paternal' },
@@ -974,7 +1004,7 @@ async function saveRelationship(): Promise<void> {
 
             toast.add({
                 title: 'Relationship submitted',
-                description: 'Your relationship proposal is awaiting the tree owner’s approval.',
+                description: 'Your relationship proposal has been submitted and is pending the tree owner’s approval.',
                 color: 'success',
             })
         }
@@ -994,26 +1024,40 @@ async function saveRelationship(): Promise<void> {
 
 const currentLocation = computed(() => findResidence('current'))
 const historicalLocation = computed(() => findResidence('historical'))
-
 function findResidence(kind: 'current' | 'historical'): ResidenceValue | null {
-    const numericType = kind === 'current' ? 1 : 2
-    const location = person.value?.locations?.find(item => item.type === numericType ||
-        String(item.type).toLowerCase() === kind)
-    if (!location) return null
+  const numericType = kind === 'current' ? 1 : 2
 
-    return {
-        city: location.city ?? '', country: location.country ?? '', region: location.region,
-        countryCode: location.countryCode ?? undefined, placeId: location.placeId ?? undefined,
-        latitude: location.latitude || location.longitude ? location.latitude : undefined,
-        longitude: location.latitude || location.longitude ? location.longitude : undefined,
-    }
+const location = person.value?.locations?.find((item: TreeLocation) =>
+  Number(item.type) === numericType ||
+  String(item.type).toLowerCase() === kind
+)
+
+  if (!location) return null
+  return {
+  type: numericType,
+  city: location.city ?? '',
+  country: location.country ?? '',
+  region: location.region,
+  countryCode: location.countryCode ?? undefined,
+  placeId: location.placeId ?? undefined,
+  latitude:
+    location.latitude || location.longitude
+      ? location.latitude
+      : undefined,
+  longitude:
+    location.latitude || location.longitude
+      ? location.longitude
+      : undefined,
+}
 }
 
 // Totems
 
 const totemSelectItems = computed(() =>
     totems.value.map(totem => ({
-        label: `${totem.englishName} · ${totem.vernac}`,
+        label: totem.englishName?.trim()
+            ? `${totem.englishName} · ${totem.vernac}`
+            : totem.vernac,
         value: totem.vernac,
     }))
 )
@@ -1026,13 +1070,15 @@ const currentTotemDisplay = computed(() => {
 
     const matched = totems.value.find(totem =>
         totem.vernac.toLowerCase() === rawKey.toLowerCase() ||
-        totem.englishName.toLowerCase() === rawKey.toLowerCase()
+        totem.englishName?.toLowerCase() === rawKey.toLowerCase()
     )
 
     if (matched) {
         return {
-            title: `${matched.englishName} · ${matched.vernac}`,
-            subtitle: matched.meaning || 'Family totem',
+            title: matched.englishName?.trim()
+                ? `${matched.englishName} · ${matched.vernac}`
+                : matched.vernac,
+            subtitle: matched.meaning?.trim() || 'Family totem',
         }
     }
 
@@ -1050,18 +1096,32 @@ async function loadTotems(): Promise<void> {
             totems.value = response
         }
     } catch {
-        // Keep fallback list if endpoint isn't available.
+        // Keep the fallback list if the endpoint is unavailable.
+    }
+}
+
+function resetCustomTotemForm(): void {
+    customTotemForm.value = {
+        vernac: '',
+        englishName: '',
+        meaning: '',
     }
 }
 
 async function createCustomTotem(): Promise<void> {
-    if (!props.canEdit) return
+    if (!props.canEdit || isCreatingTotem.value) return
 
     const vernac = customTotemForm.value.vernac.trim()
-    if (!vernac) return
 
-    const englishName = customTotemForm.value.englishName.trim() || vernac
-    const meaning = customTotemForm.value.meaning.trim() || 'Custom family totem.'
+    if (!vernac) {
+        saveError.value = 'Enter the clan or vernacular name for the totem.'
+        return
+    }
+
+    if (!props.officeTreeId) {
+        saveError.value = 'Could not identify the family tree. Please refresh and try again.'
+        return
+    }
 
     isCreatingTotem.value = true
     saveError.value = ''
@@ -1073,37 +1133,90 @@ async function createCustomTotem(): Promise<void> {
             query: { treeId: props.officeTreeId },
             body: {
                 vernacularName: vernac,
-                englishName,
-                meaning,
+                englishName: customTotemForm.value.englishName.trim() || null,
+                meaning: customTotemForm.value.meaning.trim() || null,
             },
         })
 
-        if (!totems.value.some(totem =>
+        if (!created?.vernac) {
+            throw new Error('The server did not return the saved totem.')
+        }
+
+        const existingIndex = totems.value.findIndex(totem =>
             totem.vernac.toLowerCase() === created.vernac.toLowerCase()
-        )) {
+        )
+
+        if (existingIndex >= 0) {
+            totems.value.splice(existingIndex, 1, created)
+        } else {
             totems.value.push(created)
         }
 
         form.value.totemKey = created.vernac
-    } catch {
-        const localItem: TotemOption = {
-            vernac,
-            englishName,
-            meaning,
-            isCustom: true,
-        }
+        resetCustomTotemForm()
+        showNewTotemInput.value = false
 
-        if (!totems.value.some(totem =>
-            totem.vernac.toLowerCase() === vernac.toLowerCase()
-        )) {
-            totems.value.push(localItem)
-        }
-
-        form.value.totemKey = localItem.vernac
+        toast.add({
+            title: 'Totem added',
+            description: 'The totem has been added to the family tree.',
+            color: 'success',
+        })
+    } catch (err: any) {
+        saveError.value = errorMessage(err)
     } finally {
         isCreatingTotem.value = false
-        customTotemForm.value = { vernac: '', englishName: '', meaning: '' }
+    }
+}
+
+async function requestTotem(): Promise<void> {
+    if (!props.canSubmitChanges || props.canEdit || isRequestingTotem.value) return
+
+    const vernac = customTotemForm.value.vernac.trim()
+
+    if (!vernac) {
+        saveError.value = 'Enter the clan or vernacular name for the totem.'
+        return
+    }
+
+    if (!props.treeId) {
+        saveError.value = 'Could not identify the family tree. Please refresh and try again.'
+        return
+    }
+
+    isRequestingTotem.value = true
+    saveError.value = ''
+
+    try {
+        await $fetch('/api/changerequests', {
+            method: 'POST',
+            credentials: 'include',
+            body: {
+                targetType: 3,
+                targetId: null,
+                treeId: props.treeId,
+                proposedChanges: {
+                    operation: 'RequestTotem',
+                    totem: {
+                        vernacularName: vernac,
+                        englishName: customTotemForm.value.englishName.trim() || null,
+                        meaning: customTotemForm.value.meaning.trim() || null,
+                    },
+                },
+            },
+        })
+
+        resetCustomTotemForm()
         showNewTotemInput.value = false
+
+        toast.add({
+            title: 'Totem request submitted',
+            description: 'Your totem request has been submitted and is pending the family tree owner’s approval.',
+            color: 'success',
+        })
+    } catch (err: any) {
+        saveError.value = errorMessage(err)
+    } finally {
+        isRequestingTotem.value = false
     }
 }
 
@@ -1184,6 +1297,7 @@ function startEdit(): void {
         birthYear: p.birthYear?.toString() ?? '',
         birthDateDisplay: p.birthDateDisplay ?? 'full',
     }
+
     form.value = {
         ...originalBirth,
         firstName: p.firstName,
@@ -1200,6 +1314,7 @@ function startEdit(): void {
     }
 
     showNewTotemInput.value = false
+    resetCustomTotemForm()
     saveError.value = ''
     editing.value = true
 }
@@ -1229,6 +1344,7 @@ async function save(): Promise<void> {
 
     const currentChanged = JSON.stringify(form.value.currentResidence) !== JSON.stringify(currentLocation.value)
     const historicalChanged = JSON.stringify(form.value.historicalResidence) !== JSON.stringify(historicalLocation.value)
+
     if ((currentChanged && !completeResidence(form.value.currentResidence)) ||
         (historicalChanged && !completeResidence(form.value.historicalResidence))) {
         saveError.value = 'Choose a location or enter its city or town.'
@@ -1239,6 +1355,7 @@ async function save(): Promise<void> {
     const birthChanged = form.value.birthDate !== originalBirth.birthDate
         || form.value.birthYear !== originalBirth.birthYear
         || (Boolean(form.value.birthDate) && form.value.birthDateDisplay !== originalBirth.birthDateDisplay)
+
     const personChanges = {
         firstName: form.value.firstName.trim(),
         lastName: form.value.lastName.trim(),
@@ -1256,6 +1373,7 @@ async function save(): Promise<void> {
     }
 
     try {
+        // Tree owners update official records directly.
         if (props.canEdit) {
             await updatePerson({
                 id: person.value.id,
@@ -1268,7 +1386,8 @@ async function save(): Promise<void> {
                 description: 'The family member’s details have been updated.',
                 color: 'success',
             })
-        } else {
+        } else if (props.canSubmitChanges) {
+            // Every active non-owner member submits proposed changes for approval.
             await submitChangeRequest(
                 'UpdatePerson',
                 {
@@ -1287,9 +1406,11 @@ async function save(): Promise<void> {
 
             toast.add({
                 title: 'Changes submitted',
-                description: 'Your proposed changes are awaiting the tree owner’s approval.',
+                description: 'Your changes have been submitted and are pending the admin’s approval. The official family record will only change after approval.',
                 color: 'success',
             })
+        } else {
+            throw new Error('You do not have permission to submit changes to this family member.')
         }
 
         editing.value = false
@@ -1313,6 +1434,9 @@ watch(
             treePeople.value = []
             showRelationshipForm.value = false
             relationshipError.value = ''
+            showNewTotemInput.value = false
+            saveError.value = ''
+            resetCustomTotemForm()
         }
 
         if (!isOpen) {
@@ -1360,15 +1484,18 @@ const generationLabel = computed(() => {
     return `${number} ${number === 1 ? 'generation' : 'generations'} ${generation > 0 ? 'above' : 'below'} you`
 })
 
-const addedLabel = computed(() =>
-    person.value
-        ? new Date(person.value.createdAt).toLocaleDateString('en-ZA', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-        })
-        : ''
-)
+const addedLabel = computed(() => {
+    const createdAt = person.value?.createdAt
+
+    if (!createdAt) return ''
+
+    return new Date(createdAt).toLocaleDateString('en-ZA', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    })
+})
+
 
 const personMemories = computed<PersonMemoryItem[]>(() => {
     const serverList = ((person.value as any)?.memories ?? []) as PersonMemoryItem[]
@@ -1392,6 +1519,4 @@ watch(selectedLanguageCode, () => {
 })
 
 onMounted(loadTotems)
-
-
 </script>

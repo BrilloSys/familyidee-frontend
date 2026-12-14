@@ -102,6 +102,8 @@ import { treeApiFactory } from '~/features/dashboard/tree/api'
 import { useRecentActivity } from '~/features/dashboard/activity/api'
 import type { RelativeTarget, RelativeType, TreenNodeType } from '~/features/dashboard/tree/api/types'
 import { totemImage } from '~/utils/totemCatalog'
+import { useRoute } from 'vue-router'
+import { navigateTo, useAsyncData } from '#app'
 
 const route = useRoute()
 const { data: summary, isPending: summaryPending } = treeApiFactory.queries.useDashboardSummary()

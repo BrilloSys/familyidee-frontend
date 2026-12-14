@@ -1,6 +1,7 @@
 import countries from '../features/dashboard/tree/api/residence-countries.json' with { type: 'json' }
 
 export interface ResidenceValue {
+  type: number
   city: string
   country: string
   region?: string | null
