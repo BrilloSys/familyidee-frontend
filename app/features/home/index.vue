@@ -42,15 +42,7 @@
               fetchpriority="high"
               alt="Three generations looking through a family photo album together"
             />
-            <aside class="launch-totems" aria-labelledby="launch-totems-label">
-              <p id="launch-totems-label">Clan totems</p>
-              <ul>
-                <li v-for="totem in featuredTotems" :key="totem.vernac">
-                  <img :src="totemImage(totem.vernac)" :alt="totem.englishName" width="56" height="56" />
-                  {{ totem.vernac }}
-                </li>
-              </ul>
-            </aside>
+            <LaunchTotems />
           </div>
         </section>
       </UContainer>
@@ -65,10 +57,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ArrowRight } from 'lucide-vue-next'
 import { useSeoMeta } from '#imports'
 import { useSignupPolicy } from '~/composables/useSignupPolicy'
-import { builtInTotems, totemImage } from '~/utils/totemCatalog'
+import LaunchTotems from './LaunchTotems.vue'
 
 const { data: policyData } = useSignupPolicy()
-const featuredTotems = builtInTotems.filter(totem => ['ndlovu', 'iBhubesi', 'uKhozi', 'iMpala'].includes(totem.vernac))
 const launchDateTime = '2027-01-05T00:00:00+02:00'
 const launchTimestamp = Date.parse(launchDateTime)
 const secondsRemaining = ref(secondsUntilLaunch())
@@ -240,44 +231,6 @@ useSeoMeta({
   background-color: var(--color-terracotta-200);
   box-shadow: 0 16px 48px rgb(84 40 15 / 12%);
   object-fit: cover;
-}
-
-.launch-totems {
-  position: relative;
-  width: min(calc(100% - 1.5rem), 22rem);
-  margin-top: -2rem;
-  padding: 0.75rem 0.6rem;
-  border: 1px solid var(--portal-border);
-  border-radius: 1rem;
-  background-color: var(--portal-panel);
-  box-shadow: 0 6px 22px rgb(84 40 15 / 10%);
-  text-align: center;
-}
-
-.launch-totems p {
-  margin-bottom: 0.55rem;
-  color: var(--portal-brand);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.launch-totems ul {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.launch-totems li {
-  display: grid;
-  justify-items: center;
-  gap: 0.25rem;
-  color: var(--portal-muted);
-  font-size: 0.725rem;
-  font-weight: 600;
-}
-
-.launch-totems img {
-  width: clamp(2.3rem, 9vw, 2.85rem);
-  height: auto;
 }
 
 @media (min-width: 48rem) {
