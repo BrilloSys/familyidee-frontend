@@ -41,7 +41,9 @@
       <section v-else-if="!people.length" class="empty">
         <h1>{{ archive?.name || 'Family explorer' }}</h1>
         <p>Add a person to start exploring this tree.</p>
-        <UButton v-if="officeTreeId && canEditRecords" class="dialog-primary" @click="openStandalonePerson">Add a person</UButton>
+        <button v-if="officeTreeId && canEditRecords" type="button" class="solid" aria-haspopup="dialog" @click="openStandalonePerson">
+          <Icon name="plus" :size="15" /> Add person
+        </button>
         <NuxtLink v-else-if="!officeTreeId" class="solid" to="/people">Open People</NuxtLink>
       </section>
 
@@ -71,9 +73,10 @@
               <Icon name="edit" :size="14" /> Edit mode
             </button>
           </div>
-          <UButton v-if="officeTreeId && editingRecords && canEditRecords" size="sm" variant="outline" @click="openStandalonePerson">
-            <Plus :size="15" aria-hidden="true" /> Add a person
-          </UButton>
+          <button v-if="officeTreeId && editingRecords && canEditRecords" type="button" class="tree-add-button" aria-haspopup="dialog"
+            @click="openStandalonePerson">
+            <Icon name="plus" :size="13" /> Add person
+          </button>
         </div>
 
         <template v-if="view === 'linked'">
@@ -298,7 +301,7 @@
 
             <div v-if="quickRelationships.length && selected" class="relative-actions" role="group"
               :aria-label="'Add a relative of ' + fullName(selected)">
-              <button v-for="relationship in quickRelationships" :key="relationship" type="button" class="relative-command"
+              <button v-for="relationship in quickRelationships" :key="relationship" type="button" class="tree-add-button"
                 :aria-label="'Add ' + relationship.toLowerCase()" @click="openRelativeFor(selected, relationship)">
                 <Icon name="plus" :size="13" />{{ relationship }}
               </button>
@@ -4119,9 +4122,9 @@ tr.chosen td:first-child {
   font-size: 11px; font-weight: 650; pointer-events: none; }
 .sibling-selection i { display: inline-block; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: var(--accent); }
 .relative-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
-.relative-command { display: inline-flex; align-items: center; gap: 4px; min-height: 33px; padding: 4px 9px; border: 1px solid var(--border);
+.tree-add-button { display: inline-flex; align-items: center; gap: 4px; min-height: 33px; padding: 4px 9px; border: 1px solid var(--border);
   border-radius: 8px; background: var(--card); color: var(--deep); font-size: 12px; font-weight: 650; }
-.relative-command:hover, .relative-command:focus-visible { background: var(--soft); }
+.tree-add-button:hover, .tree-add-button:focus-visible { background: var(--soft); }
 .person-node { position: absolute; transform: translate(-50%, calc(var(--avatar-size) / -2)); border: 0; padding: 0; width: 142px; background: transparent; min-height: var(--avatar-size); display: flex; flex-direction: column; align-items: center; color: var(--text); line-height: 1; cursor: pointer; touch-action: none; }
 .person-node:focus-visible { outline: none; }
 .avatar-disc { position: relative; display: grid; place-items: center; width: var(--avatar-size); height: var(--avatar-size); border: 2px solid var(--rim); border-radius: 50%; color: var(--fg); background: var(--fill); box-shadow: 0 0 0 3px var(--canvas), inset 0 0 0 4px color-mix(in srgb,var(--card) 58%,transparent); font: 690 28px/1 var(--display); letter-spacing: -1px; }
