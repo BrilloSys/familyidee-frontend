@@ -51,13 +51,12 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useSignupPolicy } from '~/composables/useSignupPolicy'
 import SocialSignInButtons from '../SocialSignInButtons.vue'
 import FirstLeafFields from '~/features/onboarding/FirstLeafFields.vue'
 import { clearLeafDraft, emptyLeaf, readLeafDraft, saveLeafDraft } from '~/features/onboarding/draft'
 import { completeResidence } from '~/utils/residenceSearch'
-import { navigateTo, useAsyncData, useRoute, useState } from '#app'
-
-interface SignupPolicy { version: string; privacyUrl: string; termsUrl: string; usageUrl: string }
+import { navigateTo, useRoute, useState } from '#app'
 
 const route = useRoute()
 const invitedEmail = computed(() => route.query.invited === 'true' && typeof route.query.email === 'string' ? route.query.email : undefined)
@@ -73,9 +72,7 @@ const error = ref('')
 const pending = ref(false)
 const developmentCode = useState<string | null>('registration-development-code', () => null)
 const accepted = ref(false)
-const { data, pending: policyPending, refresh: refreshPolicy } = useAsyncData('signup-policy',
-  () => $fetch<{ policy: SignupPolicy | null }>('/api/auth/signup-policy'),
-  { default: () => ({ policy: null }), server: false })
+const { data, pending: policyPending, refresh: refreshPolicy } = useSignupPolicy()
 const policy = computed(() => data.value?.policy)
 const consentRequired = computed(() => !!policy.value && !accepted.value)
 
