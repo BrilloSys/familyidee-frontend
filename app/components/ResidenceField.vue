@@ -1,11 +1,23 @@
 <template>
   <div class="residence-field" @focusout="onFocusOut">
-    <label :for="inputId">{{ label }} <span class="optional">(optional)</span></label>
-    <div v-if="manual" class="manual-fields">
+    <label v-if="mode !== 'google'" :for="inputId">{{ label }} <span class="optional">(optional)</span></label>
+    <span v-else>{{ label }} <span class="optional">(optional)</span></span>
+    <div v-if="mode === 'manual'" class="manual-fields">
       <UInput :id="inputId" :model-value="model?.city ?? ''" :maxlength="120" placeholder="City or town"
         @update:model-value="updateManual('city', $event)" />
       <UInput aria-label="Country (optional)" :model-value="model?.country ?? ''" :maxlength="120" placeholder="Country"
         @update:model-value="updateManual('country', $event)" />
+      <UInput v-if="!builtInOnly" class="address-input" aria-label="Street address (optional)"
+        :model-value="model?.address ?? ''" :maxlength="240" placeholder="Street address"
+        @update:model-value="updateManual('address', $event)" />
+    </div>
+    <div v-else-if="mode === 'google'" class="google-search">
+      <GooglePlacePicker :label="label" @select="chooseGooglePlace" />
+      <GooglePlaceDetails v-if="model?.googlePlaceId" :place-id="model.googlePlaceId" />
+      <UInput v-if="model?.googlePlaceId" aria-label="Location name (optional)" :model-value="model.address ?? ''"
+        :maxlength="240" placeholder="Location name for the tree (optional)" @update:model-value="updateGoogleLabel" />
+      <p v-else-if="model">{{ residenceLabel(model) }}</p>
+      <button v-if="model" type="button" class="mode-button" :aria-label="'Clear ' + label" @click="clear">Clear location</button>
     </div>
     <div v-else class="search-field">
       <input :id="inputId" ref="input" type="text" role="combobox" autocomplete="off" aria-autocomplete="list"
@@ -23,12 +35,16 @@
       </ul>
     </div>
     <p v-if="status" class="optional" role="status">{{ status }}</p>
-    <button type="button" class="manual-toggle" @click="toggleManual">{{ manual ? 'Search locations' : 'Enter manually' }}</button>
+    <div class="location-modes">
+      <button v-if="googleAvailable && mode !== 'google'" type="button" class="mode-button" @click="setMode('google')">Search Google Maps</button>
+      <button v-if="mode !== 'directory'" type="button" class="mode-button" @click="setMode('directory')">Search city directory</button>
+      <button v-if="mode !== 'manual'" type="button" class="mode-button" @click="setMode('manual')">Enter manually</button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { residenceLabel, searchPlaces, type ResidenceValue } from '~/utils/residenceSearch'
 
 const props = withDefaults(defineProps<{ label: string; placeholder?: string; builtInOnly?: boolean }>(), { placeholder: 'Search for a city or town' })
@@ -37,7 +53,10 @@ const inputId = useId()
 const listId = inputId + '-places'
 const input = ref<HTMLInputElement>()
 const query = ref(residenceLabel(model.value))
-const manual = ref(false)
+const apiKey = String(useRuntimeConfig().public.googleMapsApiKey || '').trim()
+const googleAvailable = computed(() => !!apiKey && !props.builtInOnly)
+type LocationMode = 'directory' | 'google' | 'manual'
+const mode = ref<LocationMode>(googleAvailable.value && (!model.value || model.value.googlePlaceId) ? 'google' : 'directory')
 const results = ref<ResidenceValue[]>([])
 const open = ref(false)
 const active = ref(-1)
@@ -46,7 +65,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let sequence = 0
 
 watch(model, value => {
-  if (!open.value || value?.placeId) query.value = residenceLabel(value)
+  if (!open.value || value?.placeId || value?.googlePlaceId) query.value = residenceLabel(value)
 })
 
 function close() {
@@ -59,7 +78,7 @@ function onFocusOut(event: FocusEvent) {
 }
 
 function showResults() {
-  if (!model.value?.placeId && !manual.value) open.value = true
+  if (!model.value?.placeId && mode.value === 'directory') open.value = true
 }
 
 function onInput(event: Event) {
@@ -122,6 +141,14 @@ function choose(place: ResidenceValue) {
   close()
 }
 
+function chooseGooglePlace(googlePlaceId: string) {
+  choose({ city: '', country: '', googlePlaceId })
+}
+
+function updateGoogleLabel(address: string) {
+  if (model.value?.googlePlaceId) model.value = { ...model.value, address }
+}
+
 function clear() {
   sequence++
   status.value = ''
@@ -132,14 +159,16 @@ function clear() {
   input.value?.focus()
 }
 
-function updateManual(key: 'city' | 'country', value: string) {
-  const place = { city: model.value?.city ?? '', country: model.value?.country ?? '', [key]: value }
-  model.value = place.city.trim() || place.country.trim() ? place : null
+function updateManual(key: 'city' | 'country' | 'address', value: string) {
+  const place = { city: model.value?.city ?? '', country: model.value?.country ?? '', address: model.value?.address ?? '', [key]: value }
+  model.value = place.city.trim() || place.country.trim() || place.address.trim() ? place : null
 }
 
-function toggleManual() {
-  manual.value = !manual.value
+function setMode(next: LocationMode) {
+  mode.value = next
+  clearTimeout(timer)
   sequence++
+  results.value = []
   status.value = ''
   close()
   nextTick(() => document.getElementById(inputId)?.focus())
@@ -156,7 +185,10 @@ onBeforeUnmount(() => { clearTimeout(timer); sequence++ })
 .search-field input:focus-visible { outline: 2px solid var(--portal-accent, #b8431a); outline-offset: 1px; }
 .clear { position: absolute; inset-inline-end: .1rem; top: 0; height: 100%; width: 2.25rem; font-size: 1.2rem; }
 .manual-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
-.manual-toggle { justify-self: start; color: var(--portal-accent, #9e380f); text-decoration: underline; font-size: .8rem; }
+.address-input { grid-column: 1 / -1; }
+.google-search { display: grid; gap: .5rem; }
+.location-modes { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.mode-button { justify-self: start; color: var(--portal-accent, #9e380f); text-decoration: underline; font-size: .8rem; }
 .suggestions { position: absolute; z-index: 20; top: calc(100% + .25rem); inset-inline: 0; max-height: 15rem; overflow: auto; padding: .25rem; border: 1px solid var(--portal-border, #d9cdb9); border-radius: .65rem; background: var(--portal-sidebar, #fff); box-shadow: 0 4px 16px #21180c26; }
 .suggestions li { display: grid; padding: .45rem .65rem; border-radius: .35rem; cursor: pointer; }
 .suggestions li:hover, .suggestions li[aria-selected='true'] { background: var(--portal-active, #ffede5); }

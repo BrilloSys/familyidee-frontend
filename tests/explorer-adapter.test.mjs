@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { partnerKey, toExplorerArchive, withResidenceCoordinates } from '../app/features/dashboard/tree/api/explorer.ts'
+import { googlePlaceCoordinates } from '../app/utils/googlePlaces.ts'
 
 const node = (id, data = {}) => ({
   id, type: 'person', position: { x: 0, y: data.generation ?? 0 },
@@ -107,4 +108,28 @@ test('keeps ambiguous residences selectable and resolves other countries if an i
   assert.equal(springfield.coordinates, null)
   assert.equal(london.coordinates, null)
   assert.equal(mapped.people[0].residences.length, 3)
+})
+
+test('Google addresses group by saved place ID and use provider coordinates only for precise records', async () => {
+  const address = { city: 'Pretoria', countryCode: 'ZA', address: 'Family address', googlePlaceId: 'fixture-place-a',
+    latitude: -25.7, longitude: 28.2, type: 1 }
+  const archive = toExplorerArchive({ edges: [], nodes: [
+    node('first', { locations: [address] }),
+    node('second', { locations: [{ ...address, type: 2 }, { ...address, googlePlaceId: 'fixture-place-b' }] }),
+    node('coarse', { locations: [{ ...address, coarse: true }] }),
+  ] })
+  const mapped = await withResidenceCoordinates(archive, () => assert.fail('Google and coarse places must skip the city index'))
+  const [first, second, coarse] = mapped.places
+  assert.deepEqual(mapped.places.map(place => place.name), ['Family address', 'Family address', 'Pretoria'])
+  assert.equal(first.googlePlaceId, 'fixture-place-a')
+  assert.equal(second.googlePlaceId, 'fixture-place-b')
+  assert.equal(first.id, mapped.people[1].residences[0].placeId)
+  assert.notEqual(first.id, second.id)
+  assert.equal(coarse.googlePlaceId, undefined)
+  assert(mapped.places.every(place => place.coordinates === null))
+
+  const selected = { id: first.googlePlaceId, location: { lat: () => -25.74, lng: () => 28.19 } }
+  assert.deepEqual(googlePlaceCoordinates(first.googlePlaceId, selected), { lat: -25.74, lon: 28.19 })
+  assert.equal(googlePlaceCoordinates(second.googlePlaceId, selected), null)
+  assert.equal(googlePlaceCoordinates(first.googlePlaceId, { ...selected, location: { ...selected.location, lat: () => NaN } }), null)
 })

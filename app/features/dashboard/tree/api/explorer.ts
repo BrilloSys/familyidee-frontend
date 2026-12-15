@@ -51,22 +51,25 @@ function recordPlace(location: TreeLocation, places: Map<string, ExplorerPlace>,
     recordedCode.toUpperCase() || countryCodes.get(placeNameKey(recordedCountry)) || ''
   const country = recordedCountry || countryInfo[countryCode]?.name || ''
   const city = location.city?.trim() ?? ''
-  const name = city || country || countryCode
+  const googlePlaceId = location.coarse ? undefined : location.googlePlaceId?.trim() || undefined
+  const address = location.coarse ? undefined : location.address?.trim()
+  const name = address || city || country || countryCode || (googlePlaceId ? 'Google Maps place' : '')
   if (!name) return null
 
-  const id = location.placeId && !location.coarse
-    ? 'geonames:' + location.placeId
-    : JSON.stringify([placeNameKey(name), placeNameKey(countryCode || country), ...(location.coarse ? ['coarse'] : [])])
+  const id = googlePlaceId ? 'google:' + googlePlaceId
+    : location.placeId && !location.coarse ? 'geonames:' + location.placeId
+      : JSON.stringify([placeNameKey(name), placeNameKey(countryCode || country), ...(location.coarse ? ['coarse'] : [])])
   const { latitude: lat, longitude: lon } = location
-  const coordinates = !location.coarse && typeof lat === 'number' && typeof lon === 'number' &&
+  const coordinates = !location.coarse && !googlePlaceId && typeof lat === 'number' && typeof lon === 'number' &&
     Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat !== 0 || lon !== 0)
     ? { lat, lon } : null
 
   const existing = places.get(id)
   if (!existing) {
-    places.set(id, { id, name, city, region: location.region, country, countryCode, coordinates,
-      approximate: location.placeId ? true : undefined, coarse: location.coarse })
+    places.set(id, { id, name, city, region: location.region, country, countryCode, coordinates, googlePlaceId,
+      approximate: !location.coarse && !googlePlaceId && location.placeId ? true : undefined, coarse: location.coarse })
   } else {
+    if (existing.name === 'Google Maps place' && address) existing.name = address
     existing.city ||= city
     existing.country ||= country
     existing.coordinates ??= coordinates
@@ -211,7 +214,7 @@ function loadCityIndex(code: string): Promise<CityIndex> {
 
 export async function withResidenceCoordinates(archive: ExplorerArchive, loadIndex = loadCityIndex): Promise<ExplorerArchive> {
   const countriesToLookUp = new Set(archive.places.flatMap(place =>
-    !place.coarse && !place.coordinates && place.city && Object.hasOwn(countryInfo, place.countryCode) ? [place.countryCode] : []))
+    !place.coarse && !place.googlePlaceId && !place.coordinates && place.city && Object.hasOwn(countryInfo, place.countryCode) ? [place.countryCode] : []))
   if (!countriesToLookUp.size) return archive
 
   const indexes = new Map<string, CityIndex>()
@@ -226,7 +229,7 @@ export async function withResidenceCoordinates(archive: ExplorerArchive, loadInd
   return {
     ...archive,
     places: archive.places.map(place => {
-      if (place.coarse || place.coordinates || !place.city) return place
+      if (place.coarse || place.googlePlaceId || place.coordinates || !place.city) return place
       const index = indexes.get(place.countryCode)
       const city = placeNameKey(place.city)
       const coordinates = index && Object.hasOwn(index, city) ? index[city] : undefined

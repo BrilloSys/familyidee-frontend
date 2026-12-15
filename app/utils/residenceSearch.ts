@@ -1,12 +1,14 @@
 import countries from '../features/dashboard/tree/api/residence-countries.json' with { type: 'json' }
 
 export interface ResidenceValue {
-  type: number
+  type?: number
   city: string
   country: string
   region?: string | null
   countryCode?: string | null
   placeId?: number | null
+  googlePlaceId?: string | null
+  address?: string | null
   latitude?: number | null
   longitude?: number | null
 }
@@ -23,12 +25,18 @@ const aliases: Record<string, string> = {
   kzn: 'kwazulu natal', gp: 'gauteng', uk: 'united kingdom', rsa: 'south africa', usa: 'united states',
 }
 
+export function residenceLocality(value?: ResidenceValue | null) {
+  return value ? [...new Set([value.city, value.region, value.country].map(part => part?.trim()).filter(Boolean))].join(', ') : ''
+}
+
 export function residenceLabel(value?: ResidenceValue | null) {
-  return value ? [...new Set([value.city, value.region, value.country].filter(Boolean))].join(', ') : ''
+  if (!value) return ''
+  return [value.address?.trim(), residenceLocality(value)].filter(Boolean).join(', ') ||
+    (value.googlePlaceId ? 'Google Maps place' : '')
 }
 
 export function completeResidence(value: ResidenceValue | null) {
-  return !value || !!value.city.trim()
+  return !value || !!(value.city?.trim() || value.address?.trim() || value.googlePlaceId)
 }
 
 export function placeSearchShard(query: string) {

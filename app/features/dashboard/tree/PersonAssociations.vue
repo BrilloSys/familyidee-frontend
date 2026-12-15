@@ -12,6 +12,8 @@
           <small v-if="record.startsOn || record.endsOn">{{ record.startsOn || 'Unknown start' }} · {{ record.endsOn || 'Ongoing' }}</small>
           <small v-if="record.community || record.languageCode">{{ [record.community, record.languageCode].filter(Boolean).join(' · ') }}</small>
           <small>{{ evidenceLabels[record.evidence] }}</small>
+          <small v-if="record.address">{{ record.address }}</small>
+          <GooglePlaceDetails v-if="record.googlePlaceId" :place-id="record.googlePlaceId" />
         </div>
         <UButton v-if="canEdit && record.revision" color="neutral" variant="ghost" size="xs"
           :aria-label="'Edit ' + record.label" @click="start(record)">Edit</UButton>
@@ -21,13 +23,12 @@
       <UFormField label="Record type" required>
         <USelect v-model="draft.kind" :items="[...kinds]" class="w-full" />
       </UFormField>
-      <UFormField :label="draft.kind === 'residence' ? 'City or town' : 'Name'" required>
+      <ResidenceField v-if="draft.kind === 'residence'" :model-value="draftResidence" label="Location" class="association-span"
+        @update:model-value="updateResidence" />
+      <UFormField v-else label="Name" required>
         <UInput v-model.trim="draft.label" maxlength="150" required class="w-full" />
       </UFormField>
-      <UFormField v-if="draft.kind === 'residence'" label="Country">
-        <UInput v-model.trim="draft.country" maxlength="120" class="w-full" />
-      </UFormField>
-      <UFormField v-else label="Community or context">
+      <UFormField v-if="draft.kind !== 'residence'" label="Community or context">
         <UInput v-model.trim="draft.community" maxlength="150" class="w-full" />
       </UFormField>
       <UFormField label="Language">
@@ -64,6 +65,7 @@ import { computed, ref } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { evidenceLabels } from './api/connections'
 import { useLookupOptions } from '~/composables/usePortalLookups'
+import type { ResidenceValue } from '~/utils/residenceSearch'
 
 const props = defineProps<{ personId: string, treeId?: string, canEdit: boolean }>()
 const queryClient = useQueryClient()
@@ -83,6 +85,9 @@ interface Association {
   kind: typeof kinds[number]['value']
   label: string
   country: string
+  address?: string | null
+  googlePlaceId?: string | null
+  updatePreciseLocation?: boolean
   community: string
   languageCode: string
   startsOn: string
@@ -103,6 +108,11 @@ const { data } = useQuery({
 })
 const records = computed(() => data.value ?? [])
 const draft = ref<Association | null>(null)
+const draftResidence = computed<ResidenceValue | null>(() => {
+  const form = draft.value
+  if (!form || form.kind !== 'residence' || !(form.label || form.address || form.googlePlaceId)) return null
+  return { city: form.label, country: form.country, address: form.address, googlePlaceId: form.googlePlaceId }
+})
 const busy = ref(false)
 const error = ref('')
 
@@ -115,15 +125,23 @@ function start(record?: Association) {
   } : { id: crypto.randomUUID(), kind: 'residence', label: '', country: '', community: '',
     languageCode: '', startsOn: '', endsOn: '', evidence: 'reported', source: '', isPrivate: false }
 }
+function updateResidence(value: ResidenceValue | null) {
+  if (!draft.value) return
+  Object.assign(draft.value, {
+    label: value?.city ?? '', country: value?.country ?? '', address: value?.address ?? null,
+    googlePlaceId: value?.googlePlaceId ?? null, updatePreciseLocation: true,
+  })
+}
 async function change(method: 'PUT' | 'DELETE') {
   const form = draft.value
   if (!form || busy.value) return
   busy.value = true
   error.value = ''
   try {
+    const label = form.label || (form.googlePlaceId ? 'Google Maps place' : form.address ? 'Address' : '')
     await $fetch(path.value + '/' + form.id, {
       method, query: { treeId: props.treeId, revision: method === 'DELETE' ? form.revision : undefined },
-      body: method === 'PUT' ? { ...form, expectedRevision: form.revision } : undefined,
+      body: method === 'PUT' ? { ...form, label, expectedRevision: form.revision } : undefined,
     })
     draft.value = null
     await Promise.all([queryClient.invalidateQueries({ queryKey: key.value }), queryClient.invalidateQueries({ queryKey: ['tree'] })])

@@ -83,7 +83,7 @@ import { birthDatePayload, type BirthDateDisplay } from '~/utils/birthDate'
 import { computed, onMounted, ref } from 'vue'
 import { clearLeafDraft, emptyLeaf, readLeafDraft, saveLeafDraft } from './draft'
 import FirstLeafFields from './FirstLeafFields.vue'
-import { completeResidence, residenceLabel, type ResidenceValue } from '~/utils/residenceSearch'
+import { completeResidence, residenceLocality, type ResidenceValue } from '~/utils/residenceSearch'
 import { builtInTotems, totemImage, type TotemChoice } from '~/utils/totemCatalog'
 
 interface OnboardingStatus {
@@ -245,7 +245,7 @@ async function finish() {
       body: {
         firstName: leaf.value.firstName.trim(), lastName: leaf.value.lastName.trim(),
         additionalName: leaf.value.additionalName.trim() || null,
-        bornIn: residenceLabel(leaf.value.birthplace) || null, birthplace: leaf.value.birthplace,
+        bornIn: residenceLocality(leaf.value.birthplace) || null, birthplace: leaf.value.birthplace,
         ...birthDatePayload(leaf.value),
         tribe: (tribe.value === 'other' ? otherTribe.value.trim() : tribe.value) || null,
         clanReferenceKey: clanKey.value || null,

@@ -3,6 +3,9 @@ name: familyidee-frontend
 services:
   frontend:
     image: ${FAMILY_IDEE_FRONTEND_IMAGE:?Frontend image is required}
+    env_file:
+      - path: ../../runtime.env
+        required: false
     pull_policy: never
     restart: unless-stopped
     networks:

@@ -121,6 +121,7 @@
                                         {{ residenceLabel(currentLocation) }}
                                     </p>
                                 </div>
+                                <GooglePlaceDetails v-if="currentLocation?.googlePlaceId" :place-id="currentLocation.googlePlaceId" />
                                 <div v-if="historicalLocation" class="flex items-center gap-x-2">
                                     <span class="w-2 h-2 rounded-full bg-[#C88A2E] shrink-0" />
                                     <p class="text-xs text-[var(--portal-ink)]">
@@ -128,6 +129,7 @@
                                         {{ residenceLabel(historicalLocation) }}
                                     </p>
                                 </div>
+                                <GooglePlaceDetails v-if="historicalLocation?.googlePlaceId" :place-id="historicalLocation.googlePlaceId" />
                             </div>
                             <div v-else>
                                 <p class="font-bold text-[var(--portal-ink)]">Locations not set yet</p>
@@ -1031,30 +1033,24 @@ async function saveRelationship(): Promise<void> {
 const currentLocation = computed(() => findResidence('current'))
 const historicalLocation = computed(() => findResidence('historical'))
 function findResidence(kind: 'current' | 'historical'): ResidenceValue | null {
-  const numericType = kind === 'current' ? 1 : 2
+    const numericType = kind === 'current' ? 1 : 2
+    const location = person.value?.locations?.find((item: TreeLocation) =>
+        Number(item.type) === numericType || String(item.type).toLowerCase() === kind)
 
-const location = person.value?.locations?.find((item: TreeLocation) =>
-  Number(item.type) === numericType ||
-  String(item.type).toLowerCase() === kind
-)
-
-  if (!location) return null
-  return {
-  type: numericType,
-  city: location.city ?? '',
-  country: location.country ?? '',
-  region: location.region,
-  countryCode: location.countryCode ?? undefined,
-  placeId: location.placeId ?? undefined,
-  latitude:
-    location.latitude || location.longitude
-      ? location.latitude
-      : undefined,
-  longitude:
-    location.latitude || location.longitude
-      ? location.longitude
-      : undefined,
-}
+    if (!location || !(location.city || location.country || location.address || location.googlePlaceId)) return null
+    const hasCoordinates = !!(location.latitude || location.longitude)
+    return {
+        type: numericType,
+        city: location.city ?? '',
+        country: location.country ?? '',
+        region: location.region,
+        countryCode: location.countryCode ?? undefined,
+        placeId: location.placeId ?? undefined,
+        googlePlaceId: location.coarse ? null : location.googlePlaceId,
+        address: location.coarse ? null : location.address,
+        latitude: hasCoordinates ? location.latitude : undefined,
+        longitude: hasCoordinates ? location.longitude : undefined,
+    }
 }
 
 // Totems

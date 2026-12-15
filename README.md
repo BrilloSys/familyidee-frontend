@@ -101,3 +101,11 @@ FamilyIdee runs the Nuxt container under `/opt/brillosys/familyidee-frontend`. T
 The workflow keeps the last healthy release at `/opt/brillosys/familyidee-frontend/current` and restores it if a new container fails health checks during rollout. After activation the workflow checks the frontend, the API, and the HTTP redirect from a GitHub-hosted runner.
 
 During local development, Nuxt forwards `/api` and `/uploads` to the ASP.NET development endpoint at `https://localhost:44329`.
+
+## Google Maps locations
+
+Enable Maps JavaScript API and Places UI Kit in a billing-enabled Google Cloud project. Create a browser API key and restrict it to those APIs and the web origins that serve Family iDee. [Google Maps API security guidance](https://developers.google.com/maps/api-security-best-practices)
+
+Set `NUXT_PUBLIC_GOOGLE_MAPS_API_KEY` in the frontend environment. On the VPS, put this variable in `/opt/brillosys/familyidee-frontend/runtime.env` before releasing the updated frontend. Apply the backend `GooglePlaceReferences` migration as part of the API release.
+
+Google Maps search is available in the birthplace and residence forms when the browser key is configured. The Earth view resolves coordinates from the saved place IDs through Places UI Kit. Manual locations and the city directory are also available. [Places UI Kit documentation](https://developers.google.com/maps/documentation/javascript/places-ui-kit/overview)

@@ -401,6 +401,16 @@
               <span v-if="unmappedPlaceCount">{{ plural(unmappedPlaceCount, 'saved location') }} with unrecorded coordinates</span>
               <a v-if="hasApproximatePlaces" href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">Place data by GeoNames</a>
             </div>
+            <section v-if="googlePlaces.length" class="google-earth-places" aria-label="Google Maps locations">
+              <h3>Google Maps locations</h3>
+              <ul>
+                <li v-for="place in googlePlaces" :key="place.id">
+                  <GooglePlaceDetails :place-id="place.googlePlaceId" @coordinates="plotGooglePlace" />
+                  <button v-if="place.coordinates && matchingGooglePlaceIds.has(place.id)" type="button" class="google-place-action"
+                    :aria-pressed="selectedPlaceId === place.id" @click="selectPlace(place)">Show on globe</button>
+                </li>
+              </ul>
+            </section>
             <div v-if="view === 'linked' && mode === 'linked'" class="place-card">
               <div class="place-icon"><Icon name="pin" :size="20" /></div>
               <template v-if="selectedPlace">
@@ -729,7 +739,14 @@ const selectedSiblingBasis = computed(() => {
   if (sibling.legacyBond === 'adopted') return 'Shared adoptive parent recorded'
   return siblingBasis(sibling.fromPersonId, sibling.toPersonId, visibleConnections.value, connectionDate.value)
 })
-const places = computed(() => archive.value?.places ?? [])
+const googleMapsEnabled = !!String(useRuntimeConfig().public.googleMapsApiKey || '').trim()
+const googleCoordinates = shallowRef(new Map<string, { lat: number, lon: number }>())
+const places = computed(() => (archive.value?.places ?? []).map(place => {
+  const coordinates = place.googlePlaceId && googleCoordinates.value.get(place.googlePlaceId)
+  return coordinates ? { ...place, coordinates } : place
+}))
+const googlePlaces = computed(() => googleMapsEnabled
+  ? places.value.filter((place): place is ExplorerPlace & { googlePlaceId: string } => !!place.googlePlaceId) : [])
 const peopleById = computed(() => new Map(people.value.map(person => [person.id, person])))
 const placesById = computed(() => new Map(places.value.map(place => [place.id, place])))
 const selected = computed(() => peopleById.value.get(selectedId.value ?? '') ?? null)
@@ -954,6 +971,15 @@ const mappedPlaces = computed(() => mapPlaces.value.flatMap(({ place, members })
     historical: members.every(resident => !resident.kinds.includes('current')) }] : []))
 const unmappedPlaceCount = computed(() => mapPlaces.value.length - mappedPlaces.value.length)
 const hasApproximatePlaces = computed(() => mappedPlaces.value.some(({ place }) => place.approximate))
+const matchingGooglePlaceIds = computed(() => new Set(mapPlaces.value.flatMap(({ place }) => place.googlePlaceId ? [place.id] : [])))
+
+function plotGooglePlace(id: string, coordinates: { lat: number, lon: number }) {
+  if (!googlePlaces.value.some(place => place.googlePlaceId === id)) return
+  const previous = googleCoordinates.value.get(id)
+  if (previous?.lat === coordinates.lat && previous.lon === coordinates.lon) return
+  googleCoordinates.value = new Map(googleCoordinates.value).set(id, coordinates)
+  if (selectedPlace.value?.googlePlaceId === id && !previous) Object.assign(camera, coordinates)
+}
 
 watch(archive, (next, previous) => {
   if (!next) return
@@ -4125,6 +4151,12 @@ tr.chosen td:first-child {
 .tree-add-button { display: inline-flex; align-items: center; gap: 4px; min-height: 33px; padding: 4px 9px; border: 1px solid var(--border);
   border-radius: 8px; background: var(--card); color: var(--deep); font-size: 12px; font-weight: 650; }
 .tree-add-button:hover, .tree-add-button:focus-visible { background: var(--soft); }
+.google-earth-places { padding: 12px 14px; border-top: 1px solid var(--border); }
+.google-earth-places h3 { margin: 0 0 8px; color: var(--brand); font-size: 13px; font-weight: 650; }
+.google-earth-places ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  max-height: 245px; gap: 8px; overflow: auto; }
+.google-earth-places li { min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 9px; }
+.google-place-action { min-height: 32px; color: var(--brand); font-size: 12px; font-weight: 650; text-decoration: underline; }
 .person-node { position: absolute; transform: translate(-50%, calc(var(--avatar-size) / -2)); border: 0; padding: 0; width: 142px; background: transparent; min-height: var(--avatar-size); display: flex; flex-direction: column; align-items: center; color: var(--text); line-height: 1; cursor: pointer; touch-action: none; }
 .person-node:focus-visible { outline: none; }
 .avatar-disc { position: relative; display: grid; place-items: center; width: var(--avatar-size); height: var(--avatar-size); border: 2px solid var(--rim); border-radius: 50%; color: var(--fg); background: var(--fill); box-shadow: 0 0 0 3px var(--canvas), inset 0 0 0 4px color-mix(in srgb,var(--card) 58%,transparent); font: 690 28px/1 var(--display); letter-spacing: -1px; }

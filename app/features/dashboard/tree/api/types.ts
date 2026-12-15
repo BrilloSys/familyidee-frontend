@@ -62,6 +62,8 @@ export interface TreeLocation {
   country?: string | null
   countryCode?: string | null
   placeId?: number | null
+  googlePlaceId?: string | null
+  address?: string | null
   region?: string | null
   latitude?: number | null
   longitude?: number | null
@@ -157,6 +159,7 @@ export interface ExplorerPlace {
   region?: string |null
   country: string
   countryCode: string
+  googlePlaceId?: string
   coordinates?: {
     lat: number
     lon: number

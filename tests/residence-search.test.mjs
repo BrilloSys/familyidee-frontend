@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
-import { matchPlaces, placeSearchShard, residenceLabel } from '../app/utils/residenceSearch.ts'
+import { completeResidence, matchPlaces, placeSearchShard, residenceLabel, residenceLocality } from '../app/utils/residenceSearch.ts'
 import { toExplorerArchive } from '../app/features/dashboard/tree/api/explorer.ts'
 
 async function search(query) {
@@ -32,4 +32,16 @@ test('same-name cities in different regions retain distinct Earth view markers',
   assert.equal(tree.places.length, 2)
   assert.deepEqual(tree.places.map(place => place.region), ['Illinois', 'Massachusetts'])
   assert.equal(tree.people[0].residences[0].placeId, tree.people[2].residences[0].placeId)
+})
+
+test('an address or a Google place reference is sufficient to save a residence', () => {
+  const blank = { city: '', country: '' }
+  const google = { ...blank, googlePlaceId: 'fixture-place-id' }
+  const address = { ...blank, city: 'Pretoria', address: '  Family address  ' }
+  assert.equal(completeResidence(blank), false)
+  assert.equal(completeResidence(google), true)
+  assert.equal(completeResidence({ ...blank, address: 'Family address' }), true)
+  assert.equal(residenceLabel(google), 'Google Maps place')
+  assert.equal(residenceLabel(address), 'Family address, Pretoria')
+  assert.equal(residenceLocality(address), 'Pretoria')
 })
