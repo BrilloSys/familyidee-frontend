@@ -3,7 +3,7 @@
     <Navigation />
 
     <main class="launch-main">
-      <UContainer class="max-w-6xl">
+      <UContainer class="public-page-enter max-w-6xl">
         <section class="launch-hero" aria-labelledby="launch-heading">
           <div class="launch-copy">
             <h1 id="launch-heading">

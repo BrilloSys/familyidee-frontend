@@ -1,6 +1,6 @@
 
 <template>
-  <section>
+  <section class="public-page-enter">
     <h1 class="auth-title">Welcome back</h1>
     <p class="auth-intro">Sign in to open your family tree.</p>
 

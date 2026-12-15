@@ -1,5 +1,5 @@
 <template>
-    <div class="w-full p-5">
+    <div class="public-page-enter w-full p-5">
         <div class="flex justify-center"><AppLogo /></div>
         <div v-if="setNewPassword" class="w-full md:w-1/3 mt-10 mx-auto relative">
             <div v-if="isPasswordReset" class="px-5 md:px-10 2xl:px-28 z-50 relative">

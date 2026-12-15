@@ -5,15 +5,15 @@
       <p>{{ loadError }}</p>
       <UButton color="neutral" variant="outline" @click="load">Try again</UButton>
     </div>
-    <form v-else-if="step === 2" class="space-y-4" @submit.prevent="continueProfile">
-      <h1>What should we put on the first leaf?</h1>
+    <form v-else-if="step === 2" class="public-page-enter space-y-4" @submit.prevent="continueProfile">
+      <h1 ref="stepHeading" tabindex="-1">What should we put on the first leaf?</h1>
       <p>Use the name your family knows you by.</p>
       <FirstLeafFields v-model="leaf" />
       <p v-if="error" role="alert" class="error">{{ error }}</p>
       <div class="form-actions"><UButton type="submit" class="primary">Continue</UButton></div>
     </form>
-    <form v-else-if="step === 3" class="space-y-4" @submit.prevent="step = 4">
-      <h1>Choose your tribe and clan</h1>
+    <form v-else-if="step === 3" class="public-page-enter space-y-4" @submit.prevent="step = 4">
+      <h1 ref="stepHeading" tabindex="-1">Choose your tribe and clan</h1>
       <p>Add the names and totem your family uses. You can fill these in later.</p>
       <fieldset class="space-y-2">
         <legend>Tribe (optional)</legend>
@@ -60,10 +60,10 @@
         <UButton type="submit" class="primary">Continue</UButton>
       </div>
     </form>
-    <div v-else class="confirmation">
+    <div v-else class="confirmation public-page-enter">
       <img v-if="selectedTotem && totemImage(selectedTotem.vernac)" :src="totemImage(selectedTotem.vernac)" alt=""
         width="96" height="96" class="confirmation-totem" />
-      <h1>{{ leaf.firstName }} {{ leaf.lastName }}</h1>
+      <h1 ref="stepHeading" tabindex="-1">{{ leaf.firstName }} {{ leaf.lastName }}</h1>
       <p v-if="identity">{{ identity }}</p>
       <p v-if="praiseName.trim()" class="praise">{{ praiseName.trim() }}</p>
       <p v-if="!finished">Save your first leaf to begin your family tree.</p>
@@ -80,7 +80,7 @@
 <script setup lang="ts">
 import { useLookupOptions } from '~/composables/usePortalLookups'
 import { birthDatePayload, type BirthDateDisplay } from '~/utils/birthDate'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { clearLeafDraft, emptyLeaf, readLeafDraft, saveLeafDraft } from './draft'
 import FirstLeafFields from './FirstLeafFields.vue'
 import { completeResidence, residenceLocality, type ResidenceValue } from '~/utils/residenceSearch'
@@ -109,6 +109,8 @@ const tribes = useLookupOptions('tribes', [
 const route = useRoute()
 const step = useState('registration-step', () => 2)
 step.value = 2
+const stepHeading = ref<HTMLHeadingElement | null>(null)
+watch(step, () => stepHeading.value?.focus(), { flush: 'post' })
 const totems = ref(builtInTotems)
 const loading = ref(true)
 const loadError = ref('')

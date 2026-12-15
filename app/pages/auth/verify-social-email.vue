@@ -1,5 +1,5 @@
 <template>
-  <section class="space-y-5">
+  <section class="public-page-enter space-y-5">
       <h1 class="text-3xl font-semibold text-[#181D27]">
         {{ pending?.requiresCode ? 'Verify your email' : 'Finish creating your account' }}
       </h1>

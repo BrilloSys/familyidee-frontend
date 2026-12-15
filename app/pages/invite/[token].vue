@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen flex items-center justify-center p-6 bg-[#FFFCF6]">
     <div
-      class="max-w-md w-full rounded-xl border border-[#E2D7BD] bg-white p-6 space-y-5 shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
+      class="public-page-enter max-w-md w-full rounded-xl border border-[#E2D7BD] bg-white p-6 space-y-5 shadow-[0_1px_0_rgba(120,90,40,0.06),0_2px_6px_rgba(120,90,40,0.08)]"
     >
       <div>
         <AppLogo class="mb-3" />

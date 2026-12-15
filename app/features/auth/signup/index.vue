@@ -1,7 +1,7 @@
 <template>
-  <section class="signup">
+  <section :key="step" class="signup public-page-enter">
     <template v-if="step === 1">
-      <h1 class="auth-title auth-title-welcome">Carry your people <em>forward.</em></h1>
+      <h1 ref="stepHeading" tabindex="-1" class="auth-title auth-title-welcome">Carry your people <em>forward.</em></h1>
       <p class="auth-intro">Start a private family tree and keep the names, places and stories your family wants to pass on.</p>
       <div class="actions">
         <UButton class="auth-primary" @click="step = 2">Begin your tree</UButton>
@@ -10,7 +10,9 @@
       <FamilyGuide v-model:open="showTour" preview @action="step = 2" />
     </template>
     <template v-else>
-      <h1 class="auth-title">{{ invitedEmail ? 'Join your family tree' : 'What should we put on the first leaf?' }}</h1>
+      <h1 ref="stepHeading" tabindex="-1" class="auth-title">
+        {{ invitedEmail ? 'Join your family tree' : 'What should we put on the first leaf?' }}
+      </h1>
       <p class="auth-intro">{{ invitedEmail ? 'Use the email address on your approved family invitation.' : 'Use the name your family knows you by.' }}</p>
       <div v-if="policy" class="consent">
         <input id="signup-consent" v-model="accepted" type="checkbox" />
@@ -50,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useSignupPolicy } from '~/composables/useSignupPolicy'
 import SocialSignInButtons from '../SocialSignInButtons.vue'
 import FirstLeafFields from '~/features/onboarding/FirstLeafFields.vue'
@@ -62,6 +64,8 @@ const route = useRoute()
 const invitedEmail = computed(() => route.query.invited === 'true' && typeof route.query.email === 'string' ? route.query.email : undefined)
 const step = useState('registration-step', () => 1)
 step.value = invitedEmail.value || route.query.error || route.query.step === 'profile' ? 2 : 1
+const stepHeading = ref<HTMLHeadingElement | null>(null)
+watch(step, () => stepHeading.value?.focus(), { flush: 'post' })
 const showTour = ref(false)
 const email = ref(invitedEmail.value ?? (typeof route.query.email === 'string' ? route.query.email : ''))
 const leaf = ref(import.meta.client && email.value ? readLeafDraft(email.value) ?? emptyLeaf() : emptyLeaf())

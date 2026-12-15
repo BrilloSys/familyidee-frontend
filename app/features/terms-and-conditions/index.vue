@@ -3,7 +3,7 @@
     <Navigation />
 
     <main class="flex-1">
-      <UContainer class="max-w-6xl space-y-5 py-12 sm:py-20">
+      <UContainer class="public-page-enter max-w-6xl space-y-5 py-12 sm:py-20">
         <h1 class="text-4xl font-semibold text-(--portal-brand)">Terms and conditions</h1>
 
         <a v-if="termsUrl" :href="termsUrl" class="text-(--portal-brand) underline">Read the Terms of Service</a>

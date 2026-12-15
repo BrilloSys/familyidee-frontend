@@ -1,6 +1,6 @@
 
 <template>
-  <section class="space-y-4">
+  <section class="public-page-enter space-y-4">
 
       <h1 class="text-3xl font-semibold text-[#1a1206]">
         Verify your email
