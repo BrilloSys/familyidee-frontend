@@ -59,6 +59,12 @@ export interface ConnectionFields {
   events?: { label: string, date?: string | null }[] | null
 }
 
+export interface SharedParentSupport {
+  personId: string
+  fromConnectionIds: string[]
+  toConnectionIds: string[]
+}
+
 export interface ConnectionRecord {
   id: string
   fromPersonId: string
@@ -71,6 +77,8 @@ export interface ConnectionRecord {
   layer: ConnectionLayer
   isParentage: boolean
   recordedAt?: string | null
+  legacyBond?: string | null
+  sharedParents?: SharedParentSupport[] | null
 }
 
 export const NEW_PERSON = '00000000-0000-0000-0000-000000000000'
@@ -132,9 +140,43 @@ export function connectionTitle(connection: ConnectionRecord, preferTerms = true
   return [connection.label, ...details.filter(Boolean)].join(' · ')
 }
 
-export function siblingBasis(first: string, second: string, parents: ConnectionRecord[]) {
-  const of = (person: string) => parents.filter(record => record.isParentage && record.toPersonId === person &&
-    record.fields.visibility === 'family' && activeOn(record.fields))
+export function isSibling(record?: ConnectionRecord) {
+  return record?.fields.role === 'sibling' || record?.fields.role === 'step-sibling'
+}
+
+function supportsSibling(sibling: ConnectionRecord, parent: ConnectionRecord) {
+  if (sibling.legacyBond === 'blood')
+    return parent.fields.role === 'biological-parent' || parent.fields.role === 'genetic-parent'
+  if (sibling.legacyBond === 'adopted') return parent.fields.role === 'adoptive-parent'
+  return true
+}
+
+export function sharedSiblingParents(sibling: ConnectionRecord, visible: ConnectionRecord[], day?: string): SharedParentSupport[] {
+  if (sibling.fields.role !== 'sibling' || sibling.layer === 'research' || sibling.fields.evidence === 'disputed' ||
+    !sibling.fromPersonId || !sibling.toPersonId || sibling.fromPersonId === NEW_PERSON ||
+    sibling.toPersonId === NEW_PERSON || sibling.fromPersonId === sibling.toPersonId) return []
+
+  const parents = visible.filter(parent => parent.fromPersonId && parent.fromPersonId !== NEW_PERSON && parent.fromPersonId !== parent.toPersonId &&
+    parent.isParentage && parent.layer !== 'research' && parent.fields.evidence !== 'disputed' &&
+    parent.fields.evidence !== 'unknown' && activeOn(parent.fields, day) && supportsSibling(sibling, parent))
+  const from = parents.filter(record => record.toPersonId === sibling.fromPersonId)
+  const to = parents.filter(record => record.toPersonId === sibling.toPersonId)
+  const allowed = sibling.sharedParents && new Map(sibling.sharedParents.map(parent => [parent.personId, parent]))
+  return [...new Set(from.map(record => record.fromPersonId))].sort().flatMap(id => {
+    const candidate = allowed?.get(id)
+    if (allowed && !candidate) return []
+    const fromIds = from.filter(record => record.fromPersonId === id && (!candidate || candidate.fromConnectionIds.includes(record.id))).map(record => record.id)
+    const toIds = to.filter(record => record.fromPersonId === id && (!candidate || candidate.toConnectionIds.includes(record.id))).map(record => record.id)
+    return fromIds.length && toIds.length ? [{
+      personId: id, fromConnectionIds: [...new Set(fromIds)].sort(), toConnectionIds: [...new Set(toIds)].sort(),
+    }] : []
+  })
+}
+
+export function siblingBasis(first: string, second: string, parents: ConnectionRecord[], day?: string) {
+  const of = (person: string) => parents.filter(record => record.isParentage && record.fromPersonId &&
+    record.toPersonId === person && record.fromPersonId !== person &&
+    record.layer !== 'research' && activeOn(record.fields, day))
   const left = of(first)
   const right = of(second)
   const shared = left.some(record => right.some(other => other.fromPersonId === record.fromPersonId))

@@ -6,6 +6,11 @@
       <span aria-hidden="true">·</span>
       <button type="button" @click="$emit('person', connection.toPersonId)">{{ toName }}</button>
     </div>
+    <div v-if="sharedParents?.length" class="shared-parent-basis">
+      <p>{{ sharedParents.length === 1 ? 'Shown through a shared parent' : 'Shown through shared parents' }}</p>
+      <span>{{ sharedParents.length === 1 ? 'Shared parent' : 'Shared parents' }}</span>
+      <strong>{{ sharedParents.map(parent => parent.name).join(', ') }}</strong>
+    </div>
     <dl>
       <template v-for="fact in facts" :key="fact.label">
         <div v-if="fact.value"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
@@ -17,6 +22,9 @@
       </li>
     </ul>
     <button v-if="editable" type="button" class="edit-connection" @click="$emit('edit')">Edit connection</button>
+    <button v-for="parent in sharedParents" :key="parent.id" type="button" class="view-shared-parent" @click="$emit('person', parent.id)">
+      {{ sharedParents?.length === 1 ? 'View shared parent' : 'View ' + parent.name }}
+    </button>
   </div>
 </template>
 
@@ -30,6 +38,7 @@ const props = defineProps<{
   toName: string
   editable: boolean
   siblingLabel?: string | null
+  sharedParents?: { id: string, name: string }[]
 }>()
 defineEmits<{ edit: [], person: [id: string] }>()
 
@@ -62,6 +71,11 @@ const facts = computed(() => {
 .connection-details dl { display: grid; gap: 8px; margin-block: 14px; }
 .connection-details dt { font-size: .75rem; color: var(--portal-muted); }
 .connection-details dd { margin: 0; font-size: .875rem; }
+.shared-parent-basis { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--portal-border); }
+.shared-parent-basis p { margin: 0 0 5px; padding: 6px 9px; border-radius: 8px; color: var(--portal-brand); background: var(--portal-hover); font-size: .8rem; font-weight: 650; }
+.shared-parent-basis span { color: var(--portal-muted); font-size: .75rem; }
+.view-shared-parent { width: 100%; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--portal-border);
+  border-radius: 9px; color: var(--portal-brand); font-weight: 600; }
 .events { border-top: 1px solid var(--portal-border); padding-block: 8px; font-size: .875rem; }
 .edit-connection { width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 9px; background: var(--portal-brand); color: white; font-weight: 600; }
 </style>

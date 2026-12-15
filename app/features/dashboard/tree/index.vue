@@ -158,7 +158,7 @@
             <div v-show="legendOpen" class="bond-legend">
               <span><i class="key-parent"></i>Parent and child</span>
               <span><i class="key-partner"></i>Partners</span>
-              <span><i class="key-lineage"></i>Selected ancestry</span>
+              <span><i class="key-lineage"></i>{{ inspectedConnection ? 'Selected relationship' : 'Selected ancestry' }}</span>
               <span v-if="connectionKinds.has('adopted')"><i class="key-adopted"></i>Adopted</span>
               <span v-if="connectionKinds.has('maternal-name')"><i class="key-maternal"></i>Maternal surname</span>
               <template v-if="hasConnectionData">
@@ -185,30 +185,36 @@
                   aria-description="Use the arrow keys to move between relatives, Enter to open a record, plus and minus to zoom, and Home to fit. Hold Shift and use the arrow keys to pan."
                   @keydown="treeKeys" @wheel.prevent="wheelTree" @pointerdown="startTreeGesture" @pointermove="moveTreeGesture"
                   @pointerup="endTreeGesture" @pointercancel="endTreeGesture" @lostpointercapture="endTreeGesture">
+                  <p v-if="selectedSibling" class="sibling-selection" role="status">
+                    <i aria-hidden="true"></i>
+                    Sibling selection · {{ shortPersonName(selectedSibling.fromPersonId) }} and {{ shortPersonName(selectedSibling.toPersonId) }}
+                  </p>
                   <div class="tree-world" :class="{ 'hide-captions': compactTrackLabels }" :style="{
                     width: layout.width + 'px',
                     height: layout.height + 'px',
                     transform: 'translate(' + treeOffset.x + 'px,' + treeOffset.y + 'px) scale(' + treeZoom + ')',
                     '--avatar-size': treeMetrics.avatarRadius * 2 + 'px',
-                    '--label-size': Math.max(16, 11 / treeZoom) + 'px',
-                    '--date-size': Math.max(13, 9.5 / treeZoom) + 'px',
+                    '--label-size': treeLabelSize + 'px',
+                    '--date-size': treeDateSize + 'px',
                   }">
                     <div v-for="(level, index) in generations.slice(1)" :key="level" class="track-guide"
                       :style="{ top: (rowY(index + 1) - treeMetrics.rowHeight / 2) + 'px' }"></div>
                     <svg class="bond-layer" :viewBox="'0 0 ' + layout.width + ' ' + layout.height" aria-hidden="true">
                       <g v-for="edge in treeEdges" :key="edge.id">
                         <path :d="edge.path" :class="[edge.kind, edge.bond, { traced: edge.active }]"
-                          :data-child="edge.childId" :data-parents="edge.parentIds?.join(' ')" :data-relationship="edge.relationshipId" />
-                        <path v-if="edge.connectionIds?.length" :d="edge.path" class="connection-hit"
+                          :data-child="edge.childId" :data-parents="edge.parentIds?.join(' ')" :data-relationship="edge.relationshipId"
+                          :data-connections="edge.connectionIds?.join(' ')" :data-segment="edge.segment" />
+                        <path v-if="hasConnectionData && edge.connectionIds?.length" :d="edge.path" class="connection-hit"
                           @pointerdown.stop @click.stop="inspectConnections(edge.connectionIds)" />
                       </g>
                     </svg>
                     <button v-for="node in treeNodes" :key="node.person.id" type="button" class="person-node"
                       :tabindex="node.person.id === focusablePersonId ? 0 : -1" :data-person="node.person.id"
-                      :class="{ selected: selectedId === node.person.id, self: viewer?.id === node.person.id, 'in-ancestry': ancestors.has(node.person.id) }"
+                      :class="{ selected: !selectedSibling && selectedId === node.person.id,
+                        'sibling-selected': siblingParticipantIds.has(node.person.id), self: viewer?.id === node.person.id }"
                       :style="{ left: node.x + 'px', top: node.y + 'px' }" :disabled="!matchingIds.has(node.person.id)"
                       :aria-label="fullName(node.person) + ', ' + lifeDates(node.person) + (node.person.id === viewer?.id ? ', you' : '')"
-                      :aria-pressed="selectedId === node.person.id" :aria-haspopup="editingTree ? 'dialog' : undefined"
+                      :aria-pressed="selectedSibling ? siblingParticipantIds.has(node.person.id) : selectedId === node.person.id" :aria-haspopup="editingTree ? 'dialog' : undefined"
                       :title="fullName(node.person) + ' · ' + lifeDates(node.person)"
                       @click="chooseNode($event, node.person)">
                       <span class="avatar-disc" :class="tone(node.person)">
@@ -219,20 +225,12 @@
                       <span v-if="node.person.birthYear || node.person.deathYear" class="person-years">{{ lifeDates(node.person) }}</span>
                     </button>
                   </div>
-                  <div v-if="quickRelativePosition && selected" class="relative-commands" role="group" :aria-label="'Add a relative of ' + fullName(selected)"
-                    :class="{ 'relative-commands-inset': quickRelativePosition.nearEdge }"
-                    :style="quickRelativePosition.nearEdge ? undefined : { left: quickRelativePosition.x + 'px', top: quickRelativePosition.y + 'px' }"
-                    @pointerdown.stop @keydown.stop>
-                    <button v-for="relationship in quickRelationships" :key="relationship" type="button" class="relative-command"
-                      :class="'relative-' + relationship.toLowerCase()" :aria-label="'Add ' + relationship.toLowerCase()"
-                      @click="openRelativeFor(selected, relationship)"><Icon name="plus" :size="12" />{{ relationship }}</button>
-                  </div>
                 </div>
               </div>
 
-              <aside v-if="mode === 'tree'" class="tree-inspector" :aria-label="inspectedConnection ? 'Relationship inspector' : 'Selected person details'">
+              <aside v-if="mode === 'tree'" class="tree-inspector" :class="{ 'inspects-connection': inspectedConnection }" :aria-label="inspectedConnection ? 'Relationship inspector' : 'Selected person details'">
                 <template v-if="inspectedConnection">
-                  <button type="button" class="connection-back" @click="inspectedIds = []">Back to person</button>
+                  <button ref="connectionBack" type="button" class="connection-back" @click="returnToSelectedPerson">Back to person</button>
                   <div class="eyebrow">Relationship inspector</div>
                   <label v-if="inspectedOptions.length > 1" class="connection-choice">
                     Connection
@@ -242,7 +240,7 @@
                   </label>
                   <ConnectionDetails :connection="inspectedConnection" :from-name="personName(inspectedConnection.fromPersonId)"
                     :to-name="personName(inspectedConnection.toPersonId)" :editable="editingRecords && inspectedConnection.canEdit"
-                    :sibling-label="selectedSiblingBasis" @edit="editConnection(inspectedConnection)" @person="selectConnectionPerson" />
+                    :sibling-label="selectedSiblingBasis" :shared-parents="selectedSharedParents" @edit="editConnection(inspectedConnection)" @person="selectConnectionPerson" />
                 </template>
                 <template v-else-if="selected">
                   <div class="eyebrow">Selected person</div>
@@ -277,6 +275,8 @@
                   <button type="button" class="record-primary" aria-haspopup="dialog" @click="openTreeRecord(selected)">
                     <Icon name="user" :size="15" />View full record
                   </button>
+                  <button v-if="personConnections.length" type="button" class="mobile-connections" aria-haspopup="dialog"
+                    @click="connectionListOpen = true">View connections</button>
                 </template>
                 <p v-else class="inspector-empty">Select a person to see their family record.</p>
               </aside>
@@ -296,6 +296,13 @@
               </ul>
             </div>
 
+            <div v-if="quickRelationships.length && selected" class="relative-actions" role="group"
+              :aria-label="'Add a relative of ' + fullName(selected)">
+              <button v-for="relationship in quickRelationships" :key="relationship" type="button" class="relative-command"
+                :aria-label="'Add ' + relationship.toLowerCase()" @click="openRelativeFor(selected, relationship)">
+                <Icon name="plus" :size="13" />{{ relationship }}
+              </button>
+            </div>
             <div class="canvas-foot">
               <span><Icon name="hand" :size="14" />Drag to pan <i>·</i> Scroll to zoom</span>
               <div><output aria-label="Tree zoom percentage">{{ Math.round(treeZoom * 100) }}%</output>
@@ -562,7 +569,8 @@
         <UButton class="dialog-primary" @click="openConnectionEditor(selected)"><Icon name="plus" /> Add connection</UButton>
       </template>
     </AppDialog>
-    <AppDialog v-model:open="connectionInspectorOpen" title="Relationship inspector" size="small">
+    <AppDialog :open="connectionInspectorOpen" title="Relationship inspector" size="small"
+      @update:open="open => { if (!open) clearConnectionSelection() }">
       <template #body>
         <label v-if="inspectedOptions.length > 1" class="connection-choice">
           Connection
@@ -572,7 +580,7 @@
         </label>
         <ConnectionDetails v-if="inspectedConnection" :connection="inspectedConnection" :from-name="personName(inspectedConnection.fromPersonId)"
           :to-name="personName(inspectedConnection.toPersonId)" :editable="editingRecords && inspectedConnection.canEdit"
-          :sibling-label="selectedSiblingBasis" @edit="editConnection(inspectedConnection)" @person="selectConnectionPerson" />
+          :sibling-label="selectedSiblingBasis" :shared-parents="selectedSharedParents" @edit="editConnection(inspectedConnection)" @person="selectConnectionPerson" />
       </template>
     </AppDialog>
     <FamilyConnectionDialog v-model:open="connectionEditOpen" :anchor-id="editorAnchorId" :people="people"
@@ -601,14 +609,14 @@ import {
 import { geoInterpolate } from 'd3'
 import { treeApiFactory } from './api'
 import { partnerKey } from './api/explorer'
-import { activeOn, connectionLayers, connectionTitle, displayedInLayer, privateLayer, siblingBasis,
+import { activeOn, connectionLayers, connectionTitle, displayedInLayer, isSibling, privateLayer, sharedSiblingParents, siblingBasis,
   type ConnectionLayer, type ConnectionRecord, type ConnectionRole } from './api/connections'
 import { connectionPaths } from './connectionPaths'
 import ConnectionDetails from './ConnectionDetails.vue'
 import FamilyConnectionDialog from '~/components/Dialogs/FamilyConnectionDialog.vue'
 import AddPersonDialog from '~/components/Dialogs/AddPersonDialog.vue'
 import PersonDetailsDialog from '~/components/Dialogs/PersonDetailsDialog.vue'
-import type { ExplorerPerson, ExplorerPlace, ExplorerTheme, ExplorerView, RelationshipBond, RelativeTarget, RelativeType, ResidenceKind, TreeMode } from './api/types'
+import type { ExplorerPerson, ExplorerPlace, ExplorerTheme, ExplorerView, RelativeTarget, RelativeType, ResidenceKind, TreeMode } from './api/types'
 import { explorerViews, treeModes } from './dashboard-tree.meta'
 import { useTreeSearch } from '~/composables/useTreeSearch'
 import { filterByWildcard } from '~/utils/wildcardSearch'
@@ -656,6 +664,7 @@ const showHistory = ref(false)
 const preferFamilyTerms = ref(true)
 const connectionListOpen = ref(false)
 const connectionInspectorOpen = ref(false)
+const connectionBack = ref<HTMLButtonElement | null>(null)
 const connectionEditOpen = ref(false)
 const inspectedIds = ref<string[]>([])
 const inspectedId = ref<string | null>(null)
@@ -702,9 +711,20 @@ const personConnections = computed(() => visibleConnections.value.filter(item =>
   item.fromPersonId === selectedId.value || item.toPersonId === selectedId.value))
 const inspectedOptions = computed(() => visibleConnections.value.filter(item => inspectedIds.value.includes(item.id)))
 const inspectedConnection = computed(() => inspectedOptions.value.find(item => item.id === inspectedId.value) ?? inspectedOptions.value[0])
+const selectedSibling = computed(() => isSibling(inspectedConnection.value) ? inspectedConnection.value : undefined)
+const siblingParticipantIds = computed(() => new Set(selectedSibling.value
+  ? [selectedSibling.value.fromPersonId, selectedSibling.value.toPersonId] : []))
+const siblingSupport = computed(() => selectedSibling.value
+  ? sharedSiblingParents(selectedSibling.value, visibleConnections.value, connectionDate.value) : [])
+const selectedSharedParents = computed(() => siblingSupport.value.map(parent => ({
+  id: parent.personId, name: personName(parent.personId),
+})))
 const selectedSiblingBasis = computed(() => {
-  const item = inspectedConnection.value
-  return item?.fields.role === 'sibling' ? siblingBasis(item.fromPersonId, item.toPersonId, allConnections.value) : null
+  const sibling = selectedSibling.value
+  if (!sibling || sibling.fields.role === 'step-sibling') return null
+  if (!siblingSupport.value.length) return 'Shared parent needs review'
+  if (sibling.legacyBond === 'adopted') return 'Shared adoptive parent recorded'
+  return siblingBasis(sibling.fromPersonId, sibling.toPersonId, visibleConnections.value, connectionDate.value)
 })
 const places = computed(() => archive.value?.places ?? [])
 const peopleById = computed(() => new Map(people.value.map(person => [person.id, person])))
@@ -737,9 +757,9 @@ watch(() => archive.value?.treeId, id => {
   interactionMode.value = props.officeTreeId ? 'edit' : 'view'
   profileOpen.value = false
 })
-watch(connectionLayer, () => {
-  inspectedIds.value = []
-  connectionInspectorOpen.value = false
+watch(connectionLayer, clearConnectionSelection)
+watch(inspectedConnection, item => {
+  if (!item && inspectedIds.value.length) clearConnectionSelection()
 })
 watch(canViewProfiles, allowed => { if (!allowed) profileOpen.value = false })
 watch(editingRecords, enabled => { if (!enabled) relativeOpen.value = false })
@@ -983,6 +1003,7 @@ function selectRegisterGeneration(level: number) {
 }
 
 function selectPerson(person: ExplorerPerson, atPlace: string | null = null, recenter = true) {
+  if (selectedId.value !== person.id) clearConnectionSelection()
   selectedId.value = person.id
   const place = atPlace && person.residences.some(item => item.placeId === atPlace)
     ? placesById.value.get(atPlace) : primaryPlace(person)
@@ -1077,6 +1098,10 @@ function personName(id: string) {
   return person ? fullName(person) : ''
 }
 
+function shortPersonName(id: string) {
+  return peopleById.value.get(id)?.firstName || personName(id)
+}
+
 function connectedName(item: ConnectionRecord) {
   return personName(item.fromPersonId === selectedId.value ? item.toPersonId : item.fromPersonId)
 }
@@ -1085,10 +1110,25 @@ function connectionOptionLabel(item: ConnectionRecord) {
   return [personName(item.fromPersonId), connectionTitle(item, preferFamilyTerms.value), personName(item.toPersonId)].join(' · ')
 }
 
+function clearConnectionSelection() {
+  inspectedIds.value = []
+  inspectedId.value = null
+  connectionInspectorOpen.value = false
+}
+
+function returnToSelectedPerson() {
+  clearConnectionSelection()
+  nextTick(() => {
+    if (selected.value) focusTreePerson(selected.value)
+    else treeViewport.value?.focus({ preventScroll: true })
+  })
+}
+
 function inspectConnections(ids: string[]) {
   inspectedIds.value = ids
   inspectedId.value = ids[0] ?? null
   if (mode.value !== 'tree') connectionInspectorOpen.value = true
+  else nextTick(() => connectionBack.value?.focus({ preventScroll: true }))
 }
 
 async function chooseListedConnection(item: ConnectionRecord) {
@@ -1100,8 +1140,7 @@ async function chooseListedConnection(item: ConnectionRecord) {
 function selectConnectionPerson(id: string) {
   const person = peopleById.value.get(id)
   if (!person) return
-  inspectedIds.value = []
-  connectionInspectorOpen.value = false
+  clearConnectionSelection()
   centrePerson(person)
 }
 
@@ -1126,7 +1165,6 @@ async function editConnection(item: ConnectionRecord) {
 }
 
 async function refreshConnections(result: { personId?: string | null }) {
-  inspectedIds.value = []
   await Promise.all(['tree', 'people', 'dashboard', 'activity', 'person'].map(key =>
     queryClient.invalidateQueries({ queryKey: [key] })))
   if (result.personId) {
@@ -1325,14 +1363,25 @@ const layout = computed(() => {
     row.forEach(unit => { unit.centre += shift })
   }
 
+  rows.forEach((row, index) => row.forEach(unit => unit.members.forEach((person, memberIndex) => {
+    positions.set(person.id, { x: unit.centre - unit.half + memberIndex * m.partnerGap, y: rowY(index) })
+  })))
+  // Align a lone child with its sole recorded parent when the row has room.
+  for (const row of rows) {
+    const unit = row.length === 1 ? row[0] : undefined
+    const person = unit?.members.length === 1 ? unit.members[0] : undefined
+    if (!person || person.parentIds.length !== 1) continue
+    const child = positions.get(person.id)
+    const parent = positions.get(person.parentIds[0]!)
+    if (child && parent && child.y === parent.y + m.rowHeight) child.x = parent.x
+  }
+
   let left = Infinity
   let right = -Infinity
-  rows.forEach((row, index) => row.forEach(unit => unit.members.forEach((person, memberIndex) => {
-    const x = unit.centre - unit.half + memberIndex * m.partnerGap
-    positions.set(person.id, { x, y: rowY(index) })
+  for (const { x } of positions.values()) {
     left = Math.min(left, x)
     right = Math.max(right, x)
-  })))
+  }
   const span = positions.size ? right - left : 0
   const width = Math.max(m.minWidth, span + 2 * m.sidePad)
   for (const position of positions.values()) position.x += (width - span) / 2 - left
@@ -1352,93 +1401,44 @@ const treeNodes = computed(() => people.value.flatMap(person => {
   return point ? [{ person, ...point }] : []
 }))
 
-interface TreeEdge {
-  id: string
-  kind: 'parent' | 'partner' | 'partner-stripe' | 'sibling' | 'connection'
-  bond?: RelationshipBond
-  path: string
-  active: boolean
-  childId?: string
-  parentIds?: string[]
-  relationshipId?: string
-  connectionIds?: string[]
-}
-
 const connectionKinds = computed(() => new Set(Object.values(archive.value?.relationshipBonds ?? {})))
-const bondFor = (first: string, second: string) => archive.value?.relationshipBonds[partnerKey(first, second)]
+const drawableConnections = computed<ConnectionRecord[]>(() => {
+  if (hasConnectionData.value) return visibleConnections.value
 
-function childConnector(from: Point, to: Point, union: boolean) {
-  const clearCaption = 92
-  const radius = treeMetrics.avatarRadius
-  if (from.y === to.y) {
-    const baseline = from.y + clearCaption
-    return `M ${from.x} ${baseline} V ${baseline + 22} H ${to.x} V ${baseline}`
-  }
-  const down = to.y > from.y
-  const start = from.y + (union ? 0 : down ? clearCaption : -radius)
-  const end = to.y + (down ? -radius : clearCaption)
-  // Children on the same track share a horizontal branch from the parent or pair.
-  const branchY = clamp(to.y + (down ? -1 : 1) * treeMetrics.rowHeight * .4, Math.min(start, end), Math.max(start, end))
-  return `M ${from.x} ${start} V ${branchY} H ${to.x} V ${end}`
-}
-
-const treeEdges = computed(() => {
-  const positions = treePositions.value
-  if (hasConnectionData.value)
-    return connectionPaths(visibleConnections.value, positions, ancestors.value, inspectedConnection.value?.id ?? null,
-      treeMetrics.rowHeight, treeMetrics.avatarRadius)
-  const edges: TreeEdge[] = []
-  for (const person of people.value) {
-    const from = positions.get(person.id)
-    if (!from) continue
-    for (const id of person.partnerIds) {
-      const to = positions.get(id)
-      if (!to || person.id > id) continue
-      const middle = (from.x + to.x) / 2
-      const path = from.y === to.y
-        ? `M ${from.x} ${from.y} H ${to.x}`
-        : `M ${from.x} ${from.y} H ${middle} V ${to.y} H ${to.x}`
-      const active = ancestors.value.has(person.id) && ancestors.value.has(id)
-      const key = partnerKey(person.id, id)
-      const relationshipId = archive.value?.partnerRelationshipIds[key]
-      const bond = bondFor(person.id, id)
-      edges.push({ id: 'partner:' + (relationshipId ?? key), kind: 'partner', path, active, relationshipId, bond })
-      if (!bond || bond === 'blood') edges.push({ id: 'stripe:' + (relationshipId ?? key), kind: 'partner-stripe', path, active })
-    }
-    for (const id of person.siblingIds) {
-      const to = positions.get(id)
-      if (!to || person.id > id) continue
-      edges.push({ id: 'sibling:' + partnerKey(person.id, id), kind: 'sibling',
-        path: ['M', from.x, from.y, 'L', to.x, to.y].join(' '), active: false, bond: bondFor(person.id, id) })
+  // Preserve the canvas for illustrative trees and older tree responses.
+  const bonds = archive.value?.relationshipBonds ?? {}
+  const make = (fromPersonId: string, toPersonId: string, role: 'parent' | 'partner'): ConnectionRecord => {
+    const pair = partnerKey(fromPersonId, toPersonId)
+    const id = (role === 'partner' && archive.value?.partnerRelationshipIds[pair]) ||
+      `${role}:${fromPersonId}:${toPersonId}`
+    return {
+      id, fromPersonId, toPersonId, fields: { role, evidence: 'reported', visibility: 'family', side: 'neutral' },
+      canEdit: false, isLegacy: true, label: role, layer: 'family', isParentage: role === 'parent',
+      legacyBond: bonds[pair],
     }
   }
-  for (const person of people.value) {
-    const to = positions.get(person.id)
-    if (!to) continue
-    const parents = relatives(person.parentIds).flatMap(parent => {
-      const point = positions.get(parent.id)
-      return point ? [{ parent, point }] : []
-    })
-    const [first, second] = parents
-    const active = ancestors.value.has(person.id)
-
-    // Only a recorded partnership between this child's two recorded parents
-    // can supply a union midpoint. A parent's other partner is never a parent here.
-    if (parents.length === 2 && first && second && first.point.y === second.point.y &&
-      first.parent.partnerIds.includes(second.parent.id) &&
-      bondFor(first.parent.id, person.id) === bondFor(second.parent.id, person.id)) {
-      const midpoint = { x: (first.point.x + second.point.x) / 2, y: (first.point.y + second.point.y) / 2 }
-      edges.push({ id: 'child:' + person.id, kind: 'parent', path: childConnector(midpoint, to, true), active,
-        childId: person.id, parentIds: [first.parent.id, second.parent.id], bond: bondFor(first.parent.id, person.id) })
-    } else {
-      for (const { parent, point } of parents) {
-        edges.push({ id: 'child:' + parent.id + ':' + person.id, kind: 'parent', path: childConnector(point, to, false), active,
-          childId: person.id, parentIds: [parent.id], bond: bondFor(parent.id, person.id) })
-      }
-    }
-  }
-  return edges.sort((a, b) => Number(a.active) - Number(b.active))
+  return people.value.flatMap(person => [
+    ...person.parentIds.map(parent => make(parent, person.id, 'parent')),
+    ...person.partnerIds.filter(id => person.id < id).map(partner => make(person.id, partner, 'partner')),
+  ])
 })
+
+const inspectedRouteIds = computed(() => {
+  const item = inspectedConnection.value
+  if (selectedSibling.value)
+    return new Set(siblingSupport.value.flatMap(parent => [...parent.fromConnectionIds, ...parent.toConnectionIds]))
+  if (item) return new Set([item.id])
+  return new Set(drawableConnections.value.filter(record => record.isParentage &&
+    ancestors.value.has(record.toPersonId) && ancestorIds(record.toPersonId).includes(record.fromPersonId) &&
+    activeOn(record.fields, connectionDate.value)).map(record => record.id))
+})
+
+const routedConnections = computed(() => connectionPaths(drawableConnections.value, treePositions.value, {
+  rowHeight: treeMetrics.rowHeight, avatarRadius: treeMetrics.avatarRadius, captionBottom: treeCaptionBottom.value,
+}))
+const treeEdges = computed(() => routedConnections.value.map(edge => ({
+  ...edge, active: edge.connectionIds?.some(id => inspectedRouteIds.value.has(id)),
+})))
 
 const wheel = computed(() => {
   const rings = generations.value.map((_, index, rows) => 105 * (index + 1) / rows.length)
@@ -1462,6 +1462,10 @@ const wheel = computed(() => {
 const treeViewport = ref<HTMLElement | null>(null)
 const treeOffset = reactive<Point>({ x: 0, y: 0 })
 const treeZoom = ref(1)
+const treeLabelSize = computed(() => Math.max(16, 11 / treeZoom.value))
+const treeDateSize = computed(() => Math.max(13, 9.5 / treeZoom.value))
+const treeCaptionBottom = computed(() => treeMetrics.avatarRadius + (compactTrackLabels.value ? 5 :
+  18 + Math.ceil(1.14 * treeLabelSize.value + 1.12 * treeDateSize.value)))
 const trackSpacing = computed(() => treeMetrics.rowHeight * treeZoom.value)
 const compactTrackLabels = computed(() => trackSpacing.value < 58)
 const visibleTrackLabels = computed(() => {
@@ -1478,16 +1482,6 @@ const quickRelationships = computed<RelativeType[]>(() => {
   return choices
 })
 
-const quickRelativePosition = computed(() => {
-  const viewport = treeViewport.value
-  const node = treePositions.value.get(selectedId.value ?? '')
-  if (!quickRelationships.value.length || !viewport || !node) return null
-  const x = node.x * treeZoom.value + treeOffset.x
-  const y = node.y * treeZoom.value + treeOffset.y
-  if (x <= 0 || y <= 0 || x >= viewport.clientWidth || y >= viewport.clientHeight) return null
-  const nearEdge = x < 124 || viewport.clientWidth - x < 124 || y < 70 || viewport.clientHeight - y < 112
-  return { x, y, nearEdge }
-})
 let treeObserver: ResizeObserver | undefined
 let fitActive = true
 const treePointers = new Map<number, Point>()
@@ -1566,8 +1560,11 @@ function treeKeys(event: KeyboardEvent) {
     event.preventDefault()
     if (key === 'Home') fitTree()
     else if (key === 'Escape') {
-      selectedId.value = null
-      selectedPlaceId.value = null
+      if (inspectedConnection.value) clearConnectionSelection()
+      else {
+        selectedId.value = null
+        selectedPlaceId.value = null
+      }
     } else zoomTree(key === '-' ? 1 / 1.25 : 1.25)
     return
   }
@@ -1598,9 +1595,14 @@ function treeKeys(event: KeyboardEvent) {
   const candidates = nodes.filter(node => vertical
     ? (before ? node.y < point.y : node.y > point.y)
     : node.y === point.y && (before ? node.x < point.x : node.x > point.x))
+  const siblingIds = hasConnectionData.value ? visibleConnections.value.flatMap(link => {
+    if (!isSibling(link)) return []
+    if (link.fromPersonId === current.id) return [link.toPersonId]
+    return link.toPersonId === current.id ? [link.fromPersonId] : []
+  }) : current.siblingIds
   const relatedIds = vertical
     ? before ? current.parentIds : (childrenByParent.value.get(current.id) ?? []).map(child => child.id)
-    : [...current.partnerIds, ...current.siblingIds, ...current.parentIds.flatMap(id => (childrenByParent.value.get(id) ?? []).map(child => child.id))]
+    : [...current.partnerIds, ...siblingIds, ...current.parentIds.flatMap(id => (childrenByParent.value.get(id) ?? []).map(child => child.id))]
   const related = candidates.filter(node => relatedIds.includes(node.person.id))
   const next = (related.length || vertical ? related : candidates)
     .sort((a, b) => Math.abs(a.y - point.y) - Math.abs(b.y - point.y) || byDistance(a, b))[0]
@@ -1685,7 +1687,7 @@ function chooseNode(event: MouseEvent, person: ExplorerPerson) {
   const clicked = event.detail === 0 || !suppressNodeClick
   suppressNodeClick = false
   if (!clicked) return
-  inspectedIds.value = []
+  clearConnectionSelection()
   if (editingTree.value) openTreeRecord(person)
   else selectPerson(person)
 }
@@ -4091,9 +4093,8 @@ tr.chosen td:first-child {
 .bond-layer path.adopted { stroke: var(--deep); stroke-dasharray: 12 8; }
 .bond-layer path.maternal-name { stroke-dasharray: 13 6 2 6; }
 .bond-layer path.partner-stripe { stroke: var(--canvas); stroke-width: 1.15; }
-.bond-layer path.sibling { stroke: var(--parent-line); stroke-dasharray: 4 5; }
 .bond-layer path.connection-hit { stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
-.bond-layer path.connection-hit:hover { stroke: color-mix(in srgb,var(--accent) 20%, transparent); }
+.bond-layer g:has(> .connection-hit:hover) > path:not(.connection-hit, .partner-stripe) { stroke: var(--accent); }
 .bond-layer path.legal-edge { stroke-dasharray: 10 5; stroke: #73538e; }
 .bond-layer path.care-edge { stroke-dasharray: 2 5; stroke: #36716b; }
 .bond-layer path.cultural-edge { stroke-dasharray: 2 4 8 4; stroke: #556d49; }
@@ -4113,17 +4114,14 @@ tr.chosen td:first-child {
 .connection-choice { display: grid; gap: 5px; font-size: 12px; min-width: 0; }
 .connection-choice select { width: 100%; }
 .connection-back { width: fit-content; color: var(--brand); font-size: 12px; text-decoration: underline; }
-.bond-layer path.sibling.adopted { stroke-dasharray: 12 8; }
-.bond-layer path.sibling.maternal-name { stroke-dasharray: 13 6 2 6; }
-.relative-commands { position: absolute; z-index: 2; pointer-events: none; }
-.relative-command { position: absolute; display: flex; align-items: center; gap: 3px; min-height: 28px; padding: 3px 8px; border: 1px dashed var(--accent); border-radius: 999px; background: var(--card); color: var(--deep); font-size: 11px; font-weight: 650; pointer-events: auto; white-space: nowrap; }
+.sibling-selection { position: absolute; z-index: 2; top: 9px; left: 10px; margin: 0; max-width: calc(100% - 20px); padding: 5px 9px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--brand);
+  font-size: 11px; font-weight: 650; pointer-events: none; }
+.sibling-selection i { display: inline-block; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: var(--accent); }
+.relative-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.relative-command { display: inline-flex; align-items: center; gap: 4px; min-height: 33px; padding: 4px 9px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--card); color: var(--deep); font-size: 12px; font-weight: 650; }
 .relative-command:hover, .relative-command:focus-visible { background: var(--soft); }
-.relative-commands-inset { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; inset: auto 8px 8px; }
-.relative-commands-inset .relative-command { position: static; transform: none; min-height: 34px; }
-.relative-parent { transform: translate(-50%, -220%); }
-.relative-child { transform: translate(-50%, 285%); }
-.relative-partner { transform: translate(calc(-100% - 40px), -50%); }
-.relative-sibling { transform: translate(40px, -50%); }
 .person-node { position: absolute; transform: translate(-50%, calc(var(--avatar-size) / -2)); border: 0; padding: 0; width: 142px; background: transparent; min-height: var(--avatar-size); display: flex; flex-direction: column; align-items: center; color: var(--text); line-height: 1; cursor: pointer; touch-action: none; }
 .person-node:focus-visible { outline: none; }
 .avatar-disc { position: relative; display: grid; place-items: center; width: var(--avatar-size); height: var(--avatar-size); border: 2px solid var(--rim); border-radius: 50%; color: var(--fg); background: var(--fill); box-shadow: 0 0 0 3px var(--canvas), inset 0 0 0 4px color-mix(in srgb,var(--card) 58%,transparent); font: 690 28px/1 var(--display); letter-spacing: -1px; }
@@ -4145,7 +4143,9 @@ tr.chosen td:first-child {
 .person-label { margin-top: 10px; font: 690 var(--label-size)/1.14 var(--body); letter-spacing: -.025em; }
 .person-years { font: 450 var(--date-size)/1.12 var(--body); color: var(--secondary); }
 .hide-captions :is(.person-label, .person-years) { display: none; }
-.person-node.selected .person-label { color: var(--deep); }
+.person-node.sibling-selected .avatar-disc { outline: 3px solid var(--accent); outline-offset: 5px; }
+.person-node.sibling-selected:focus-visible .avatar-disc { outline: 4px solid var(--accent); outline-offset: 7px; }
+.person-node.selected .person-label, .person-node.sibling-selected .person-label { color: var(--deep); }
 .canvas-foot { padding: 7px 18px; justify-content: space-between; gap: 10px; color: var(--quiet); font-size: 11px; border-bottom: 1px solid var(--border); }
 .canvas-foot > *,.canvas-foot button { gap: 7px; }
 .canvas-foot i { font-style: normal; }
@@ -4187,6 +4187,7 @@ tr.chosen td:first-child {
 .tree-workspace { min-width: 0; }
 .tree-workspace.expanded { display: grid; grid-template-columns: minmax(0,1fr) clamp(210px,18vw,290px); }
 .tree-inspector { display: flex; flex-direction: column; align-items: flex-start; padding: 22px clamp(14px,1.6vw,26px); border-block: 1px solid var(--border); border-left: 1px solid var(--border); background: var(--card); min-width: 0; }
+.mobile-connections { display: none; }
 .tree-inspector .eyebrow { font-size: 9px; letter-spacing: 1.3px; }
 .inspector-avatar { width: 58px; height: 58px; margin: 18px 0 12px; display: grid; place-items: center; border-radius: 50%; background: var(--fill); color: var(--fg); border: 1px solid var(--rim); box-shadow: inset 0 0 0 3px var(--card), inset 0 0 0 4px var(--rim); font: 650 23px var(--display); }
 .tree-inspector h3 { margin: 0 0 6px; font: 650 clamp(21px,1.55vw,27px)/1.16 var(--display); letter-spacing: -.045em; color: var(--brand); }
@@ -4205,7 +4206,11 @@ tr.chosen td:first-child {
 @container family-explorer (max-width:820px) {
   .tree-workspace.expanded { display: block; }
   .tree-inspector { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; padding: 10px 14px; border-left: 0; border-top: 0; }
-  .tree-inspector > .eyebrow,.tree-inspector .record-family,.tree-inspector dl,.tree-inspector .inspector-gen { display: none; }
+  .tree-inspector.inspects-connection { display: flex; flex-direction: column; align-items: stretch; }
+  .tree-inspector.inspects-connection > .eyebrow { display: block; }
+  .tree-inspector > :is(.eyebrow, .record-family, dl, .inspector-gen) { display: none; }
+  .tree-inspector .mobile-connections { display: inline-flex; grid-column: 2 / -1; justify-self: start;
+    min-height: 36px; align-items: center; color: var(--brand); font-size: 13px; font-weight: 600; text-decoration: underline; }
   .inspector-avatar { margin: 0; width: 38px; height: 38px; font-size: 15px; }
   .tree-inspector h3 { margin: 0; font-size: 17px; }
   .tree-inspector .record-primary { margin: 0; align-self: center; }
