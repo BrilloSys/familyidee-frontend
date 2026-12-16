@@ -29,6 +29,9 @@
 </template>
 
 <script setup lang="ts">
+import { useState } from '#app'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { totemImage } from '~/utils/totemCatalog'
 
 const route = useRoute()

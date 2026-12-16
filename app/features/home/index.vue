@@ -1,249 +1,310 @@
 <template>
-  <div class="launch-page">
+  <div class="min-h-screen flex flex-col bg-[#FFFDF9] text-[#2C211B]">
     <Navigation />
 
-    <main class="launch-main">
-      <UContainer class="public-page-enter max-w-6xl">
-        <section class="launch-hero" aria-labelledby="launch-heading">
-          <div class="launch-copy">
-            <h1 id="launch-heading">
-              A home for your <em>family’s story.</em>
-            </h1>
-            <p class="launch-intro">
-              Build a private family tree, share memories, and pass down your clan’s heritage.
-            </p>
-
-            <div v-if="secondsRemaining > 0" class="launch-countdown">
-              <p class="launch-date">
-                Launching <time :datetime="launchDateTime">5 January 2027</time>
-                <span>Midnight SAST</span>
+    <main class="flex-1 pt-20">
+      <!-- Hero Section -->
+      <section class="relative overflow-hidden border-b border-[#EFE2D3] bg-[#FAF5EC] py-16 sm:py-24">
+        <UContainer class="max-w-6xl">
+          <div class="grid items-center gap-12 lg:grid-cols-12">
+            <div class="lg:col-span-7 space-y-6">
+              <p class="inline-flex items-center gap-2 rounded-full border border-[#DFD2C0] bg-[#FFFDF9] px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-[#A93815]">
+                Private Family Heritage &amp; Genealogy
               </p>
-              <div role="timer" aria-label="Time until launch">
-                <dl class="countdown-units">
-                  <div v-for="unit in countdown" :key="unit.label" class="countdown-unit">
-                    <dt>{{ unit.label }}</dt>
-                    <dd>{{ String(unit.value).padStart(2, '0') }}</dd>
-                  </div>
-                </dl>
+
+              <h1 class="font-serif text-4xl sm:text-5xl lg:text-[3.35rem] font-bold tracking-tight text-[#1E1612] leading-[1.08]">
+                A home for your <span class="text-[#C84B16]">family’s story.</span>
+              </h1>
+
+              <p class="max-w-2xl text-base sm:text-lg text-[#4B3F38] leading-relaxed">
+                Preserve handwritten trees, oral histories, clan lineages, and family memories in one structured, private digital archive built to be passed down across generations.
+              </p>
+
+              <div class="flex flex-wrap items-center gap-4 pt-2">
+                <NuxtLink
+                  to="/auth/signup"
+                  class="inline-flex items-center justify-center gap-2 rounded-md bg-[#C84B16] hover:bg-[#ad3e10] transition-colors px-6 py-3.5 text-sm sm:text-base font-semibold text-white shadow-xs"
+                >
+                  <span>Start my free digital family tree</span>
+                  <ArrowRight class="h-4 w-4" aria-hidden="true" />
+                </NuxtLink>
+
+                <NuxtLink
+                  to="/digitise-family-tree"
+                  class="inline-flex items-center justify-center rounded-md border border-[#D8CBB8] bg-white hover:bg-[#F8EFE4] transition-colors px-5 py-3.5 text-sm sm:text-base font-semibold text-[#2C211B]"
+                >
+                  Digitise my family tree document
+                </NuxtLink>
               </div>
             </div>
-            <NuxtLink v-else class="launch-cta" to="/auth/signup">
-              Create your family tree
-              <ArrowRight :size="18" aria-hidden="true" />
+
+            <div class="lg:col-span-5">
+              <div class="relative rounded-2xl border border-[#E5D8C8] bg-white p-3 shadow-md">
+                <img
+                  src="/images/family-launch.webp"
+                  width="1122"
+                  height="1402"
+                  fetchpriority="high"
+                  alt="Three generations looking through a family photo album together"
+                  class="w-full h-auto aspect-[4/4.3] rounded-xl object-cover bg-[#EFE2D3]"
+                />
+              </div>
+            </div>
+          </div>
+        </UContainer>
+      </section>
+
+      <!-- Why I Built Family iDee / Our Mission -->
+      <section id="mission" class="scroll-mt-24 border-b border-[#EFE2D3] bg-[#FFFDF9] py-16 sm:py-24">
+        <UContainer class="max-w-5xl">
+          <div class="grid gap-10 md:grid-cols-12 md:items-start">
+            <div class="md:col-span-5 space-y-3">
+              <p class="text-xs font-semibold uppercase tracking-wider text-[#A93815]">
+                Our Mission
+              </p>
+              <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#1E1612] leading-tight">
+                Why I built Family iDee
+              </h2>
+            </div>
+
+            <div class="md:col-span-7 space-y-5 text-base text-[#4B3F38] leading-relaxed">
+              <p>
+                Too many family histories live on fragile notebook pages, faded photocopies, or scattered voice notes held by a single elder—at risk of being lost whenever a folder is misplaced or a generation passes on.
+              </p>
+              <p>
+                Family iDee was built to give families a calm, trustworthy place to capture lineages, clan names, kinship connections, and stories without clutter, ads, or surrendering ownership of their heritage.
+              </p>
+              <div class="grid gap-4 pt-2 sm:grid-cols-2">
+                <div class="rounded-xl border border-[#E5D8C8] bg-[#FAF5EC] p-4">
+                  <p class="font-serif text-base font-bold text-[#1E1612]">Private by default</p>
+                  <p class="mt-1 text-sm text-[#5C4E42]">
+                    Your tree stays within your invited family circle—never indexed or sold.
+                  </p>
+                </div>
+                <div class="rounded-xl border border-[#E5D8C8] bg-[#FAF5EC] p-4">
+                  <p class="font-serif text-base font-bold text-[#1E1612]">Built for real lineages</p>
+                  <p class="mt-1 text-sm text-[#5C4E42]">
+                    Structured for multi-generational branches, clan identities, and cultural context.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </UContainer>
+      </section>
+
+      <!-- How It Works -->
+      <section class="border-b border-[#EFE2D3] bg-[#FAF5EC] py-16 sm:py-24">
+        <UContainer class="max-w-6xl">
+          <div class="max-w-2xl space-y-3">
+            <p class="text-xs font-semibold uppercase tracking-wider text-[#A93815]">
+              How It Works
+            </p>
+            <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#1E1612]">
+              From scattered notes to a living archive
+            </h2>
+          </div>
+
+          <div class="mt-10 grid gap-6 md:grid-cols-3">
+            <div class="rounded-2xl border border-[#E5D8C8] bg-[#FFFDF9] p-6 space-y-3">
+              <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#F5EBD9] font-serif text-base font-bold text-[#A93815]">
+                1
+              </span>
+              <h3 class="font-serif text-xl font-bold text-[#1E1612]">
+                Start or upload your records
+              </h3>
+              <p class="text-sm text-[#4B3F38] leading-relaxed">
+                Begin building your tree directly online, or send us your paper charts, PDFs, or notebooks for careful digitisation.
+              </p>
+            </div>
+
+            <div class="rounded-2xl border border-[#E5D8C8] bg-[#FFFDF9] p-6 space-y-3">
+              <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#F5EBD9] font-serif text-base font-bold text-[#A93815]">
+                2
+              </span>
+              <h3 class="font-serif text-xl font-bold text-[#1E1612]">
+                Connect generations &amp; stories
+              </h3>
+              <p class="text-sm text-[#4B3F38] leading-relaxed">
+                Map parents, children, spouses, clans, and life milestones in a clear, navigable family structure.
+              </p>
+            </div>
+
+            <div class="rounded-2xl border border-[#E5D8C8] bg-[#FFFDF9] p-6 space-y-3">
+              <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#F5EBD9] font-serif text-base font-bold text-[#A93815]">
+                3
+              </span>
+              <h3 class="font-serif text-xl font-bold text-[#1E1612]">
+                Preserve &amp; share with relatives
+              </h3>
+              <p class="text-sm text-[#4B3F38] leading-relaxed">
+                Invite family members to view, verify, and add missing branches—or order a keepsake print for gatherings.
+              </p>
+            </div>
+          </div>
+        </UContainer>
+      </section>
+
+      <!-- Family Tree Services -->
+      <section id="services" class="scroll-mt-24 border-b border-[#EFE2D3] bg-[#FFFDF9] py-16 sm:py-24">
+        <UContainer class="max-w-6xl">
+          <div class="max-w-2xl space-y-3">
+            <p class="text-xs font-semibold uppercase tracking-wider text-[#A93815]">
+              Family Tree Services
+            </p>
+            <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#1E1612]">
+              Choose how you want to preserve your lineage
+            </h2>
+          </div>
+
+          <div class="mt-10 grid gap-6 lg:grid-cols-3">
+            <!-- Service 1 -->
+            <div class="flex flex-col justify-between rounded-2xl border border-[#E5D8C8] bg-[#FAF5EC] p-7">
+              <div class="space-y-3">
+                <div class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5EBD9] text-[#A93815]">
+                  <TreePine class="h-5 w-5" aria-hidden="true" />
+                </div>
+                <h3 class="font-serif text-xl font-bold text-[#1E1612]">
+                  Start my free digital family tree
+                </h3>
+                <p class="text-sm text-[#4B3F38] leading-relaxed">
+                  Create your private workspace and add relatives, dates, clans, and family notes at your own pace.
+                </p>
+              </div>
+              <div class="pt-6">
+                <NuxtLink
+                  to="/auth/signup"
+                  class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#C84B16] hover:text-[#9c360d] transition-colors"
+                >
+                  <span>Create free account</span>
+                  <ArrowRight class="h-4 w-4" aria-hidden="true" />
+                </NuxtLink>
+              </div>
+            </div>
+
+            <!-- Service 2 -->
+            <div class="flex flex-col justify-between rounded-2xl border-2 border-[#C84B16] bg-white p-7 shadow-xs">
+              <div class="space-y-3">
+                <div class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F8EFE4] text-[#C84B16]">
+                  <FileText class="h-5 w-5" aria-hidden="true" />
+                </div>
+                <h3 class="font-serif text-xl font-bold text-[#1E1612]">
+                  Digitise my family tree document
+                </h3>
+                <p class="text-sm text-[#4B3F38] leading-relaxed">
+                  Have a handwritten chart, book page, or Word/PDF document? Submit an enquiry and we will structure it into your digital tree.
+                </p>
+              </div>
+              <div class="pt-6">
+                <NuxtLink
+                  to="/digitise-family-tree"
+                  class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#C84B16] hover:text-[#9c360d] transition-colors"
+                >
+                  <span>Request digitisation</span>
+                  <ArrowRight class="h-4 w-4" aria-hidden="true" />
+                </NuxtLink>
+              </div>
+            </div>
+
+            <!-- Service 3 -->
+            <div class="flex flex-col justify-between rounded-2xl border border-[#E5D8C8] bg-[#FAF5EC] p-7">
+              <div class="space-y-3">
+                <div class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5EBD9] text-[#A93815]">
+                  <Printer class="h-5 w-5" aria-hidden="true" />
+                </div>
+                <h3 class="font-serif text-xl font-bold text-[#1E1612]">
+                  Print my family tree
+                </h3>
+                <p class="text-sm text-[#4B3F38] leading-relaxed">
+                  Turn your completed digital lineage into an archival-grade family poster for reunions, elders, or framing at home.
+                </p>
+              </div>
+              <div class="pt-6">
+                <NuxtLink
+                  to="/sample-print"
+                  class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#C84B16] hover:text-[#9c360d] transition-colors"
+                >
+                  <span>View sample print</span>
+                  <ArrowRight class="h-4 w-4" aria-hidden="true" />
+                </NuxtLink>
+              </div>
+            </div>
+          </div>
+        </UContainer>
+      </section>
+
+      <!-- Resources -->
+      <section id="resources" class="scroll-mt-24 bg-[#FAF5EC] py-16 sm:py-24">
+        <UContainer class="max-w-6xl">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div class="max-w-2xl space-y-3">
+              <p class="text-xs font-semibold uppercase tracking-wider text-[#A93815]">
+                Resources
+              </p>
+              <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#1E1612]">
+                Guides for documenting your family history
+              </h2>
+            </div>
+            <NuxtLink
+              to="/resources"
+              class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#C84B16] hover:text-[#9c360d] transition-colors shrink-0"
+            >
+              <span>Browse all resources</span>
+              <ArrowRight class="h-4 w-4" aria-hidden="true" />
             </NuxtLink>
           </div>
 
-          <div class="launch-visual">
-            <img
-              class="launch-photo"
-              src="/images/family-launch.webp"
-              width="1122"
-              height="1402"
-              fetchpriority="high"
-              alt="Three generations looking through a family photo album together"
-            />
-            <LaunchTotems />
+          <div class="mt-10 grid gap-6 md:grid-cols-3">
+            <article class="rounded-2xl border border-[#E5D8C8] bg-[#FFFDF9] p-6 space-y-2.5">
+              <p class="text-xs font-semibold uppercase tracking-wide text-[#7A6858]">
+                Interview Guide
+              </p>
+              <h3 class="font-serif text-lg font-bold text-[#1E1612]">
+                Questions to ask elders before stories fade
+              </h3>
+              <p class="text-sm text-[#4B3F38] leading-relaxed">
+                Thoughtful prompts covering childhood homes, migrations, clan praise names, and family turning points.
+              </p>
+            </article>
+
+            <article class="rounded-2xl border border-[#E5D8C8] bg-[#FFFDF9] p-6 space-y-2.5">
+              <p class="text-xs font-semibold uppercase tracking-wide text-[#7A6858]">
+                Archival Tips
+              </p>
+              <h3 class="font-serif text-lg font-bold text-[#1E1612]">
+                Preparing handwritten trees &amp; photos for digitisation
+              </h3>
+              <p class="text-sm text-[#4B3F38] leading-relaxed">
+                How to photograph, label, and organize paper records so names and relationships stay accurate.
+              </p>
+            </article>
+
+            <article class="rounded-2xl border border-[#E5D8C8] bg-[#FFFDF9] p-6 space-y-2.5">
+              <p class="text-xs font-semibold uppercase tracking-wide text-[#7A6858]">
+                Lineage &amp; Heritage
+              </p>
+              <h3 class="font-serif text-lg font-bold text-[#1E1612]">
+                Structuring clan names, totems, and extended branches
+              </h3>
+              <p class="text-sm text-[#4B3F38] leading-relaxed">
+                Practical ways to record kinship terms and maternal/paternal lineages cleanly in one tree.
+              </p>
+            </article>
           </div>
-        </section>
-      </UContainer>
+        </UContainer>
+      </section>
     </main>
 
-    <Footer :policy="policyData?.policy" />
+    <Footer />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { ArrowRight } from 'lucide-vue-next'
 import { useSeoMeta } from '#imports'
-import { useSignupPolicy } from '~/composables/useSignupPolicy'
-import LaunchTotems from './LaunchTotems.vue'
-
-const { data: policyData } = useSignupPolicy()
-const launchDateTime = '2027-01-05T00:00:00+02:00'
-const launchTimestamp = Date.parse(launchDateTime)
-const secondsRemaining = ref(secondsUntilLaunch())
-let timer: number | undefined
-
-const countdown = computed(() => {
-  const seconds = secondsRemaining.value
-  return [
-    { label: 'Days', value: Math.floor(seconds / 86400) },
-    { label: 'Hours', value: Math.floor(seconds / 3600) % 24 },
-    { label: 'Minutes', value: Math.floor(seconds / 60) % 60 },
-    { label: 'Seconds', value: seconds % 60 },
-  ]
-})
-
-function secondsUntilLaunch() {
-  return Math.max(0, Math.ceil((launchTimestamp - Date.now()) / 1000))
-}
-
-onMounted(() => {
-  secondsRemaining.value = secondsUntilLaunch()
-  if (secondsRemaining.value === 0) return
-
-  timer = window.setInterval(() => {
-    secondsRemaining.value = secondsUntilLaunch()
-    if (secondsRemaining.value === 0) window.clearInterval(timer)
-  }, 1000)
-})
-
-onUnmounted(() => window.clearInterval(timer))
+import { ArrowRight, FileText, Printer, TreePine } from 'lucide-vue-next'
 
 useSeoMeta({
-  title: 'Family iDee | Private family trees and memories',
-  description: 'Build a private family tree, share memories, and preserve your clan’s heritage with Family iDee.',
+  title: 'Family iDee | A digital home for your family history',
+  description: 'Build a private family tree, digitise paper family records, and preserve your clan’s heritage with Family iDee.',
 })
 </script>
-
-<style scoped>
-.launch-page {
-  display: flex;
-  min-height: 100svh;
-  flex-direction: column;
-  background: #fffaf4;
-  color: var(--portal-ink);
-}
-
-.launch-main {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  background: radial-gradient(ellipse at 90% 70%, var(--color-terracotta-100), transparent 66%);
-}
-
-.launch-hero {
-  display: grid;
-  align-items: center;
-  gap: clamp(2rem, 5.5vw, 5rem);
-  padding-block: clamp(2.5rem, 5vw, 4.5rem);
-}
-
-.launch-copy h1 {
-  color: var(--portal-ink);
-  font-size: clamp(2.45rem, 5vw, 4.1rem);
-  font-weight: 640;
-  letter-spacing: -0.045em;
-  line-height: 1.02;
-  text-wrap: balance;
-}
-
-.launch-copy h1 em {
-  display: block;
-  color: var(--portal-brand);
-  font-style: normal;
-}
-
-.launch-intro {
-  max-width: 38ch;
-  margin-top: 1.25rem;
-  color: var(--portal-muted);
-  font-size: clamp(1rem, 1.55vw, 1.2rem);
-  line-height: 1.65;
-}
-
-.launch-countdown {
-  max-width: 28rem;
-  margin-top: clamp(1.65rem, 3.6vw, 2.5rem);
-}
-
-.launch-date {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.4rem;
-  margin-bottom: 0.75rem;
-  color: var(--portal-brand);
-  font-size: 0.925rem;
-  font-weight: 700;
-}
-
-.launch-date span {
-  margin-inline-start: auto;
-  color: var(--portal-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
-.countdown-units {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding-block: 0.9rem;
-  border: 1px solid var(--portal-border);
-  border-radius: 1rem;
-  background-color: var(--portal-panel);
-  box-shadow: 0 3px 10px rgb(84 40 15 / 5%);
-}
-
-.countdown-unit {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  gap: 0.15rem;
-}
-
-.countdown-unit + .countdown-unit {
-  border-inline-start: 1px solid var(--portal-border);
-}
-
-.countdown-unit dd {
-  color: var(--portal-brand);
-  font-size: clamp(1.65rem, 3.4vw, 2.45rem);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
-
-.countdown-unit dt {
-  color: var(--portal-muted);
-  font-size: clamp(0.7rem, 1.4vw, 0.825rem);
-  font-weight: 600;
-}
-
-.launch-cta {
-  display: inline-flex;
-  min-height: 2.85rem;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.75rem;
-  padding: 0.65rem 1.2rem;
-  border-radius: 999px;
-  background-color: var(--portal-accent);
-  color: #fff;
-  font-weight: 700;
-}
-
-.launch-cta:hover {
-  background-color: var(--portal-accent-hover);
-}
-
-.launch-visual {
-  display: grid;
-  justify-items: center;
-}
-
-.launch-photo {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: clamp(1rem, 2vw, 1.75rem);
-  background-color: var(--color-terracotta-200);
-  box-shadow: 0 16px 48px rgb(84 40 15 / 12%);
-  object-fit: cover;
-}
-
-@media (min-width: 48rem) {
-  .launch-hero {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
-  }
-
-  .launch-copy h1 {
-    text-wrap: initial;
-  }
-
-  .launch-photo {
-    aspect-ratio: 0.94;
-  }
-}
-</style>

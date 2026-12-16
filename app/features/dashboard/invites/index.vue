@@ -175,12 +175,11 @@
         </template>
 
         <!-- ROLE column -->
-        <template #role-cell="{ row }">
-          <p class="text-[#1F1A14] capitalize">
-            {{ roleItems.find(role => role.value === row.original.role)?.label ?? row.original.role }}
-          </p>
-        </template>
-
+       <template #role-cell="{ row }">
+  <p class="text-[#1F1A14] capitalize">
+    {{ roleItems.find((role: { value: string; label: string }) => role.value === row.original.role)?.label ?? row.original.role }}
+  </p>
+</template>
         <!-- TOTEM column -->
         <template #totem-cell="{ row }">
           <div class="flex justify-start items-center gap-x-1">
@@ -373,7 +372,13 @@ const roleItems = useLookupOptions<RoleValue>('invitation-roles', [
   { label: 'Storyteller', value: 'storyteller' },
 ]);
 watch(roleItems, choices => {
-  if (!choices.some(role => role.value === selectedRole.value) && choices[0]) selectedRole.value = choices[0].value;
+  if (
+  !choices.some((role: { value: string; label: string }) =>
+    role.value === selectedRole.value
+  ) && choices[0]
+) {
+  selectedRole.value = choices[0].value;
+}
 }, { immediate: true });
 
 const roleDescriptions: Record<RoleValue, string> = {
@@ -605,7 +610,9 @@ async function handleResend(row: MemberRow, channel: "email" | "whatsapp") {
 
 async function handleEdit(row: MemberRow) {
   const options = roleItems.value;
-  const index = options.findIndex(role => role.value === row.role);
+  const index = options.findIndex(
+  (role: { value: string; label: string }) => role.value === row.role
+);
   const nextRole = options[(index + 1) % options.length]?.value;
   if (!nextRole || nextRole === row.role) return;
 

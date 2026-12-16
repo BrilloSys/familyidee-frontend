@@ -108,6 +108,16 @@
         <UButton
           color="neutral"
           variant="outline"
+          icon="i-lucide-printer"
+          class="cursor-pointer"
+          @click="printTree"
+        >
+          Print
+        </UButton>
+
+        <UButton
+          color="neutral"
+          variant="outline"
           icon="i-lucide-image"
           :loading="isExporting === 'Png'"
           class="cursor-pointer"
@@ -153,12 +163,19 @@ export interface ExportEdgeItem {
   target: string
 }
 
-const PRINT_TEMPLATES: Array<{
+interface LookupOption<T extends string = string> {
+  value: T
+  label: string
+}
+
+interface PrintTemplateOption {
   id: PrintTemplateId
   label: string
   description: string
   generationsPerPage: number
-}> = [
+}
+
+const PRINT_TEMPLATES: PrintTemplateOption[] = [
   {
     id: 'ClassicHeirloom',
     label: 'Classic Heirloom',
@@ -188,13 +205,15 @@ const props = withDefaults(
     nodes?: ExportNodeItem[]
     edges?: ExportEdgeItem[]
     apiEndpoint?: string
+    treeSelector?: string
   }>(),
   {
     treeId: null,
     treeName: 'Family Tree',
     nodes: () => [],
     edges: () => [],
-    apiEndpoint: '/api/tree/export'
+    apiEndpoint: '/api/tree/export',
+    treeSelector: '[data-tree-canvas], .tree-viewport, .vue-flow'
   }
 )
 
@@ -210,18 +229,37 @@ const generation = ref<number | null>(null)
 
 const paperSizeOptions = useLookupOptions<PaperSizeOption>('print-paper-sizes', ['A4', 'Letter', 'A3'])
 const orientationOptions = useLookupOptions<OrientationOption>('print-orientations', ['Landscape', 'Portrait'])
-const templateChoices = useLookupOptions<PrintTemplateId>('print-templates', PRINT_TEMPLATES.map(t => ({ value: t.id, label: t.label })))
-const printTemplates = computed(() => templateChoices.value.flatMap(option => {
-  const template = PRINT_TEMPLATES.find(item => item.id === option.value)
-  return template ? [{ ...template, label: option.label }] : []
-}))
-watch([paperSizeOptions, orientationOptions, templateChoices], ([sizes, orientations, templates]) => {
-  if (sizes[0] && !sizes.some(item => item.value === paperSize.value)) paperSize.value = sizes[0].value
-  if (orientations[0] && !orientations.some(item => item.value === orientation.value)) orientation.value = orientations[0].value
-  if (templates[0] && !templates.some(item => item.value === selectedTemplateId.value)) selectedTemplateId.value = templates[0].value
+const templateChoices = useLookupOptions<PrintTemplateId>(
+  'print-templates',
+  PRINT_TEMPLATES.map((t) => ({ value: t.id, label: t.label }))
+)
+
+const printTemplates = computed<PrintTemplateOption[]>(() => {
+  const choices = (templateChoices.value ?? []) as Array<LookupOption<PrintTemplateId>>
+  return choices.flatMap((option) => {
+    const template = PRINT_TEMPLATES.find((item) => item.id === option.value)
+    return template ? [{ ...template, label: option.label }] : []
+  })
 })
-const activeTemplate = computed(
-  () => printTemplates.value.find((t) => t.id === selectedTemplateId.value) ?? PRINT_TEMPLATES[0]!
+
+watch([paperSizeOptions, orientationOptions, templateChoices], ([rawSizes, rawOrientations, rawTemplates]) => {
+  const sizes = (rawSizes ?? []) as Array<LookupOption<PaperSizeOption>>
+  const orientations = (rawOrientations ?? []) as Array<LookupOption<OrientationOption>>
+  const templates = (rawTemplates ?? []) as Array<LookupOption<PrintTemplateId>>
+
+  if (sizes[0] && !sizes.some((item) => item.value === paperSize.value)) {
+    paperSize.value = sizes[0].value
+  }
+  if (orientations[0] && !orientations.some((item) => item.value === orientation.value)) {
+    orientation.value = orientations[0].value
+  }
+  if (templates[0] && !templates.some((item) => item.value === selectedTemplateId.value)) {
+    selectedTemplateId.value = templates[0].value
+  }
+})
+
+const activeTemplate = computed<PrintTemplateOption>(
+  () => printTemplates.value.find((t: PrintTemplateOption) => t.id === selectedTemplateId.value) ?? PRINT_TEMPLATES[0]!
 )
 
 const peopleList = computed(() =>
@@ -314,7 +352,176 @@ watch(isOpen, (open) => {
 })
 
 function printTree() {
-  window.print()
+  exportError.value = ''
+  const canvasRoot = document.querySelector(props.treeSelector) as HTMLElement | null
+
+  if (!canvasRoot) {
+    exportError.value = 'Switch to the visual tree view first so the diagram can be printed.'
+    return
+  }
+
+  const includedIds = new Set(filteredPeople.value.map((p) => p.id))
+  const isFiltered = rootPersonId.value !== null || generation.value !== null
+
+  const liveNodes = Array.from(
+    canvasRoot.querySelectorAll('.vue-flow__node, [data-node-id], [data-person], .person-node')
+  ) as HTMLElement[]
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+
+  const rootRect = canvasRoot.getBoundingClientRect()
+  for (const el of liveNodes) {
+    const id =
+      el.getAttribute('data-id') ||
+      el.getAttribute('data-node-id') ||
+      el.getAttribute('data-person') ||
+      ''
+    if (isFiltered && id && !includedIds.has(id)) continue
+    const r = el.getBoundingClientRect()
+    if (r.width === 0 && r.height === 0) continue
+    minX = Math.min(minX, r.left - rootRect.left)
+    minY = Math.min(minY, r.top - rootRect.top)
+    maxX = Math.max(maxX, r.right - rootRect.left)
+    maxY = Math.max(maxY, r.bottom - rootRect.top)
+  }
+
+  const clone = canvasRoot.cloneNode(true) as HTMLElement
+
+  clone
+    .querySelectorAll('.vue-flow__controls, .vue-flow__minimap, .vue-flow__background, .vue-flow__panel')
+    .forEach((el) => el.remove())
+
+  if (isFiltered) {
+    clone.querySelectorAll('.vue-flow__node, [data-node-id], [data-person], .person-node').forEach((el) => {
+      const id =
+        el.getAttribute('data-id') ||
+        el.getAttribute('data-node-id') ||
+        el.getAttribute('data-person') ||
+        ''
+      if (id && !includedIds.has(id)) {
+        ;(el as HTMLElement).style.display = 'none'
+      }
+    })
+  }
+
+  const headStyles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+    .map((el) => el.outerHTML)
+    .join('\n')
+
+  const pad = 48
+  const hasBounds = Number.isFinite(minX) && Number.isFinite(minY) && maxX > minX && maxY > minY
+  const contentWidth = hasBounds ? Math.ceil(maxX - minX + pad * 2) : Math.ceil(rootRect.width || 900)
+  const contentHeight = hasBounds ? Math.ceil(maxY - minY + pad * 2) : Math.ceil(rootRect.height || 600)
+  const offsetX = hasBounds ? Math.round(-minX + pad) : 0
+  const offsetY = hasBounds ? Math.round(-minY + pad) : 0
+
+  const pageSizeCss = `${paperSize.value.toLowerCase()} ${orientation.value.toLowerCase()}`
+  const titleText = escapeHtml(props.treeName || 'Family Tree')
+  const subtitleText = escapeHtml(`${scopeLabel.value} · ${filteredPeople.value.length} people`)
+
+  const printWin = window.open('', '_blank', 'width=1200,height=850')
+  if (!printWin) {
+    exportError.value = 'Please allow pop-ups in your browser to print the family tree.'
+    return
+  }
+
+  printWin.document.write(`<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>${titleText}</title>
+    ${headStyles}
+    <style>
+      @page {
+        size: ${pageSizeCss};
+        margin: 12mm;
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: #FAF7F0 !important;
+        color: #1F1A14;
+      }
+      .print-shell {
+        width: 100%;
+        min-height: 100vh;
+        padding: 16px 20px;
+        display: flex;
+        flex-direction: column;
+        background: #FAF7F0;
+      }
+      .print-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        border-bottom: 1px solid #E2D7BD;
+        padding-bottom: 8px;
+        margin-bottom: 12px;
+      }
+      .print-header h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+        color: #8A2E0F;
+      }
+      .print-header span {
+        font-size: 12px;
+        color: #6B5D43;
+      }
+      .tree-stage {
+        position: relative;
+        width: ${contentWidth}px;
+        height: ${contentHeight}px;
+        margin: auto;
+        overflow: visible !important;
+      }
+      .tree-stage .tree-viewport,
+      .tree-stage [data-tree-canvas],
+      .tree-stage .vue-flow {
+        width: 100% !important;
+        height: 100% !important;
+        overflow: visible !important;
+      }
+      .tree-stage .tree-world {
+        transform: translate(${offsetX}px, ${offsetY}px) scale(1) !important;
+        transform-origin: top left !important;
+        overflow: visible !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="print-shell">
+      <div class="print-header">
+        <h1>${titleText}</h1>
+        <span>${subtitleText}</span>
+      </div>
+      <div class="tree-stage">${clone.outerHTML}</div>
+    </div>
+  </body>
+</html>`)
+
+  printWin.document.close()
+  printWin.focus()
+
+  setTimeout(() => {
+    printWin.print()
+    printWin.close()
+  }, 300)
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
 }
 
 async function downloadExport(format: 'Pdf' | 'Png') {
@@ -322,7 +529,7 @@ async function downloadExport(format: 'Pdf' | 'Png') {
   isExporting.value = format
 
   try {
-    const res = await fetch(props.apiEndpoint, {
+    const res = await fetch(exportUrl.value, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },

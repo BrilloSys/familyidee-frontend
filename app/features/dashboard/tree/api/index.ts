@@ -18,6 +18,11 @@ function scopedTreeUrl(path: string, treeId?: string) {
   if (!treeId) return path
   return path + (path.includes('?') ? '&' : '?') + 'treeId=' + encodeURIComponent(treeId)
 }
+interface DashboardSummary {
+  tree?: {
+    id: string;
+  } | null;
+}
 
 const fetchTree = (treeId?: string, layer?: ConnectionLayer) => {
   const base = scopedTreeUrl('/api/tree?includeLocations=true', treeId)
@@ -33,11 +38,14 @@ const useTree = () =>
     retry: false,
   })
 
-const useDashboardSummary = () =>
-  useQuery({
+  const useDashboardSummary = () =>
+  useQuery<DashboardSummary>({
     queryKey: ['dashboard', 'summary'],
     queryFn: () =>
-      useWretch('base').url('/api/dashboard/summary').get().json(),
+      useWretch('base')
+        .url('/api/dashboard/summary')
+        .get()
+        .json<DashboardSummary>(),
     enabled: import.meta.client,
     retry: false,
   })
